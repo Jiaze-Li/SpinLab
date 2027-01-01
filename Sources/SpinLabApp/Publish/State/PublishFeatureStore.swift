@@ -65,6 +65,7 @@ final class PublishFeatureStore {
             "check_web_library_page.py",
             "check_web_library_changes.py",
             "publish_research_topics.py",
+            "web_library_export/publish_transport.py",
         ] {
             let url = scriptsDir.appending(path: scriptName)
             if fm.fileExists(atPath: url.path) {

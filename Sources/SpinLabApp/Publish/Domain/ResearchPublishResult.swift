@@ -22,22 +22,12 @@ struct ResearchPublishResult: Codable, Equatable, Sendable {
     /// Unified sync state (#710) and page-readability status (#711: `"readable"`, `"notReadable"`, `"notVerified"`).
     var syncState: ResearchSyncState? = nil
     var pageReadable: String? = nil
-    /// Files changed by this publish commit (topic files + any upgraded research page files).
+    /// Files changed by this publish commit (only under public/research/).
     var changedFiles: [String]? = nil
-    /// Standalone research web page upgrade summary (#711).
-    var pageUpgrade: PageUpgrade? = nil
     /// Where verification ran (#711): local rendering, isolated site, and real phone (not verified).
     var checkedWhere: CheckedWhere? = nil
     /// Structured reason when `state == "localOnly"`, so callers do not match words in `reason`.
     var holdReason: ResearchSyncHoldReason? = nil
-
-    struct PageUpgrade: Codable, Equatable, Sendable {
-        var state: String
-        var localVersion: Int?
-        var siteVersion: Int?
-        var changedFiles: [String]? = nil
-        var reason: String?
-    }
 
     struct CheckedWhere: Codable, Equatable, Sendable {
         var localRendering: String

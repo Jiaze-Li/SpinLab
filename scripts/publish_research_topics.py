@@ -19,7 +19,6 @@ finishes the job.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -44,56 +43,22 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from web_library_export.templates import (  # noqa: E402
-    RESEARCH_PAGE_FILES,
-    RESEARCH_PAGE_PRESERVE_IF_EXISTS,
-    RESEARCH_PAGE_VERSION,
-    parse_research_page_version,
-    render_research_page_files,
-    web_library_template_dir,
+from web_library_export.publish_transport import (  # noqa: E402
+    Lock,
+    MAX_PUSH_ATTEMPTS,
+    RESEARCH,
+    TransportStop,
+    changed_paths,
+    check_checkout_target,
+    first_line,
+    git,
+    redact,
+    sync_clone,
+    target_key,
 )
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
-RESEARCH = "public/research"
-MAX_PUSH_ATTEMPTS = 3
-PAGE_FILE_PATHS = frozenset(f"public/{name}" for name in RESEARCH_PAGE_FILES)
-GIT_ENV = {
-    **os.environ,
-    "GIT_TERMINAL_PROMPT": "0",
-    "GIT_ASKPASS": "true",
-    "GIT_AUTHOR_NAME": "SpinLab",
-    "GIT_AUTHOR_EMAIL": "spinlab@localhost",
-    "GIT_COMMITTER_NAME": "SpinLab",
-    "GIT_COMMITTER_EMAIL": "spinlab@localhost",
-}
-
-
-class Stop(Exception):
-    def __init__(self, state: str, reason: str, problems: list[str] | None = None) -> None:
-        super().__init__(reason)
-        self.state, self.reason, self.problems = state, reason, problems or []
-
-
-def redact(text: str) -> str:
-    """Never print a credential: drop any `user:secret@` part of a URL."""
-    return re.sub(r"(?<=://)[^/@\s]+@", "", text or "")
-
-
-def git(repo: Path, *args: str, timeout: int = 120, check: bool = True) -> subprocess.CompletedProcess[str]:
-    command = ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "-C", str(repo), *args]
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, env=GIT_ENV, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise Stop("savedLocally", f"git {args[0]} did not finish in {timeout} s; run the command again")
-    if check and result.returncode != 0:
-        raise subprocess.CalledProcessError(result.returncode, command, result.stdout, result.stderr)
-    return result
-
-
-def first_line(error: subprocess.CalledProcessError | str) -> str:
-    text = error if isinstance(error, str) else (error.stderr or error.stdout or "")
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    return redact(lines[-1] if lines else "no message")[:300]
+Stop = TransportStop
 
 
 def read_json(path: Path) -> Any:
@@ -107,85 +72,7 @@ def dump(path: Path, value: Any) -> None:
 
 # --- 1. what the checkout says ------------------------------------------------------------------------------------
 
-def check_checkout(web_repo: Path, remote: str, branch: str) -> None:
-    if not (web_repo / ".git").exists():
-        raise Stop("localOnly", f"The configured web repository is not a git repository: {web_repo}")
-    head = git(web_repo, "symbolic-ref", "--short", "-q", "HEAD", check=False)
-    current = head.stdout.strip()
-    if not current:
-        raise Stop("localOnly", "The configured web repository is not on a branch, so it does not match the authorized branch.")
-    if current != branch:
-        raise Stop("localOnly", f"The web repository is on branch {current}, but publishing is authorized for {branch}.")
-    name = git(web_repo, "config", "--get", f"branch.{current}.remote", check=False).stdout.strip() or "origin"
-    url = git(web_repo, "config", "--get", f"remote.{name}.url", check=False).stdout.strip()
-    if not url:
-        raise Stop("localOnly", f"The web repository has no remote {name}, so it does not match the authorized remote.")
-    if url != remote:
-        raise Stop("localOnly", f"The web repository's remote ({redact(url)}) is not the authorized remote ({redact(remote)}).")
-
-
-# --- 2. the private clone ------------------------------------------------------------------------------------------
-
-class Lock:
-    def __init__(self, path: Path, seconds: float) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.handle = open(path, "a+")
-        end = time.monotonic() + seconds
-        while True:
-            try:
-                fcntl.flock(self.handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                return
-            except OSError:
-                if time.monotonic() >= end:
-                    self.handle.close()
-                    raise Stop("savedLocally", "Another publish of research topics is running; run the command again in a moment.")
-                time.sleep(0.2)
-
-    def release(self) -> None:
-        fcntl.flock(self.handle, fcntl.LOCK_UN)
-        self.handle.close()
-
-
-def fresh_clone(repo: Path, remote: str, branch: str) -> None:
-    shutil.rmtree(repo, ignore_errors=True)
-    scratch = repo.with_name(repo.name + ".tmp")
-    shutil.rmtree(scratch, ignore_errors=True)
-    try:
-        subprocess.run(["git", "clone", "--quiet", "--branch", branch, "--single-branch", "--", remote, str(scratch)],
-                       check=True, capture_output=True, text=True, env=GIT_ENV, timeout=180)
-    except subprocess.TimeoutExpired:
-        shutil.rmtree(scratch, ignore_errors=True)
-        raise Stop("savedLocally", "The remote did not answer in time. Nothing was sent; run the command again.")
-    except subprocess.CalledProcessError as error:
-        shutil.rmtree(scratch, ignore_errors=True)
-        raise Stop("savedLocally", f"The remote could not be reached ({first_line(error)}). Nothing was sent; run the command again when it is reachable.")
-    scratch.rename(repo)
-
-
-def prepare_clone(repo: Path, remote: str, branch: str) -> bool:
-    git(repo, "remote", "set-url", "origin", "--", remote)
-    online = git(repo, "fetch", "--quiet", "origin", branch, timeout=90, check=False).returncode == 0
-    git(repo, "reset", "--hard", "--quiet", f"refs/remotes/origin/{branch}")
-    git(repo, "clean", "-fdxq")
-    git(repo, "checkout", "--quiet", "-B", branch, f"refs/remotes/origin/{branch}")
-    return online
-
-
-def sync_clone(repo: Path, remote: str, branch: str) -> bool:
-    """Make the private clone equal to the remote branch. Returns False when the remote could not be reached
-    (the clone then equals the last state it saw). The clone holds nothing of its own: when preparing it fails for a
-    local reason (a leftover lock, a damaged index), it is deleted and cloned once more. Being offline never deletes it."""
-    if not (repo / ".git").exists():
-        fresh_clone(repo, remote, branch)
-    try:
-        return prepare_clone(repo, remote, branch)
-    except subprocess.CalledProcessError:
-        pass
-    fresh_clone(repo, remote, branch)
-    try:
-        return prepare_clone(repo, remote, branch)
-    except subprocess.CalledProcessError as error:
-        raise Stop("savedLocally", f"The private working copy could not be prepared ({first_line(error)}). Nothing was sent; run the command again.")
+check_checkout = check_checkout_target
 
 
 # --- 3. build the topic into the clone ----------------------------------------------------------------------------------
@@ -282,164 +169,31 @@ def build_topic(repo: Path, topic: str, staged: dict[str, bytes], entry: dict[st
         dump(index_path, index)
 
 
-def page_files_snapshot(repo: Path) -> dict[str, str]:
-    """Return {public/<name>: sha256} for every existing file in RESEARCH_PAGE_FILES."""
-    out: dict[str, str] = {}
-    for name in RESEARCH_PAGE_FILES:
-        path = repo / "public" / name
-        if path.is_file():
-            out[f"public/{name}"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return out
+def allowed_path(path: str, topic: str) -> bool:
+    return path == f"{RESEARCH}/index.json" or path.startswith(f"{RESEARCH}/{topic}/")
 
 
-def upgrade_pages_if_needed(
-    repo: Path,
-    template_dir: Path | None = None,
-    allow_upgrade: bool = True,
-) -> tuple[dict[str, Any], dict[str, str], dict[str, str]]:
-    """Upgrade only missing or outdated research web page files from the template source of truth.
-
-    Never downgrades a site whose topics.html declares a higher spinlab-research-page-version.
-    Never touches index.html, new-sample.html, growth.html, data/, assets/, older updates or phone write-back.
-    """
-    before = page_files_snapshot(repo)
-    resolved_dir = template_dir or web_library_template_dir()
-    if not resolved_dir.exists() or not (resolved_dir / "topics.html").exists():
-        info = {
-            "state": "missingTemplate",
-            "localVersion": None,
-            "siteVersion": None,
-            "changedFiles": [],
-            "reason": "The web page template directory is missing on this Mac.",
-        }
-        return info, before, before
-
-    local_topics_html = (resolved_dir / "topics.html").read_text(encoding="utf-8")
-    local_version = parse_research_page_version(local_topics_html)
-    if local_version is None:
-        local_version = RESEARCH_PAGE_VERSION
-
-    site_topics_path = repo / "public" / "topics.html"
-    site_version: int | None = None
-    missing_files = [name for name in RESEARCH_PAGE_FILES if not (repo / "public" / name).is_file()]
-    if site_topics_path.is_file():
-        site_html = site_topics_path.read_text(encoding="utf-8", errors="replace")
-        site_version = parse_research_page_version(site_html)
-        if site_version is not None and site_version > local_version:
-            info = {
-                "state": "skippedNewer",
-                "localVersion": local_version,
-                "siteVersion": site_version,
-                "changedFiles": [],
-                "reason": (
-                    f"The site has newer research pages (version {site_version}) than this SpinLab "
-                    f"(version {local_version}); nothing was downgraded."
-                ),
-            }
-            return info, before, before
-
-    needs_upgrade = (
-        not site_topics_path.is_file()
-        or site_version is None
-        or site_version < local_version
-        or bool(missing_files)
-    )
-    if not needs_upgrade:
-        info = {
-            "state": "notNeeded",
-            "localVersion": local_version,
-            "siteVersion": site_version,
-            "changedFiles": [],
-            "reason": "",
-        }
-        return info, before, before
-
-    if not allow_upgrade:
-        info = {
-            "state": "outsideScope",
-            "localVersion": local_version,
-            "siteVersion": site_version,
-            "changedFiles": [],
-            "reason": (
-                f"The site needs research page files (missing={missing_files or 'none'}, "
-                f"siteVersion={site_version}, localVersion={local_version}), but page upgrade is disabled."
-            ),
-        }
-        return info, before, before
-
-    rendered = render_research_page_files(resolved_dir)
-    changed: list[str] = []
-    for name, content in rendered.items():
-        target = repo / "public" / name
-        rel = f"public/{name}"
-        if name in RESEARCH_PAGE_PRESERVE_IF_EXISTS and target.is_file():
-            continue  # preserve existing Service Worker / headers so older offline pages keep working
-        if site_version is not None and site_version == local_version and target.is_file():
-            continue  # compatible version already on disk: only write missing files
-        if target.is_file() and target.read_bytes() == content:
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
-        changed.append(rel)
-
-    after = page_files_snapshot(repo)
-    info = {
-        "state": "upgraded" if changed else "notNeeded",
-        "localVersion": local_version,
-        "siteVersion": site_version,
-        "changedFiles": sorted(changed),
-        "reason": "" if not changed else f"Updated {len(changed)} research page file(s) from template v{local_version}.",
-    }
-    return info, before, after
-
-
-def allowed_path(path: str, topic: str, allowed_page_files: set[str] | None = None) -> bool:
-    if path == f"{RESEARCH}/index.json" or path.startswith(f"{RESEARCH}/{topic}/"):
-        return True
-    if allowed_page_files and path in allowed_page_files and path in PAGE_FILE_PATHS:
-        return True
-    return False
-
-
-def changed_paths(repo: Path, *spec: str) -> list[tuple[str, str]]:
-    out = git(repo, "diff", "--name-status", "-z", "--no-renames", *spec).stdout.split("\0")
-    out = [x for x in out if x]
-    return list(zip(out[0::2], out[1::2]))
-
-
-def commit_topic(
-    repo: Path,
-    branch: str,
-    topic: str,
-    allowed_page_files: set[str] | None = None,
-) -> tuple[str | None, list[str]]:
+def commit_topic(repo: Path, branch: str, topic: str) -> tuple[str | None, list[str]]:
     """Commit what was built; (None, []) when there is nothing new. Checks the real commit before anyone pushes it."""
-    add_targets = [RESEARCH]
-    if allowed_page_files:
-        add_targets.extend(sorted(p for p in allowed_page_files if p in PAGE_FILE_PATHS))
-    git(repo, "add", "-A", "--", *add_targets)
-    stray = [p for _, p in changed_paths(repo, "--cached") if not allowed_path(p, topic, allowed_page_files)]
+    git(repo, "add", "-A", "--", RESEARCH)
+    stray = [p for _, p in changed_paths(repo, "--cached") if not allowed_path(p, topic)]
     leftovers = git(repo, "status", "--porcelain", "-z").stdout.split("\0")
-    outside = [x[3:] for x in leftovers if x and not allowed_path(x[3:], topic, allowed_page_files)]
+    outside = [x[3:] for x in leftovers if x and not allowed_path(x[3:], topic)]
     if stray or outside:
-        raise Stop("refused", "The commit would contain files other than this topic and its web pages; nothing was sent.", sorted(set(stray + outside)))
+        raise Stop("refused", "The commit would contain files other than this topic; nothing was sent.", sorted(set(stray + outside)))
     staged_paths = [p for _, p in changed_paths(repo, "--cached")]
     if not staged_paths:
         return None, []
-    summary = (
-        f"Publish research topic {topic} and update web pages"
-        if any(p in PAGE_FILE_PATHS for p in staged_paths)
-        else f"Publish research topic {topic}"
-    )
-    body = "Only public/research/ and compatible research web page files change."
+    summary = f"Publish research topic {topic}"
+    body = "Only public/research/ changes."
     git(repo, "commit", "--quiet", "-m", summary, "-m", body)
     base = f"refs/remotes/origin/{branch}"
     commit = git(repo, "rev-parse", "HEAD").stdout.strip()
     paths = changed_paths(repo, base, "HEAD")
     count = git(repo, "rev-list", "--count", f"{base}..HEAD").stdout.strip()
     parent = git(repo, "rev-parse", "HEAD^").stdout.strip()
-    if parent != git(repo, "rev-parse", base).stdout.strip() or count != "1" or any(not allowed_path(p, topic, allowed_page_files) for _, p in paths):
-        raise Stop("refused", "The commit does not only add this topic and allowed web pages; nothing was sent.", [p for _, p in paths])
+    if parent != git(repo, "rev-parse", base).stdout.strip() or count != "1" or any(not allowed_path(p, topic) for _, p in paths):
+        raise Stop("refused", "The commit does not only add this topic; nothing was sent.", [p for _, p in paths])
     before = json.loads(git(repo, "show", f"{base}:{RESEARCH}/index.json", check=False).stdout or '{"topics": []}')
     after = read_json(repo / RESEARCH / "index.json")
     ids = lambda value: [t.get("id") for t in value.get("topics", [])]  # noqa: E731
@@ -566,6 +320,8 @@ def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return "notVerified", f"the site requires sign-in or blocks access (HTTP {error.code})"
+        if error.code == 404:
+            return "notReadable", "topics.html answered HTTP 404 (run a whole-site publish to install the web page templates)"
         return "notReadable", f"topics.html answered HTTP {error.code}"
     except (urllib.error.URLError, OSError, ValueError) as error:
         return "notVerified", "The protected page could not be reached." if access else f"topics.html could not be reached ({redact(str(getattr(error, 'reason', error)))})"
@@ -756,26 +512,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
 def _publish(args, topic, staged, entry, result):
     check_checkout(Path(args.web_repo), args.remote, args.branch)
-    key = hashlib.sha1(f"{args.remote}\n{args.branch}".encode()).hexdigest()[:12]
+    key = target_key(args.remote, args.branch)
     work = Path(args.work_dir)
     lock = Lock(work / f"lock-{key}", args.lock_seconds)
     try:
         repo = work / f"clone-{key}"
         commit: str | None = None
-        template_override = Path(args.template_dir).expanduser().resolve() if args.template_dir else None
         for attempt in range(MAX_PUSH_ATTEMPTS):
             online = sync_clone(repo, args.remote, args.branch)
             build_topic(repo, topic, staged, entry)
-            page_upgrade, page_before, page_after = upgrade_pages_if_needed(
-                repo,
-                template_dir=template_override,
-                allow_upgrade=not args.skip_page_upgrade,
-            )
-            result["pageUpgrade"] = page_upgrade
-            result["pageFilesBefore"] = sorted(page_before.keys())
-            result["pageFilesAfter"] = sorted(page_after.keys())
-            allowed_pages = set(page_upgrade.get("changedFiles") or [])
-            commit, committed_files = commit_topic(repo, args.branch, topic, allowed_page_files=allowed_pages)
+            commit, committed_files = commit_topic(repo, args.branch, topic)
             if commit is None:
                 result["changed"] = False
                 result["changedFiles"] = []
@@ -835,8 +581,6 @@ def main() -> int:
     parser.add_argument("--verify-seconds", type=float, default=60.0)
     parser.add_argument("--verify-interval", type=float, default=3.0)
     parser.add_argument("--lock-seconds", type=float, default=120.0)
-    parser.add_argument("--template-dir", help="Override Web Library template directory (for tests)")
-    parser.add_argument("--skip-page-upgrade", action="store_true", help="Do not upgrade research page template files")
     parser.add_argument("--verify-only", metavar="UPDATE")
     parser.add_argument("--access-stdin", action="store_true")
     args = parser.parse_args()
