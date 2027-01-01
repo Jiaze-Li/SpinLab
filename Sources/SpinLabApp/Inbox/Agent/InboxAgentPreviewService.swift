@@ -68,12 +68,7 @@ struct InboxAgentPreviewService {
             if input.state == "local", let reason = MeasurementCompleteness.importIssue(
                 at: scanned.analysisInput.url, workflowID: pending.parsedHints.workflowID
             ) {
-                var skipped = InboxAgentPreview.Measurement.placeholder
-                (skipped.id, skipped.folder, skipped.analysisInput, skipped.files) = (id, scanned.folder, scanned.analysisInput.relativePath, files)
-                skipped.status = "incomplete"
-                skipped.library = .init(plan: "skipped", detail: reason)
-                skipped.personalArchive = .init(plan: "skipped", destination: nil, detail: reason)
-                measurements.append(skipped)
+                measurements.append(.incomplete(id: id, scanned: scanned, files: files, reason: reason))
                 continue
             }
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
@@ -315,17 +310,5 @@ struct InboxAgentPreviewService {
 
     static func measurementID(for relativePath: String) -> String {
         "m-" + String(AssetHashing.sha256Hex(Data(relativePath.utf8)).prefix(12))
-    }
-}
-
-extension InboxAgentPreview.Measurement {
-    /// A throwaway target for questions that belong to no measurement.
-    static var placeholder: Self {
-        .init(
-            id: "", folder: "", analysisInput: "", files: [], workflow: .init(value: nil, source: "none", rule: nil),
-            sample: .init(name: nil, batch: nil, source: "none", rule: nil, match: "unknown", sampleUID: nil, libraryDisplayName: nil),
-            measurementName: "", conditions: [:], routeStatus: "", warnings: [], library: .init(plan: "notChecked", detail: nil),
-            personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil), questionIDs: [], status: ""
-        )
     }
 }

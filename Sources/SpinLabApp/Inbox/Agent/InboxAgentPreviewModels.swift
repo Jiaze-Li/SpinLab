@@ -249,3 +249,30 @@ struct InboxAgentSampleList: Codable, Equatable {
         var substrate: String
     }
 }
+
+extension InboxAgentPreview.Measurement {
+    static func incomplete(
+        id: String, scanned: InboxAgentMeasurementScanner.ScannedMeasurement,
+        files: [InboxAgentPreview.FileEntry], reason: String
+    ) -> Self {
+        var item = placeholder
+        item.id = id
+        item.folder = scanned.folder
+        item.analysisInput = scanned.analysisInput.relativePath
+        item.files = files
+        item.status = "incomplete"
+        item.library = .init(plan: "skipped", detail: reason)
+        item.personalArchive = .init(plan: "skipped", destination: nil, detail: reason)
+        return item
+    }
+
+    /// Empty routing information for a skipped file or a question without a target.
+    static var placeholder: Self {
+        .init(
+            id: "", folder: "", analysisInput: "", files: [], workflow: .init(value: nil, source: "none", rule: nil),
+            sample: .init(name: nil, batch: nil, source: "none", rule: nil, match: "unknown", sampleUID: nil, libraryDisplayName: nil),
+            measurementName: "", conditions: [:], routeStatus: "", warnings: [], library: .init(plan: "notChecked", detail: nil),
+            personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil), questionIDs: [], status: ""
+        )
+    }
+}
