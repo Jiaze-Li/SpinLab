@@ -61,6 +61,7 @@ struct ScreeningRunTests {
         let page = try String(contentsOfFile: list.page, encoding: .utf8)
         #expect(page.contains(list.run) && page.contains("Cannot be judged (1)") && page.contains("<img src=\"figures/"))
 
+        print("SCREEN-BEGIN\n" + (ran.output ?? "") + "\nSCREEN-PAGE\n" + page + "\nSCREEN-END")
         // Asked again: the same id, and nothing new saved.
         #expect(try decode(ScreeningSummary.self, cli(["--where", Self.question], e, runs: runs).output).run == list.run)
         let same = try cli(["--run", list.run], e, runs: runs)
