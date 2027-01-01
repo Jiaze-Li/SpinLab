@@ -125,8 +125,8 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
             "--template-dir", templateDirURL.path,
             "--schema-path", schemaURL.path,
             "--harness-path", harnessURL.path,
-        ] + (exportSnapshot ? ["--skip-data-export"] : [])
-          + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
+            "--skip-data-export",
+        ] + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
         var environment = BundledScript.environment
         environment["SPINLAB_PUBLISH_ROOT"] = publishRootURL.path
         environment["SPINLAB_LIBRARY_ROOT"] = libraryRootURL.path
