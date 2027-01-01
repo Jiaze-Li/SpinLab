@@ -572,9 +572,13 @@ def read_tool(folder: Path, path) -> tuple[bool, list[dict]]:
     """The only tool of a Codex session, served by this script: one file of the session's own folder, always in full."""
     folder = folder.resolve()
     place = folder / str(path or "")
-    if not path or place.is_symlink() or place.resolve().parent != folder:
+    try:
+        outside, exists = not path or place.is_symlink() or place.resolve().parent != folder, place.is_file()
+    except (OSError, ValueError):            # a name that no file can have, such as one that is too long
+        outside, exists = False, False
+    if outside:
         return False, [{"type": "inputText", "text": "Refused: outside the working directory."}]
-    if not place.is_file():
+    if not exists:
         return False, [{"type": "inputText", "text": "File does not exist."}]
     if place.suffix == ".png":
         return True, [{"type": "inputImage", "imageUrl": "data:image/png;base64," + base64.b64encode(place.read_bytes()).decode()}]
@@ -631,11 +635,11 @@ def converse(command: list[str], folder: Path, prompt: str, model: str, effort: 
                     send(id=3, method="turn/start", params={"threadId": result["thread"]["id"], "effort": effort, "environments": [], "input": [{"type": "text", "text": prompt}]})
                 elif method == "item/tool/call":
                     calls += 1
-                    path = (params.get("arguments") or {}).get("file_path")
+                    path = str((params.get("arguments") or {}).get("file_path") or "").replace("\0", "")
                     ok, items = read_tool(folder, path) if params.get("tool") == "Read" else (False, [{"type": "inputText", "text": "No such tool."}])
                     send(id=message["id"], result={"success": ok, "contentItems": items})
                     content = [{"type": "text", "text": x["text"]} if "text" in x else {"type": "image", "sha256": hashlib.sha256(x["imageUrl"].encode()).hexdigest()} for x in items]
-                    record({"type": "assistant", "message": {"model": model, "content": [{"type": "tool_use", "id": f"call{calls}", "name": params.get("tool"), "input": {"file_path": path or ""}}]}})
+                    record({"type": "assistant", "message": {"model": model, "content": [{"type": "tool_use", "id": f"call{calls}", "name": params.get("tool"), "input": {"file_path": path}}]}})
                     record({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"call{calls}", "is_error": not ok, "content": content}]}})
                 elif method is not None and "id" in message:
                     failure = f"asked for something else: {method}"
@@ -821,6 +825,10 @@ def ask(args, folder: Path) -> None:
         raise SystemExit("the sealed answers changed")
     logs = folder / "logs"
     logs.mkdir(exist_ok=True)
+    for done in (logs / f"{s['id']}.jsonl" for s in load(folder / "sessions.json")):
+        other = read_log(done) if done.exists() else None
+        if other and other["ok"] and other["models"] != [args.model]:
+            raise SystemExit(f"this round holds answers of {other['models']}; give {args.model} a copy of the sealed round of its own")
     resume = [0.0]                    # shared by all sessions: none starts before this time
 
     def one(session: dict) -> None:

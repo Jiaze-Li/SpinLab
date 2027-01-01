@@ -224,7 +224,8 @@ def test_the_read_tool_of_a_codex_session_stays_in_its_folder(tmp_path):
     for path in ("../answers.json", str(tmp_path / "answers.json"), "link.md", "/etc/hosts", ".", "", None):
         ok, items = blind.read_tool(own, path)
         assert not ok and "outside" in items[0]["text"] and "secret" not in items[0]["text"]
-    assert blind.read_tool(own, "missing.md") == (False, [{"type": "inputText", "text": "File does not exist."}])
+    for path in ("missing.md", "x" * 5000, "a\0b"):      # a name that no file can have is an answer too, not a crash
+        assert blind.read_tool(own, path) == (False, [{"type": "inputText", "text": "File does not exist."}])
 
 
 FAKE = """import json, sys
@@ -285,6 +286,10 @@ def test_an_attempt_without_any_answer_does_not_use_up_the_four(tmp_path, monkey
     assert len(asked) == 7 and (folder / "logs/session01.jsonl").exists() and len(list((folder / "logs").glob("*.void*.jsonl"))) == 6
     for path in (folder / "logs").glob("session01*.jsonl"):   # one attempt, one file: nothing is appended to an earlier stream
         assert sum(json.loads(line)["type"] == "result" for line in path.read_text().splitlines()) == 1
+    before = (folder / "logs/session01.jsonl").read_bytes()    # another model on the same round stops before it asks or renames anything
+    with pytest.raises(SystemExit, match="holds answers of"):
+        blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "other", "jobs": 1, "hours": 1}), folder)
+    assert len(asked) == 7 and (folder / "logs/session01.jsonl").read_bytes() == before
 
 
 @pytest.mark.parametrize("used, expected", [(0.5, 0), (0.85, 600)])
