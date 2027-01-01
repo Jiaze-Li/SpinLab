@@ -2,6 +2,28 @@
 
 How an AI agent (Claude, Codex, AGY or another) answers a research question about measurement data with SpinLab, for example "analyse the latest batch of 3ω data and tell me what to measure next". It covers 3ω. It is for research use, not for changing the code (that is [AGENTS.md](../AGENTS.md)). Everything needed is in this repository: do not rely on a personal skill, private memory or an earlier chat.
 
+## Which Samples
+
+**Every question "which samples …" goes through the screening engine, and through nothing else.** SpinLab selects; the agent only turns the question into conditions and reports the list.
+
+```sh
+/Applications/SpinLab.app/Contents/MacOS/SpinLab --inbox-agent analyze screen \
+  --where 'flat(1w) and (varies(2w) or varies(3w))'
+```
+
+This asks for Samples whose 1ω AHE is about the same at every angle while 2ω or 3ω is not.
+
+1. **Write the question with the conditions there are:**
+   - `flat(1w, 10%)`: R_AHE differs by at most 10% between the angles (10% when no limit is written).
+   - `varies(3w, 30%)`: R_AHE differs by at least 30% between the angles (30% when no limit is written).
+   - `above(1w, 0.1)`, `below(1w, 0.1)`: R_AHE of some device is larger, smaller than 0.1 Ω in magnitude.
+   - Join them with `and`, `or`, `not` and parentheses. Add `WA` to use the window average instead of HFE. A wrong word prints this list.
+2. **If a condition is missing** (an n-fold symmetry, the substrate, another measurement type), say which one and stop. Do not stand in for it: no reading of figures, record files, the database, `raw-plots table` or `analyze extract` to make a list, and no script. A new condition is a change of SpinLab.
+3. **Report the run.** Give the run id, the conditions with their limits, the matches with their numbers, the Samples that cannot be judged with the reason, and the `page` to open. Never add, drop or reorder a Sample. A Sample the researcher misses in the list is explained by its line in the run, not by a look at its figures.
+4. **`--run <id>`** asks a saved run again: `same`, or `changed` with the Datasets and Samples that differ.
+
+Comparing only what was measured alike, repeats, missing values and the order of the list are the engine's job ([rules](architecture/inbox/AGENT_CLI.md#screening-analyze-screen-spinlabscreeningv1)); do not explain them each time. Everything below is for a question about Samples that are already named.
+
 ## Sources of Truth
 
 This page says how to work. The science and the data rules live in their own documents; read the ones the question touches and never restate or re-derive a formula.
@@ -23,6 +45,7 @@ This page says how to work. The science and the data rules live in their own doc
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
 | Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `growths check`, `new-samples check`, `relay status` | nothing | no |
+| Screening | `analyze screen` | the run (`result.json`, a page and the figures of the matches) in SpinLab's own data folder, never the Library | no |
 | Temporary analysis | `analyze list`, `analyze options`, `analyze run`, `analyze figures`, `analyze extract`, `analyze recompute` | only a new `--out` file or folder, never the Library; nothing is kept | no |
 | Library write (the researcher confirms each one) | `apply` (can move confirmed discards to the Trash), `plot`, `archive-folders set`, `archive-folders remove`, `growths convert`, `new-samples create` | Library or settings | no |
 | Raw-value plots | `raw-plots draw` | only `_spinlab/raw_plots/` of the Library (pictures, curves and their record, which can be drawn again at any time); no Source, Dataset, Plot or Sample is changed | with the site's normal content, under its access rules |
@@ -63,7 +86,7 @@ SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sa
 - To see the loops, `SpinLab --inbox-agent analyze figures --sample <uid,…> --out <new folder>` (same selection words, same read-only rules) draws the 0° device against every other device per temperature and harmonic (raw, processed, fit) and R_AHE / Hc against temperature, and lists in `report.json` `coverage` why any Sample × temperature × harmonic × device was not drawn. Read `coverage` before saying a measurement is missing: `readFailure` and `ambiguous` are not missing measurements ([details](architecture/inbox/AGENT_CLI.md#standard-3ω-figure-set-analyze-figures-spinlabinbox-agentanalyze-figuresv1)).
 - Whether two devices share the same 1ω loop is recorded in the processed 1ω loop figure: in its data file, `harmonicReport.pairs` holds `correlation`, `mismatch` and `passes` for each device pair, and `screening` the limits it was drawn with. Match the pair to its `traces` by device, Dataset ID and revision. Quote what the figure records: set no other limit and add none to an older figure. No pair (a device was swept twice, the field ranges differ) means "not determined"; show the sweeps anyway. To check each repeat, run `analyze figures` once per pair with `--dataset <one sweep of each device>` and say in the claim which two Datasets each check compared. A pass says that the curves meet this check, not that the film is isotropic, and it does not lift an incomplete 1ω comparison or an unconfirmed frequency.
 - For numbers only, `SpinLab --inbox-agent analyze extract --sample <uid,…> --out <new table.csv> [--only hfe,wa,hc]` gives R_AHE by HFE, R_AHE by WA and Hc for every Dataset, harmonic and device, as one table file (value, unit, or the reason there is none) and a short summary; it draws and saves nothing, and HFE never stands in for WA ([details](architecture/inbox/AGENT_CLI.md#hfe-wa-and-hc-as-separate-tools-analyze-extract-spinlabthree-omegaextractionsv1)).
-- To look at what was recorded, before any analysis, use the raw-value plots: `SpinLab --inbox-agent raw-plots list --sample <uid,…>` says which exist and which are marked 待核对 and why, `raw-plots table` gives ΔR of every recorded loop with its labels, and `raw-plots draw` draws what is missing ([Raw-value plots](architecture/inbox/AGENT_CLI.md#raw-value-plots-raw-plots)). They judge no noise and give no result: ΔR there is the window average alone, to find where to look.
+- To look at what was recorded, before any analysis, use the raw-value plots: `SpinLab --inbox-agent raw-plots list --sample <uid,…>` says which exist and which are marked 待核对 and why, `raw-plots table` gives ΔR of every recorded loop with its labels, and `raw-plots draw` draws what is missing ([Raw-value plots](architecture/inbox/AGENT_CLI.md#raw-value-plots-raw-plots)). They judge no noise and give no result: ΔR there is the window average alone, to look at a Sample already named; it is not a way to choose Samples ([Which Samples](#which-samples)).
 - Before building on numbers from an earlier saved update, `SpinLab --inbox-agent analyze recompute --topic <id>` recomputes them from the Datasets it recorded and lists every number that changed, every Dataset revised or gone since, and what it could not compare ([details](architecture/inbox/AGENT_CLI.md#recomputing-a-saved-update-analyze-recompute-spinlabresearch-recomputev1)). A change marked `sameRevision` means the computation changed, or, where its `note` says so, that the number was copied wrong: say so instead of quoting the old number. `mismatches` lists units and conditions that were recorded wrong.
 - Check `scaling` (`state: "notComputed"`): `analyze run` does not compute α/β because they need an explicitly chosen RT Dataset and the device's dimensions. Say so when α/β are asked for; `preview` reports how an input folder would be imported and is not an analysis.
 

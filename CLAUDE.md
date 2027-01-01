@@ -4,6 +4,8 @@
 
 @AGENTS.md
 
+> **问"哪些样品……"（筛选、挑选、找特殊样品）时，只用 `SpinLab --inbox-agent analyze screen`。** 不看图挑，不自己读记录文件或写脚本筛。没有对应的条件，就说缺哪个条件并停下。回答必须带运行编号（`screen-…`），没有编号的名单不是筛选结果。→ [怎么问](docs/SCIENCE_OPERATIONS.md#which-samples)
+
 ## SpinLab 是什么
 
 一个 macOS 科研 app：收下测量文件（PPMS、锁相、AFM、RSM），确认属于哪个样品和器件，归档进 Library，再通过 Agent 命令行或 Workbench 看图、分析、存结果。中心对象是 Sample。典型用法：PPMS 上测完一批 3ω 样品，拷到 Mac，看整批和单个样品的图，算出 α、β。人看的总览在 [docs/README.md](docs/README.md)。
@@ -44,6 +46,7 @@
 
 | 要做的事 | 先读 |
 |---|---|
+| 回答"哪些样品……" | [筛选](docs/SCIENCE_OPERATIONS.md#which-samples) |
 | 回答实测数据问题（分析一批 3ω、下一步测什么） | [科研操作说明](docs/SCIENCE_OPERATIONS.md) |
 | 加或改一种测量类型的分析 | [02](specs/02_STRUCTURE.md) §3、§6 → [Agent 命令行](docs/architecture/inbox/AGENT_CLI.md) → [Workbench](docs/architecture/workbench/INDEX.md) → [加工作流](docs/architecture/workbench/ADDING_WORKFLOW.md) |
 | 导入、确认、归档 | [01](specs/01_PRODUCT_RULES.md) → [Inbox](docs/architecture/inbox/INDEX.md) |
