@@ -83,7 +83,7 @@ struct ScreeningTaskTests {
         let second = try w.screen("flat(1w) and varies(3w)", reason: "80% is more than any device shows")
         #expect(second.round == 2 && second.result.matches.map(\.sampleUID) == [w.w.e.s.uidA])
         // Everything evidence has to name is in the answer, so no second reading of the data is needed for it.
-        let sweeps = try #require(second.result.matches.first?.measurements.first?.datasets)
+        let sweeps = try #require(second.result.matches.first?.conditions.first?.datasets)
         #expect(sweeps.map(\.angle) == ["0°", "30°", "60°"] && sweeps.map(\.device) == ["0deg", "30deg", "60deg"])
         #expect(sweeps.prefix(2).map(\.datasetID) == [w.w.reference, w.w.device])
 
@@ -204,7 +204,7 @@ struct ScreeningTaskTests {
         let result = try w.submit(draft)
         #expect(result.state == "localOnly" && result.save?.state == "saved" && result.analysis == "done", "\(result)")
         let updates = try w.show().updates
-        #expect(updates.count == 3 && updates.map(\.id).suffix(2) == [try #require(result.screeningUpdateID), try #require(result.updateID)])
+        #expect(updates.count == 3 && updates.suffix(2).map { Optional($0.id) } == [result.screeningUpdateID, result.updateID])
         #expect(updates[1].screening != nil && updates[1].claims.isEmpty && updates[1].previousUpdateID == updates[0].id)
         #expect(updates[2].screening == nil && updates[2].claims.map(\.id) == ["c1"] && updates[2].previousUpdateID == updates[1].id)
         #expect(try w.service.figureProblems(of: Array(updates.dropFirst())).isEmpty)
@@ -233,7 +233,8 @@ struct ScreeningTaskTests {
         #expect(ResearchSubmitCommand.intactFigures(in: folder, keyURL: w.service.figureSealKeyURL) == nil)
         #expect(try w.approve().save?.state == "saved")
         let update = try #require(try w.show().updates.last)
-        #expect(!update.figures.isEmpty && (try w.service.figureProblems(of: [update])).isEmpty)
+        #expect(!update.figures.isEmpty)
+        #expect(try w.service.figureProblems(of: [update]).isEmpty)
     }
 
     @Test("An open app stores both updates from one request, and the publishing decision covers both")
@@ -255,7 +256,7 @@ struct ScreeningTaskTests {
         let result = try w.submit(try w.analysis())
         #expect(result.save?.writer == "app" && result.save?.state == "saved", "\(result)")
         let updates = try w.show().updates
-        #expect(updates.count == 3 && updates.map(\.id).suffix(2) == [try #require(result.screeningUpdateID), try #require(result.updateID)])
+        #expect(updates.count == 3 && updates.suffix(2).map { Optional($0.id) } == [result.screeningUpdateID, result.updateID])
         #expect(!updates[1].figures.isEmpty && !updates[2].figures.isEmpty)
     }
 
