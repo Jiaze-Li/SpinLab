@@ -67,7 +67,7 @@ class CINeedsBuildTests(unittest.TestCase):
         self.git("merge", "--no-ff", "-m", "test merge", "topic")
         workflow = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text()
         step = workflow.split("- name: Unused code only shrinks", 1)[1].split("run: |", 1)[1]
-        script = step.split("python3 -u scripts/test_machine_guard.py", 1)[0]
+        script = step.split('python3 -I "$guard"', 1)[0]
         script += 'printf "%s\\n" "$guard" "${args[@]}"'
         paths = subprocess.run(["bash", "-ec", script.replace("${{ github.event_name }}", "pull_request")],
                                cwd=self.root, env=dict(os.environ, RUNNER_TEMP=str(self.root)),

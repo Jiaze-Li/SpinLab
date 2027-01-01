@@ -263,8 +263,8 @@ def runner(tmp_path):
     scripts = tmp_path / "scripts"
     tests = scripts / "tests"
     tests.mkdir(parents=True)
-    for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_failure_record.py", "test_machine_guard.py",
-                 "delivery_evidence.py", "test_files.py", "test_files_reaper.sh", "cloud_full_run.py", "ci_mac.py"):
+    for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_failure_record.py",
+                 "delivery_evidence.py", "test_files.py", "cloud_full_run.py", "ci_mac.py"):
         shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
 
     (tmp_path / ".gitignore").write_text(".build/\n__pycache__/\n")
@@ -272,8 +272,7 @@ def runner(tmp_path):
     # Isolate runner caches without hiding a user installation of pytest in CI.
     env["PYTHONUSERBASE"] = site.getuserbase()
     env.pop("DIRHELPER_USER_DIR_SUFFIX", None)
-    env.update(SPINLAB_TEST_LOCK_FILE=str(tmp_path / ".build/lock"), SPINLAB_GAME_MODE_CMD="echo off",
-               HOME=str(tmp_path / ".build/home"))
+    env.update(HOME=str(tmp_path / ".build/home"))
     env.pop("PYTEST_ADDOPTS", None)
     tools = tmp_path / ".build/bin"
     tools.mkdir(parents=True)
@@ -328,15 +327,13 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
 
 def test_a_session_without_swift_names_what_still_needs_jacks_mac(monkeypatch):
     import delivery_evidence
-    import test_machine_guard as guard
-    monkeypatch.setattr(guard, "candidate", lambda: "a" * 40)
+    monkeypatch.setattr(delivery_evidence, "candidate", lambda: "a" * 40)
     monkeypatch.setattr(delivery_evidence, "require_ready_review", lambda head: 7)
     monkeypatch.setattr(delivery_evidence, "require_linux_python", lambda head: None)
-    monkeypatch.setattr("run_python_tests.needed_on_mac", lambda changed: ["test_test_files.py"])
-    monkeypatch.setattr(guard.shutil, "which", lambda name: None)
-    monkeypatch.chdir(mod.TESTS.parents[1])
+    monkeypatch.setattr(mod, "needed_on_mac", lambda changed: ["test_test_files.py"])
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
     with pytest.raises(ValueError) as stopped:
-        guard.run_suite("python", ["--final"])
+        mod.run_cli(["--final"])
     assert "NOT VERIFIED" in str(stopped.value)
     assert "test_test_files.py" in str(stopped.value)
 

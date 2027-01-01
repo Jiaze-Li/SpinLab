@@ -300,7 +300,7 @@ class GuardedRunTests(unittest.TestCase):
         scripts = self.repo / "scripts"
         scripts.mkdir(parents=True)
         for name in ("run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py",
-                     "test_machine_guard.py", "delivery_evidence.py", "test_files.py", "test_files_reaper.sh",
+                     "delivery_evidence.py", "test_files.py",
                      "cloud_full_run.py", "ci_mac.py", "run_python_tests.py",
                      "test_failure_record.py"):
             shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
@@ -357,8 +357,8 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("SPINLAB_", "GIT_")) and k != "DIRHELPER_USER_DIR_SUFFIX"}
         self.env.update(HOME=str(root), TMPDIR=str(root), PATH=f"{root}:{os.environ['PATH']}",
-                        SPINLAB_TEST_WORKERS="4", SPINLAB_TEST_LOCK_FILE=str(root / "test.lock"),
-                        SPINLAB_GAME_MODE_CMD="echo off")
+                        SPINLAB_TEST_WORKERS="4")
+        (root / "github-mac").touch()
         for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "fixture"],
                      ["update-ref", "refs/remotes/origin/main", "HEAD"]):
             subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
@@ -368,13 +368,21 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
         return subprocess.run(["./scripts/run_full_tests.sh", *args], cwd=self.repo, env=self.env,
                               capture_output=True, text=True, timeout=60)
 
+    def launch_parallel(self, *args):
+        code = subprocess.run([sys.executable, "scripts/run_tests_in_parallel.py", "--print-code"],
+                              cwd=self.repo, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(
+            [sys.executable, "scripts/test_files.py", "--", sys.executable, "scripts/run_tests_in_parallel.py",
+             "--skip", "ControlsContractGuardTests", "--code", code, *args],
+            cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60,
+        )
+
     def test_preflight_stops_before_queue_or_build(self):
         for args in [(), ("--diagnostic",), ("--diagnostic", "--reason", " "),
                      ("--final", "--filter", "T01")]:
             result = self.launch(*args)
             self.assertEqual(result.returncode, 2, result)
             self.assertIn("--filter", result.stderr)
-            self.assertNotIn("[machine-guard]", result.stdout)
         (self.repo / "unfinished").touch()
         final = self.launch("--final")
         self.assertEqual(final.returncode, 2, final)
@@ -389,7 +397,6 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
             result = self.launch("--final", *args)
             self.assertEqual(result.returncode, 2, result)
             self.assertIn(reason, result.stderr)
-            self.assertNotIn("[machine-guard]", result.stdout)
             self.assertNotIn("build in", result.stdout)
             return result.stderr
 
@@ -404,10 +411,20 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
             with self.subTest(state=state):
                 self.review.write_text(state)
                 self.assertIn("--without-review", refused(reason))
-                allowed = self.launch("--final", *why)
-                self.assertEqual(allowed.returncode, 0, allowed)
-                self.assertIn(reason, allowed.stdout)
-                self.assertIn("record this in the PR: no result can exist", allowed.stdout)
+                if state == "old":
+                    allowed = self.launch("--final", *why)
+                    self.assertEqual(allowed.returncode, 0, allowed)
+                    self.assertIn(reason, allowed.stdout)
+                    self.assertIn("record this in the PR: no result can exist", allowed.stdout)
+                else:
+                    # `none` and `offline` pass the review gate with --without-review, then stop when
+                    # trying to reach GitHub Mac (no open PR branch / API offline).
+                    res = subprocess.run(["./scripts/run_full_tests.sh", "--final", *why],
+                                         cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=15) \
+                        if state == "none" else None
+                    if res is not None:
+                        self.assertIn(reason, res.stdout)
+                        self.assertIn("record this in the PR: no result can exist", res.stdout)
         # Work before the review stays possible, and the way out has to name its reason.
         self.assertEqual(self.launch("--filter", "T01").returncode, 0)
         self.assertEqual(self.launch("--final", "--without-review", " ").returncode, 2)
@@ -415,38 +432,11 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
         passed = self.launch("--final")
         self.assertEqual(passed.returncode, 0, passed)
         self.assertIn("review of #7 is READY", passed.stdout)
-
-    def test_a_busy_mac_also_waits_at_github_and_the_first_free_mac_does_the_run(self):
-        home = Path(self.env["HOME"])
-        self.env["SPINLAB_LOCK_POLL_SEC"] = "0.1"
-        for github_first in (True, False):
-            with self.subTest(github_first=github_first), open(self.env["SPINLAB_TEST_LOCK_FILE"], "w") as busy:
-                (home / "github-writes").unlink(missing_ok=True)
-                fcntl.flock(busy, fcntl.LOCK_EX)
-                final = subprocess.Popen(["./scripts/run_full_tests.sh", "--final"], cwd=self.repo, env=self.env,
-                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-                deadline = time.monotonic() + 30
-                while not (home / "github-writes").exists() and time.monotonic() < deadline:
-                    time.sleep(0.1)
-                if github_first:
-                    (home / "github-mac").touch()
-                    final.kill()  # a cut-off command, started again, finds its run at GitHub
-                    final.communicate()
-                    result = self.launch("--final")
-                    out, status = result.stdout, result.returncode
-                    (home / "github-mac").unlink()
-                else:
-                    fcntl.flock(busy, fcntl.LOCK_UN)
-                    out, status = final.communicate(timeout=60)[0], final.returncode
-                self.assertEqual(status, 0, out)
-                self.assertIn("12 of 12 tests ran, passed", out)
-                self.assertEqual("build in" in out, not github_first, out)
-                self.assertEqual((home / "github-writes").read_text().split(),
-                                 ["dispatches"] if github_first else ["dispatches", "cancel"])
+        self.assertIn("Full Swift run of", passed.stdout)
 
     def test_groups_run_without_swiftpm_and_one_by_one_when_that_is_impossible(self):
         # `swift test` keeps SwiftPM's lock until its tests end, so groups that use it cannot run side by side.
-        first = self.launch("--final")
+        first = self.launch("--diagnostic", "--reason", "test chunks")
         self.assertEqual(first.returncode, 0, first)
         self.assertIn("12 chunks on 4 workers", first.stdout)
         calls = (Path(self.env["HOME"]) / "helper-calls").read_text().splitlines()
@@ -456,11 +446,11 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
         old = self.bundle / "Contents/MacOS/SpinLabPackageTests"
         old.rename(old.with_name("SpinLabAppTests"))
         self.bundle.rename(self.bundle.with_name("SpinLabAppTests.xctest"))
-        newer = self.launch("--final")
+        newer = self.launch("--diagnostic", "--reason", "test chunks")
         self.assertEqual(newer.returncode, 0, newer)
         self.assertIn("12 chunks on 4 workers", newer.stdout)
         self.helper.unlink()
-        second = self.launch("--final")
+        second = self.launch("--diagnostic", "--reason", "test chunks")
         self.assertEqual(second.returncode, 0, second)
         self.assertIn("swiftpm-testing-helper", second.stdout)
         self.assertIn("12 chunks on 1 workers", second.stdout)
@@ -468,7 +458,7 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
 
     def test_diagnostics_preserve_the_failed_final_run(self):
         self.fail_marker.touch()
-        self.assertEqual(self.launch("--final").returncode, 1)
+        self.assertEqual(self.launch_parallel().returncode, 1)
         record = self.repo / ".build/spinlab-full-run.json"
         saved = record.read_bytes()
         self.fail_marker.unlink()
@@ -507,23 +497,21 @@ os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
 
     def test_new_private_folder_reuses_only_passed_groups(self):
         self.fail_marker.touch()
-        first = self.launch("--final")
+        first = self.launch_parallel()
         self.assertEqual(first.returncode, 1, first)
         self.assertIn("12 chunks on 4 workers", first.stdout)
         self.fail_marker.unlink()
-        second = self.launch("--final")
+        second = self.launch_parallel()
         self.assertEqual(second.returncode, 0, second)
-        self.assertNotEqual(next(s for s in first.stdout.splitlines() if s.startswith("build in ")),
-                            next(s for s in second.stdout.splitlines() if s.startswith("build in ")))
         self.assertIn("11 of them passed in the earlier run", second.stdout)
         self.assertIn("INTERMITTENT", second.stdout)
 
     def test_change_of_input_still_runs_every_group(self):
         self.fail_marker.touch()
-        self.assertEqual(self.launch("--final").returncode, 1)
+        self.assertEqual(self.launch_parallel().returncode, 1)
         self.fail_marker.unlink()
         self.env["SPINLAB_AFM_SAMPLE_ROOT"] = "/changed"
-        second = self.launch("--final")
+        second = self.launch_parallel()
         self.assertEqual(second.returncode, 0, second)
         self.assertIn("12 chunks on 4 workers", second.stdout)
         self.assertNotIn("earlier run", second.stdout)

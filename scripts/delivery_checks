@@ -14,12 +14,12 @@ import subprocess
 import sys
 
 # The programs that run the Swift tests: a mistake in one changes what a full run means.
-SWIFT_RUNNERS = {"run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py", "test_machine_guard.py",
-                 "test_files.py", "test_files_reaper.sh", "delivery_evidence.py", "required_tests.py", "cloud_full_run.py", "ci_mac.py", "test_failure_record.py"}
+SWIFT_RUNNERS = {"run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py",
+                 "test_files.py", "delivery_evidence.py", "required_tests.py", "cloud_full_run.py", "ci_mac.py", "test_failure_record.py"}
 SCRIPT_CODE = (".py", ".sh", ".js", ".mjs")
 # Files with a test that the Python suite leaves to a daily job (ELSEWHERE in run_python_tests.py).
 NOT_IN_PYTHON_SUITE = {f"scripts/tests/test_{name}.py" for name in (
-    "check_unused_code", "swift_test_watchdog", "test_machine_guard")}
+    "check_unused_code", "swift_test_watchdog")}
 NOTE = "Full Swift run: not needed, no Swift test uses"
 
 
@@ -161,7 +161,7 @@ def minimum(base, head, skipped=None):
     # surface before a full build. Other Python tests may need that build.
     if not (web or research):
         harness = python & {f"scripts/tests/test_{name}.py" for name in (
-            "delivery_checks", "run_python_tests", "run_tests_in_parallel", "test_machine_guard", "test_files"
+            "delivery_checks", "run_python_tests", "run_tests_in_parallel", "test_files"
         )}
         if harness:
             checks.append(["python3", "-m", "pytest", *sorted(harness)])
@@ -176,15 +176,14 @@ def minimum(base, head, skipped=None):
         checks.append(["bash", "scripts/test_app_build_state.sh", "--closeout"])
     if any(not p.endswith(".md") for p in paths):
         checks.append(["./scripts/check_required_actions.sh"])
-    guard = ["python3", "scripts/test_machine_guard.py", "--"]
     if full:
         checks.append(["./scripts/run_full_tests.sh", "--final"])
     elif targeted:
-        checks.append(guard + ["swift", "test", "--filter", "|".join(sorted(targeted))])
+        checks.append(["swift", "test", "--filter", "|".join(sorted(targeted))])
     web |= research
     if web:
         if not full:
-            checks.append(guard + ["swift", "build", "--build-tests"])
+            checks.append(["swift", "build", "--build-tests"])
         python &= NOT_IN_PYTHON_SUITE
     if python:
         checks.append(["python3", "-m", "pytest", *sorted(python)])

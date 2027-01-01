@@ -1,4 +1,4 @@
-"""scripts/cloud_full_run.py: a full Swift run on a GitHub Mac, alone or as the second queue of a busy Mac."""
+"""scripts/cloud_full_run.py: a full Swift run on a GitHub Mac."""
 import contextlib
 import io
 import pathlib
@@ -207,8 +207,6 @@ class RunTests(GitHubTestCase):
         github = FakeGitHub([job()], existing=1)
         self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 0)
         self.assertEqual(github.sent, [])
-        with self.github(github, paths="Sources/AFM/Reader.swift"):
-            self.assertTrue(mod.SecondQueue(HEAD).look(start=False))
 
     def test_failure_fails_and_does_not_start_another(self):
         github = FakeGitHub([job(conclusion="failure")])
@@ -380,84 +378,6 @@ class EvidenceTests(unittest.TestCase):
 
     def test_a_failed_required_check_still_fails(self):
         self.assertEqual(self.accept({}, {}, status=1)[0], 1)
-
-
-class SecondQueueTests(GitHubTestCase):
-    def polls(self, queue, minutes):
-        """What the machine guard does while the Mac is busy."""
-        end = self.now + 60 * minutes
-        while self.now < end:
-            if queue.poll():
-                return True
-            self.now += 5
-        return False
-
-    def test_a_github_mac_that_comes_first_does_the_run(self):
-        github = FakeGitHub([QUEUED])
-        with self.github(github):
-            queue = mod.SecondQueue(HEAD)
-            self.assertFalse(self.polls(queue, 1))
-            github.tries[0][0] = job("in_progress", None)
-            self.assertTrue(self.polls(queue, 1))
-            github.tries[0][0] = job()
-            self.assertEqual(queue.result(), 0)
-        self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/cancel")], [1, 0])
-
-    def test_this_mac_first_cancels_the_run_at_github(self):
-        github = FakeGitHub([job("queued", None, 0)])
-        with self.github(github):
-            queue = mod.SecondQueue(HEAD)
-            self.assertFalse(self.polls(queue, 1))
-            queue.give_up()
-            queue.give_up()
-        self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/cancel")], [1, 1])
-
-    def test_a_mac_that_is_free_at_once_never_asks_for_another(self):
-        github = FakeGitHub([])
-        with self.github(github):
-            queue = mod.SecondQueue(HEAD)
-            self.assertFalse(queue.look(start=False))
-            queue.give_up()
-        self.assertEqual(github.sent, [])
-
-    def test_a_run_that_an_earlier_command_started_is_taken_over(self):
-        for earlier in (job("in_progress", None), job()):
-            github = FakeGitHub([earlier], existing=1)
-            with self.github(github):
-                self.assertTrue(mod.SecondQueue(HEAD).look(start=False))
-            self.assertEqual(github.sent, [])
-
-    def test_a_failed_run_is_not_taken_over(self):
-        with self.github(FakeGitHub([job(conclusion="failure")], existing=1)):
-            self.assertFalse(mod.SecondQueue(HEAD).look(start=False))
-
-    def test_a_busy_mac_also_asks_again_after_a_minute(self):
-        github = FakeGitHub([[QUEUED, QUEUED, job("in_progress", None)]])
-        with self.github(github):
-            self.assertTrue(self.polls(mod.SecondQueue(HEAD), 5))
-        self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/rerun-failed-jobs")], [1, 2])
-
-    def test_it_stops_asking_at_the_limit(self):
-        github = FakeGitHub([NO_MAC])
-        with self.github(github):
-            self.assertFalse(self.polls(mod.SecondQueue(HEAD), 90))
-        self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/rerun-failed-jobs")], [1, mod.MAX_ASKS - 1])
-
-    def test_unpushed_commits_wait_for_this_mac_only(self):
-        github = FakeGitHub([], branch_head="c" * 40)
-        with self.github(github, paths="a.swift"):
-            self.assertFalse(self.polls(mod.SecondQueue(HEAD), 10))
-        self.assertEqual(github.sent, [])
-
-    def test_a_github_problem_never_ends_the_wait(self):
-        def broken(*_):
-            raise subprocess.CalledProcessError(1, "gh")
-
-        with self.github(broken):
-            queue = mod.SecondQueue(HEAD)
-            self.assertFalse(self.polls(queue, 10))
-            queue.give_up()
-        self.assertEqual(self.out.getvalue().count("no second queue"), 1)
 
 
 class WorkflowTests(unittest.TestCase):

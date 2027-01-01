@@ -97,8 +97,6 @@ jobs:
     if: needs.changes.outputs.needs_build == 'true' && !github.event.pull_request.draft
     runs-on: macos-latest
     timeout-minutes: 60
-    env:
-      SPINLAB_SKIP_MACHINE_GUARD: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -153,10 +151,10 @@ jobs:
         run: python3 -I scripts/ci_source_mtimes.py
 
       - name: Guard self-test (must reject deliberate violations)
-        run: python3 -u scripts/test_machine_guard.py -- ./scripts/test_controls_contract.sh
+        run: ./scripts/test_controls_contract.sh
 
       - name: Check the Controls Contract on the real source tree
-        run: python3 -u scripts/test_machine_guard.py -- ./scripts/check_controls_contract.sh
+        run: ./scripts/check_controls_contract.sh
 
       # Rule 6a (issue #343): unused code may only shrink. It runs in this job because it needs a
       # macOS build and this job already has Xcode and the build cache; the scan itself builds the
@@ -189,7 +187,7 @@ jobs:
               args+=(--base-allowlist "$RUNNER_TEMP/unused_code_allow.json")
             fi
           fi
-          python3 -u scripts/test_machine_guard.py -- python3 -I "$guard" --root . ${args[@]+"${args[@]}"}
+          python3 -I "$guard" --root . ${args[@]+"${args[@]}"}
 
       # Swift tests run in the local full run (`./scripts/run_full_tests.sh`), not here ("Where checks
       # run" in docs/architecture/TESTING_STRATEGY.md). The exception: architecture rule 4b is enforced
@@ -203,18 +201,16 @@ jobs:
       # their scripts change, so a pull request does not repeat them. They run even when a step above failed.
       - name: Research Contract v1 golden (daily and by hand)
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
-        run: python3 -u scripts/test_machine_guard.py -- swift test --filter ResearchContractGoldenTests
+        run: swift test --filter ResearchContractGoldenTests
 
-      # The watchdog needs the live macOS sample utility, and one machine guard test needs a macOS sandbox.
-      - name: Machine guard and Swift test watchdog (daily and by hand)
+      # The watchdog needs the live macOS sample utility.
+      - name: Swift test watchdog (daily and by hand)
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
           python3 -m venv "$RUNNER_TEMP/guard-env"
           source "$RUNNER_TEMP/guard-env/bin/activate"
           python3 -m pip install --quiet pytest
-          python3 -u scripts/test_machine_guard.py -- python3 -m pytest -q -rs \
-            scripts/tests/test_swift_test_watchdog.py \
-            scripts/tests/test_test_machine_guard.py::WhereAFullRunCanPassTests::test_a_sandbox_is_recognised
+          python3 -m pytest -q -rs scripts/tests/test_swift_test_watchdog.py
 
   # The required check. On a pull request that is Ready it passes only when the Mac's job passed, or when
   # `changes` succeeded and said that no Mac is needed. A failed, cancelled or never-started job is
