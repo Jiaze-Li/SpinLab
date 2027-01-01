@@ -1,7 +1,7 @@
 import Foundation
 
 /// A screening run as one page to read: the question, the matches with their numbers and figures, and every other Sample with
-/// the reason. It shows what the report holds and decides nothing.
+/// the reason. It shows what the report holds and decides nothing. A figure is described in words, so that copied text holds no long id.
 enum ScreeningPage {
     static func html(_ report: ScreeningRun.Report) -> String {
         """
@@ -44,7 +44,7 @@ enum ScreeningPage {
         <p class="why">\(safe(ScreeningEngine.place(group))): \(answer). R_AHE in Ω (V_AHE / I)</p>
         <table><tr><th>Angle</th>\(harmonics.map { "<th>\($0)ω</th>" }.joined())</tr>
         \(rows.map { row in "<tr><td>\(safe(row.angle))</td>\(row.cells.map { "<td>\(safe($0))</td>" }.joined())</tr>" }.joined(separator: "\n"))
-        </table>\(group.figures.map { "<a href=\"\(safe($0))\"><img src=\"\(safe($0))\" alt=\"\(safe($0))\"></a>" }.joined())
+        </table>\(group.figures.map { "<a href=\"\(safe($0))\"><img src=\"\(safe($0))\" alt=\"SpinLab loop figure\"></a>" }.joined())
         """
     }
 
