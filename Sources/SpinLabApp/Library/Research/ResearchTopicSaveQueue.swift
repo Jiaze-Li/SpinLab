@@ -69,7 +69,7 @@ enum ResearchTopicSaveQueue {
     }
 
     /// Whether the app that holds this Library takes a request now. An app from before an update does not know the schema, and
-    /// one that hangs answers nothing. An app that is busy with another request is there.
+    /// one that hangs answers nothing. An app that is busy with another request answers all the same (`runLoop`).
     static func appTakesRequests(
         for libraryRoot: URL, requestsDirectory: URL, timeout: TimeInterval = defaultTimeout,
         pollInterval: TimeInterval = defaultPollInterval, fileManager: FileManager = .default
@@ -88,7 +88,6 @@ enum ResearchTopicSaveQueue {
         let deadline = Date().addingTimeInterval(max(0.05, timeout))
         while Date() < deadline {
             if fileManager.fileExists(atPath: listening.path) { return true }
-            if try fileManager.contentsOfDirectory(atPath: requestsDirectory.path).contains(where: { $0.hasPrefix("processing-") }) { return true }
             Thread.sleep(forTimeInterval: pollInterval)
         }
         return fileManager.fileExists(atPath: listening.path)
@@ -230,9 +229,7 @@ enum ResearchTopicSaveQueue {
             ])
             return false
         }
-        for name in entries where name.hasPrefix("asking-") {
-            answer(name, in: requestsDirectory, lease: lease, fileManager: fileManager)
-        }
+        answerQuestions(entries, in: requestsDirectory, lease: lease, fileManager: fileManager)
         for name in entries.sorted() where name.hasPrefix("pending-") {
             let requestID = String(name.dropFirst("pending-".count))
             guard !requestID.isEmpty else { continue }
@@ -275,17 +272,20 @@ enum ResearchTopicSaveQueue {
         return false
     }
 
-    /// A question of another version, or about a Library this app does not hold, stays unanswered.
-    private static func answer(_ name: String, in requestsDirectory: URL, lease: LibraryWriteLease, fileManager: FileManager) {
-        let asking = requestsDirectory.appending(path: name)
-        do {
-            let question = try JSONDecoder().decode(Question.self, from: Data(contentsOf: asking))
-            guard question.schema == ResearchSaveRequest.schemaVersion,
-                  lease.holdsWritableLease(for: URL(fileURLWithPath: question.libraryRoot, isDirectory: true)) else { return }
-            try fileManager.moveItem(at: asking, to: requestsDirectory.appending(path: "listening-" + name.dropFirst("asking-".count)))
-        } catch {
-            // Usually the command has given up and taken its question back.
-            AppLogger.shared.info(.library, "A question of a command was not answered", metadata: ["name": name, "reason": error.localizedDescription])
+    /// Answers the questions among the entries of the requests folder. One of another version, or about a Library this app does
+    /// not hold, stays unanswered.
+    private static func answerQuestions(_ entries: [String], in requestsDirectory: URL, lease: LibraryWriteLease, fileManager: FileManager = .default) {
+        for name in entries where name.hasPrefix("asking-") {
+            let asking = requestsDirectory.appending(path: name)
+            do {
+                let question = try JSONDecoder().decode(Question.self, from: Data(contentsOf: asking))
+                guard question.schema == ResearchSaveRequest.schemaVersion,
+                      lease.holdsWritableLease(for: URL(fileURLWithPath: question.libraryRoot, isDirectory: true)) else { continue }
+                try fileManager.moveItem(at: asking, to: requestsDirectory.appending(path: "listening-" + name.dropFirst("asking-".count)))
+            } catch {
+                // Usually the command has given up and taken its question back.
+                AppLogger.shared.info(.library, "A question of a command was not answered", metadata: ["name": name, "reason": error.localizedDescription])
+            }
         }
     }
 
@@ -360,6 +360,8 @@ enum ResearchTopicSaveQueue {
         onSaved: (@Sendable (inout ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) async {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
+        // A save can take minutes, and a question that waits for it would look like an app that hangs.
+        async let answering: Void = answerLoop(requestsDirectory: requestsDirectory, lease: lease, pollInterval: pollInterval)
         while !Task.isCancelled {
             while !Task.isCancelled && processNext(
                 requestsDirectory: requestsDirectory,
@@ -369,6 +371,20 @@ enum ResearchTopicSaveQueue {
                 shouldKeepLocal: shouldKeepLocal,
                 onSaved: onSaved
             ) {}
+            try? await Task.sleep(for: pollInterval)
+        }
+        await answering
+    }
+
+    private static func answerLoop(requestsDirectory: URL, lease: LibraryWriteLease, pollInterval: Duration) async {
+        while !Task.isCancelled {
+            do {
+                answerQuestions(try FileManager.default.contentsOfDirectory(atPath: requestsDirectory.path), in: requestsDirectory, lease: lease)
+            } catch CocoaError.fileReadNoSuchFile {
+                // No command has asked for anything yet.
+            } catch {
+                AppLogger.shared.warning(.library, "Failed to look for questions of commands", metadata: ["path": requestsDirectory.path, "error": error.localizedDescription])
+            }
             try? await Task.sleep(for: pollInterval)
         }
     }
