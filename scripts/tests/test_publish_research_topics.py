@@ -460,9 +460,11 @@ def test_being_offline_does_not_delete_a_good_clone(world: World, tmp_path: Path
 # --- the whole-Library publish and the topic publish together ------------------------------------------------
 
 def _whole_publish(world: World, library: Path) -> subprocess.CompletedProcess[str]:
+    from test_web_library_publish_guards import _seed_exported_data
+    _seed_exported_data(library, world.web / "public")
     return subprocess.run(
-        ["bash", str(SCRIPTS / "publish_web_library.sh"), "--library-root", str(library), "--web-repo", str(world.web),
-         "--rules-book-dir", os.environ["SPINLAB_RULES_BOOK_DIR"]],
+        ["bash", str(SCRIPTS / "publish_web_library.sh"), "--skip-data-export", "--library-root", str(library),
+         "--web-repo", str(world.web), "--rules-book-dir", os.environ["SPINLAB_RULES_BOOK_DIR"]],
         capture_output=True, text=True, timeout=600, env={**GIT_ENV, "SPINLAB_PUBLISH_ROOT": str(ROOT)})
 
 
