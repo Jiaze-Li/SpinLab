@@ -37,7 +37,7 @@ struct AFMWorkspaceEndToEndTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = AFMWorkspaceStore(workflowID: "afm")
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
@@ -85,7 +85,7 @@ struct AFMWorkspaceEndToEndTests {
         store.lastLibraryRootPath = "/tmp/afm-pack-test-library"
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast

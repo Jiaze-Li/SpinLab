@@ -21,7 +21,7 @@ package enum PhysicalQuantityUnitFamily: Hashable, Sendable {
 /// Deliberately does NOT own symbols, axis labels, manifest labels, math markup, or any other
 /// context-dependent display wording — that remains the Workbench display vocabulary's
 /// responsibility (2026-08-08 audit §6). Consumers needing formatted display text still go
-/// through that layer; this registry is for Sidecar/MeasurementData/Workflow code that needs
+/// through that layer; this registry is for measurement/Workflow code that needs
 /// quantity/unit identity without a Workbench display dependency.
 package enum PhysicalQuantityRegistry {
     package static func unitFamily(for id: PhysicalQuantityID) -> PhysicalQuantityUnitFamily {

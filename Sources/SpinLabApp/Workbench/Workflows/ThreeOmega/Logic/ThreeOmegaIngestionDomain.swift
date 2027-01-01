@@ -44,7 +44,7 @@ struct ThreeOmegaLVMFile: Codable, Hashable, Sendable {
     /// NaN for RT files.
     var temperatureK: Double
 
-    /// Device label from sidecar conditions (e.g. "0deg", "30deg").
+    /// Device label from selection conditions (e.g. "0deg", "30deg").
     /// Fallback: parser derives from parent folder name.
     var device: String
 

@@ -43,7 +43,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         workflowDisplayName: String = "3ω"
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/lib/\(sourceFilePath.hashValue).spinlab.json",
+            fileHitID: "/lib/\(sourceFilePath.hashValue).spinlab.json",
             measurementFilePath: "/lib/run1_m.dat",
             sourceFilePath: sourceFilePath,
             workflowID: workflowID,

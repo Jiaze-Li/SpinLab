@@ -33,7 +33,7 @@ package enum WorkflowKey: String, CaseIterable, Codable, Hashable, Sendable {
 // MARK: - Comparing workflow ids
 
 extension WorkflowKey {
-    /// The one spelling in which workflow ids are compared. Rules Books, sidecars, the Library and saved
+    /// The one spelling in which workflow ids are compared. Rules Books, the Library and saved
     /// charts write the same id in different case (`ahe`, `AHE`), so no other code changes case itself.
     /// Also for Rules Book workflows that have no case here.
     package static func normalized(_ id: String) -> String { id.lowercased() }

@@ -108,7 +108,7 @@ struct IVPlotComputationTests {
     @Test("Title tokens carry sample, numeric values and test temperature")
     func titleTokens() {
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/a.csv.spinlab.json",
+            fileHitID: "/tmp/a.csv.spinlab.json",
             measurementFilePath: "/tmp/a.csv",
             sourceFilePath: "/tmp/a.csv",
             workflowID: "iv",
@@ -131,7 +131,7 @@ struct IVPlotComputationTests {
     func titleTokensParityWithXYRotation() {
         func makeHit(conditions: [String: String]) -> WorkflowMeasurementSearchHit {
             WorkflowMeasurementSearchHit(
-                sidecarPath: "/tmp/a.csv.spinlab.json",
+                fileHitID: "/tmp/a.csv.spinlab.json",
                 measurementFilePath: "/tmp/a.csv",
                 sourceFilePath: "/tmp/a.csv",
                 workflowID: "iv",

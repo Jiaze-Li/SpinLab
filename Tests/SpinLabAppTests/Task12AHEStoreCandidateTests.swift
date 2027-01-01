@@ -29,7 +29,7 @@ struct Task12AHEStoreCandidateTests {
 
     private func hit(file: URL, key: String = "PN31|o|STO|111", channels: [String] = ["ch1"], temp: String = "80K") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(key)-\(file.lastPathComponent).spinlab.json",
+            fileHitID: "/tmp/\(key)-\(file.lastPathComponent).spinlab.json",
             measurementFilePath: file.path, sourceFilePath: file.path,
             workflowID: "ahe", workflowDisplayName: "AHE", workflowCanonicalID: "ahe",
             batchID: "PN31", sampleKey: key, sampleSubstrate: "STO111",

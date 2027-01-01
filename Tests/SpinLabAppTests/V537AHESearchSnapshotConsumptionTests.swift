@@ -18,11 +18,11 @@ struct V537AHESearchSnapshotConsumptionTests {
 
     // MARK: - Fixtures
 
-    private func makeHit(sidecarPath: String, sampleKey: String = "PN31|b|STO|111") -> WorkflowMeasurementSearchHit {
+    private func makeHit(fileHitID: String, sampleKey: String = "PN31|b|STO|111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
-            measurementFilePath: "/tmp/\(sidecarPath).dat",
-            sourceFilePath: "/tmp/\(sidecarPath).dat",
+            fileHitID: fileHitID,
+            measurementFilePath: "/tmp/\(fileHitID).dat",
+            sourceFilePath: "/tmp/\(fileHitID).dat",
             workflowID: "ahe",
             workflowDisplayName: "AHE",
             workflowCanonicalID: "ahe",
@@ -48,8 +48,8 @@ struct V537AHESearchSnapshotConsumptionTests {
     func snapshotResultsUsedWhenProvided() {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
 
-        let hitA = makeHit(sidecarPath: "sidecar-A", sampleKey: "PN31|b|STO|111")
-        let hitB = makeHit(sidecarPath: "sidecar-B", sampleKey: "PN32|b|STO|111")
+        let hitA = makeHit(fileHitID: "hit-A", sampleKey: "PN31|b|STO|111")
+        let hitB = makeHit(fileHitID: "hit-B", sampleKey: "PN32|b|STO|111")
 
         // Cache contains hitB only (stale — does NOT include the selected hit)
         store.cachedSearchResults = [hitB]
@@ -80,7 +80,7 @@ struct V537AHESearchSnapshotConsumptionTests {
     func emptySelectedSnapshotNeverFallsBackToLiveState() {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
 
-        let hitA = makeHit(sidecarPath: "sidecar-A", sampleKey: "PN31|b|STO|111")
+        let hitA = makeHit(fileHitID: "hit-A", sampleKey: "PN31|b|STO|111")
 
         // Simulate WFS: selectionReading and cache both agree hitA is available/selected —
         // but the snapshot handed to runAnalysis carries no hits.

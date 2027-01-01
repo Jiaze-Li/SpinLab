@@ -19,13 +19,13 @@ struct V730SecondaryInputSearchBaselineTests {
 
     private func makeHit(
         id: String = UUID().uuidString,
-        sidecarSuffix: String = ".spinlab.json",
+        idSuffix: String = ".spinlab.json",
         workflowID: String = "3w",
         sampleKey: String = "PN31|b|STO|111"
     ) -> WorkflowMeasurementSearchHit {
-        let sidecarPath = "/tmp/\(id)\(sidecarSuffix)"
+        let fileHitID = "/tmp/\(id)\(idSuffix)"
         return WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
+            fileHitID: fileHitID,
             measurementFilePath: "/tmp/\(id).lvm",
             sourceFilePath: "/tmp/\(id).lvm",
             workflowID: workflowID,

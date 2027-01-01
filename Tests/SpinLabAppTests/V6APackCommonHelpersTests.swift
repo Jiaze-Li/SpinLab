@@ -15,7 +15,7 @@ struct V6APackCommonHelpersTests {
 
     private func makeHit(id: String, workflowID: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: "/tmp/\(id).dat",
             sourceFilePath: "/tmp/\(id).dat",
             workflowID: workflowID,

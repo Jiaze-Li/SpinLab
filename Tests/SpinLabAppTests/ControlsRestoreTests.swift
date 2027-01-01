@@ -207,7 +207,7 @@ struct ControlsRestoreTests {
 
     private func searchHit(sampleKey: String, file: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: file + ".spinlab.json", measurementFilePath: file, sourceFilePath: file, workflowID: "afm",
+            fileHitID: file + ".spinlab.json", measurementFilePath: file, sourceFilePath: file, workflowID: "afm",
             workflowDisplayName: "AFM", workflowCanonicalID: "afm", batchID: "b", sampleKey: sampleKey,
             sampleSubstrate: "s", conditions: [:], channels: [], appliedAt: .distantPast)
     }

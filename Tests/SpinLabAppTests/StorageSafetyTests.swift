@@ -4,8 +4,7 @@ import Testing
 @testable import SpinLabDomain
 @testable import SpinLabCore
 
-/// Stage 5 storage safety tests covering write-lease enforcement (#923), corrupt sidecar
-/// reporting (#925), corrupt-vs-missing-vs-trashed sample records, and MeasurementCatalog
+/// Stage 5 storage safety tests covering write-lease enforcement (#923), corrupt-vs-missing-vs-trashed sample records, and MeasurementCatalog
 /// JSON decode issue reporting.
 @Suite("Stage 5: storage safety", .serialized, .isolatedWriteLease)
 struct StorageSafetyTests {

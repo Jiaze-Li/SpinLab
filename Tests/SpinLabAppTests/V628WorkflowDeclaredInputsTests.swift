@@ -117,7 +117,7 @@ struct V628WorkflowDeclaredInputsTests {
     @Test("TypedConditionAccessor reads typed values and converts legacy condition strings via UnitBook")
     func typedConditionAccessorConversions() {
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/a.spinlab.json",
+            fileHitID: "/tmp/a.spinlab.json",
             measurementFilePath: "/tmp/a.lvm",
             sourceFilePath: "/tmp/a.lvm",
             workflowID: "IV",
@@ -136,7 +136,7 @@ struct V628WorkflowDeclaredInputsTests {
         #expect(hit.deviceName == "30deg")
 
         let typedHit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/b.spinlab.json",
+            fileHitID: "/tmp/b.spinlab.json",
             measurementFilePath: "/tmp/b.lvm",
             sourceFilePath: "/tmp/b.lvm",
             workflowID: "IV",

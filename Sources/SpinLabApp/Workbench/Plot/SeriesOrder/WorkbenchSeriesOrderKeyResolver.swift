@@ -18,7 +18,7 @@ struct WorkbenchSeriesIdentity: Hashable, Sendable {
 /// stable order tokens without depending on workflow store helpers.
 enum WorkbenchSeriesOrderKeyResolver {
     static let seriesIdentityMetadataKey = "seriesIdentityKey"
-    /// Carries the originating `WorkflowMeasurementSearchHit.id` (sidecarPath) through to a
+    /// Carries the originating `WorkflowMeasurementSearchHit.id` through to a
     /// rendered series, unchanged, independent of `seriesIdentityKey` (which is namespaced
     /// per workflow/tab/role for ordering and rename, not for hit lookup). One hit may produce
     /// several series with the SAME sourceHitID (e.g. AHE's per-channel fan-out) — this is the

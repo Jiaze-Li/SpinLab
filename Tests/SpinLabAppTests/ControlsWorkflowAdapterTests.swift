@@ -113,7 +113,7 @@ struct ControlsWorkflowAdapterTests {
 
     private func hit(sample: String = "PN31|b|STO|111", temperature: String? = nil) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/x.json", measurementFilePath: "/x", sourceFilePath: "/x", workflowID: "afm",
+            fileHitID: "/x.json", measurementFilePath: "/x", sourceFilePath: "/x", workflowID: "afm",
             workflowDisplayName: "AFM", workflowCanonicalID: "afm", batchID: "PN31", sampleKey: sample,
             sampleSubstrate: "STO111", conditions: temperature.map { ["temperature": $0] } ?? [:], channels: [], appliedAt: .distantPast)
     }

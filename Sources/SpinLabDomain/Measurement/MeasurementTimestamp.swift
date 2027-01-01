@@ -1,8 +1,7 @@
 import Foundation
 
-/// Where a `SidecarMeasurementTimestamp.value` came from, ranked from most to
+/// Where a `MeasurementTimestamp.value` came from, ranked from most to
 /// least trustworthy: instrumentHeader > filename > filesystemFallback > unknown.
-/// Recompute must never replace a higher-ranked provenance with a lower one.
 package enum MeasurementTimestampProvenance: String, Codable, Hashable, Sendable {
     case instrumentHeader
     case filename
@@ -19,18 +18,12 @@ package enum MeasurementTimestampProvenance: String, Codable, Hashable, Sendable
 /// best-effort interpretation available; it must not be treated as an authoritative
 /// absolute instant across time zones. `rawText` preserves the original source text
 /// verbatim so the ambiguity is always recoverable from the saved timestamp.
-package struct SidecarMeasurementTimestamp: Codable, Hashable, Sendable {
+package struct MeasurementTimestamp: Codable, Hashable, Sendable {
     package var value: Date?
     package var provenance: MeasurementTimestampProvenance
     package var rawText: String?
 
-    package static let unknown = SidecarMeasurementTimestamp(value: nil, provenance: .unknown, rawText: nil)
-
-    /// True when no usable timestamp was ever resolved — the only state recompute
-    /// is allowed to backfill over.
-    package var isUnresolved: Bool {
-        value == nil && provenance == .unknown
-    }
+    package static let unknown = MeasurementTimestamp(value: nil, provenance: .unknown, rawText: nil)
 
     package init(
         value: Date? = nil,

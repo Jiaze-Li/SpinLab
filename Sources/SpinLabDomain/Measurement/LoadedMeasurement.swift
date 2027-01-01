@@ -13,7 +13,7 @@ import Foundation
 /// loader -> workflow boundary in memory.
 ///
 /// No `hints` field: the audit (§7) found the existing filename-hint type
-/// (`SpinLabDomain.ParsedFilenameHints`, resolved via Sidecar) already owns filename-derived
+/// (`SpinLabDomain.ParsedFilenameHints`) already owns filename-derived
 /// experimental conditions, and recommended loaders stop re-deriving them independently rather
 /// than growing a second, competing hints type. IV's vertical slice has no loader-owned filename
 /// evidence that isn't already covered by that path (temperature-from-stem stays IV workflow

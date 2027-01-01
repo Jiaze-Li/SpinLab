@@ -49,7 +49,7 @@ enum RTPlotComputation {
 
     /// The test conditions of a hit: a standard file's come from what was just read, not from the search hit.
     static func conditions(for hit: WorkflowMeasurementSearchHit, in results: [RTAnalysisResult]) -> [String: String] {
-        hit.inputRef == nil ? hit.conditions : results.first { $0.sidecarPath == hit.id }?.conditions ?? [:]
+        hit.inputRef == nil ? hit.conditions : results.first { $0.sourceHitID == hit.id }?.conditions ?? [:]
     }
 
     /// Title tokens for a hit: its sample, its numeric template values and its test temperature.

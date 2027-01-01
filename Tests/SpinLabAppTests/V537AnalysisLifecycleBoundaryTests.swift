@@ -27,7 +27,7 @@ struct V537AnalysisLifecycleBoundaryTests {
         let resolvedMeasurementPath = measurementFilePath ?? "/tmp/\(id).dat"
         let resolvedSourcePath = sourceFilePath ?? resolvedMeasurementPath
         return WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: resolvedMeasurementPath,
             sourceFilePath: resolvedSourcePath,
             workflowID: workflowID,

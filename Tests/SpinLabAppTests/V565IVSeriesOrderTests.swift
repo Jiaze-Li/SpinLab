@@ -216,7 +216,7 @@ struct V565IVSeriesOrderTests {
         let requestedOrder = try requestedOrder()
         let ingestion = IVIngestionResult(sweeps: sweeps, device: "0deg", warnings: [])
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/iv-pack.csv.spinlab.json",
+            fileHitID: "/tmp/iv-pack.csv.spinlab.json",
             measurementFilePath: "/tmp/iv-pack.csv",
             sourceFilePath: "/tmp/iv-pack.csv",
             workflowID: "iv",

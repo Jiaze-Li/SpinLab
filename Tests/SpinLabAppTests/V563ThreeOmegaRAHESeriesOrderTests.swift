@@ -178,7 +178,7 @@ struct V563ThreeOmegaRAHESeriesOrderTests {
         sourceStore.tabs.tabStates[.rahe] = TabRenderState(seriesOrder: requestedOrder)
         sourceStore.cachedSearchResults = [
             WorkflowMeasurementSearchHit(
-                sidecarPath: "/tmp/sample-5K.csv.spinlab.json",
+                fileHitID: "/tmp/sample-5K.csv.spinlab.json",
                 measurementFilePath: "/tmp/sample-5K.csv",
                 sourceFilePath: "/tmp/sample-5K.csv",
                 workflowID: "3w",

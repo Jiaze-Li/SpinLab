@@ -146,7 +146,7 @@ never touch `TabRenderState` / `TabRenderManager` internals.
 - `LegendDimensionResolver` resolves legend labels when the payload leaves
   `legendDimension` nil. It reads only `WorkbenchPlotSeries.metadata` (`temperature`,
   `field`, `device`, `harmonic`, `substrate`, `energy`, `pressure`, `thickness`, …) — never
-  file names, sidecars, search hits or workflow state. Workflow renderers must fill that
+  file names, search hits or workflow state. Workflow renderers must fill that
   metadata; workflow-local legend guessing is forbidden.
 - `WorkbenchRenderPipeline` is the shared post-processing path (legend resolution,
   series-order mismatch detection); renderers route through it.

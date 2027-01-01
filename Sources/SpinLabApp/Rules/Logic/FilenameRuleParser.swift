@@ -190,8 +190,7 @@ struct FilenameRuleParser {
         }
 
         // Single-channel promotion: fileSampleKey came from channel scope, not file/folder scope.
-        // Neither of the passes above will have set hintSources["sampleID"], so backfill it here
-        // so that buildRuleSnapshot can emit SidecarRuleSnapshot.fields.sampleID.
+        // Neither of the passes above will have set hintSources["sampleID"], so preserve the channel attribution here.
         if fileSampleKey != nil, hintSources["sampleID"] == nil,
            fileSampleIDs.isEmpty, folderSampleIDs.isEmpty, channelHints.count == 1 {
             var collectedChannelTokens: [String] = []

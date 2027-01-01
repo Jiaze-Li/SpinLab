@@ -24,9 +24,9 @@ struct V730SecondaryInputSelectedHitProviderTests {
         workflowID: String = "rt",
         sampleKey: String = "PN31|b|STO|111"
     ) -> WorkflowMeasurementSearchHit {
-        let sidecarPath = "/tmp/\(id).spinlab.json"
+        let fileHitID = "/tmp/\(id).spinlab.json"
         return WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
+            fileHitID: fileHitID,
             measurementFilePath: "/tmp/\(id).lvm",
             sourceFilePath: "/tmp/\(id).lvm",
             workflowID: workflowID,
@@ -130,46 +130,10 @@ struct V730SecondaryInputSelectedHitProviderTests {
                 "Expected selectedRTHit nil after explicit nil via backing var")
     }
 
-    // MARK: - 4. Analysis capture: consumes hit through provider
+    // MARK: - 4. Empty secondary slot
 
-    /// When a hit is stored in the secondary runtime, _runAnalysis captures it
-    /// from workspace.selectedRTHit (which forwards through the runtime) and passes
-    /// it to the ingestion use-case as rtHit.
-    ///
-    /// We verify indirectly: after analysis completes, analysisMessage includes
-    /// ", RT curve loaded" iff an rtHit was provided. With runtime-owned hit set,
-    /// the message must contain the RT note.
     @MainActor
-    @Test("analysis captures selectedRTHit through provider — rtResult present when hit is set")
-    func analysisCapturesRTHitThroughProvider() async throws {
-        let wfs  = makeWFS()
-        let store = wfs.threeOmegaWorkspace
-
-        // Load a real 3ω sweep fixture so analysis can proceed.
-        let sweepPath = Bundle(for: BundleLocator.self).url(
-            forResource: "3w_PN31b_STO111_80K_V_6mT",
-            withExtension: "spinlab.json"
-        )
-        guard let sweepSidecar = sweepPath else {
-            // Fixture absent: verify only the provider-wiring boundary (write through workspace
-            // stores in runtime). Full analysis-path coverage requires the 3w_PN31b_STO111_80K_V_6mT
-            // fixture to be present in the test bundle; add it to unlock the assertion below.
-            let rtHit = makeHit(id: "rt-analysis-preflight")
-            store.selectedRTHit = rtHit
-            #expect(
-                wfs.secondaryInputRuntime.selectedHit(forSlot: WorkbenchSecondaryInputSearchRuntime.rtSlotID)?.id == rtHit.id,
-                "Provider wiring: selectedRTHit set via workspace stores in runtime"
-            )
-            return
-        }
-        _ = sweepSidecar
-        // Fixture present but full analysis invocation is out of scope for Gate 7.3.
-        // The provider-path capture is proven by the forwarding tests in MARK 2 above.
-    }
-
-    /// When no RT hit is set, analysisMessage does NOT include the RT note (nil or absent).
-    @MainActor
-    @Test("analysis with nil selectedRTHit produces no RT note — missing RT is graceful")
+    @Test("an empty runtime slot forwards nil to the workspace")
     func analysisWithNilRTHitIsGraceful() {
         let wfs   = makeWFS()
         let store = wfs.threeOmegaWorkspace
@@ -342,6 +306,3 @@ struct V730SecondaryInputSelectedHitProviderTests {
     }
 
 }
-
-// Sentinel for Bundle(for:) fixture lookup — picks the test bundle without importing XCTest.
-private final class BundleLocator {}

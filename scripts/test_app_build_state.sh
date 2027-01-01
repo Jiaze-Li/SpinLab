@@ -74,16 +74,16 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   check() { # name, expected status, required output, optional command
     local out status=0
     out="$("${4:-scripts/check_required_actions.sh}" 2>&1)" || status=$?
-    if [[ "$status" != "$2" || "$out" != *"$3"* ]]; then
+    if [[ "$status" != "$2" || "$out" != *"$3"* || "$out" == *"Pending for Jack: install the app"* ]]; then
       bad "$1 (wanted status $2 and '$3', got $status)" "$out"
       exit 1
     fi
     ok "$1"
   }
   isolated="Required: ./scripts/build_desktop_app.sh debug (isolated build only"
-  check "clean main leaves the install to Jack" 0 "Pending for Jack: install the app"
+  check "clean main reports missing installation" 0 "App missing: owner setup required"
   echo note > note.md; save ahead
-  check "main ahead of origin cannot waive install" 0 "Pending for Jack: install the app"
+  check "main ahead of origin cannot waive install" 0 "App missing: owner setup required"
   git checkout -q -b no-inputs
   mkdir -p docs Tests .github/workflows
   echo note > docs/note.md; save docs
@@ -114,7 +114,7 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   mv Resources/WebLibraryTemplate/new.js new.js
   check "a branch without app changes only reports it" 0 "App signature: broken"
   git stash -q -u && git checkout -q main
-  check "main still names the install that repairs it" 0 "Pending for Jack: install the app"
+  check "main flags signature damage for Jack" 0 "Signature repair required"
   git checkout -q no-inputs && git stash pop -q
   mv new.js Resources/WebLibraryTemplate/new.js
   rm "$TMP/bin/codesign"
@@ -147,7 +147,7 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   git checkout -q -- scripts/background_intake.sh
   check "committed input" 0 "$isolated"
   git checkout -q HEAD~1 --detach
-  check "detached docs commit is not a development branch" 0 "Pending for Jack: install the app"
+  check "detached docs commit is not a development branch" 0 "App missing: owner setup required"
   git checkout -q -b uncertain
   echo dirty >> scripts/publish_web_library.sh
   check "unstaged bundle input" 0 "$isolated"
@@ -223,8 +223,8 @@ needs "main whose installed app is its own build" no
 echo 'let m = 1' > Sources/SpinLabApp/M.swift; save m; git push -q origin main; git fetch -q origin
 needs "main right after merging an app change, older app installed" yes
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
-  && ok "closeout on main leaves a merged app change to Jack" || bad "closeout on main leaves a merged app change to Jack" "$out"
+[[ "$out" == *"Release installation: owner-managed updater"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "closeout on main defers merged changes to the updater" || bad "closeout on main defers merged changes to the updater" "$out"
 git reset -q --hard HEAD~1; git push -q -f origin main 2>/dev/null; git fetch -q origin
 git checkout -q feature-a
 guard "squash-merged branch cannot replace the main build" refuse "lacks the latest main"
@@ -364,7 +364,7 @@ not_installed "dirty branch builds isolated and installs nothing"
 git checkout -q -f main; git clean -fdq
 echo 'let g = 3' > Sources/SpinLabApp/G3.swift
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
+[[ "$out" == *"App missing: owner setup required"* && "$out" != *"Required: ./scripts/build"* ]] \
   && ok "dirty main gives an agent nothing to install" || bad "dirty main gives an agent nothing to install" "$out"
 refused "main with uncommitted inputs is refused with a non-zero exit" "the build inputs differ"
 rm Sources/SpinLabApp/G3.swift
@@ -373,7 +373,7 @@ refused "main behind origin/main is refused with a non-zero exit" "main is not u
 git reset -q --hard origin/main
 git checkout -q --detach
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
+[[ "$out" == *"App missing: owner setup required"* && "$out" != *"Required: ./scripts/build"* ]] \
   && ok "detached HEAD gives an agent nothing to install" || bad "detached HEAD gives an agent nothing to install" "$out"
 refused "detached HEAD is refused with a non-zero exit" "not on the main branch"
 git checkout -q main
@@ -385,12 +385,12 @@ build && [[ "$(cat "$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist")" == marker ]]
   && ok "a branch build leaves the installed app untouched" || bad "a branch build leaves the installed app untouched" "$(cat "$TMP/build.log")"
 rm -rf "$SPINLAB_APP_BUNDLE_PATH" "$SPINLAB_ISOLATED_BUILD_DIR"
 
-# Without Jack's command even a clean, up-to-date main installs nothing, and the override alone opens nothing.
+# Without the owner installer even a clean, up-to-date main installs nothing, and the override alone opens nothing.
 git checkout -q -f main
 unset SPINLAB_OWNER_INSTALL
-refused "clean main without Jack's command installs nothing" "only Jack installs"
+refused "clean main without the owner installer installs nothing" "owner installer required"
 export SPINLAB_FORCE_INSTALL=1
-refused "SPINLAB_FORCE_INSTALL alone installs nothing" "only Jack installs"
+refused "SPINLAB_FORCE_INSTALL alone installs nothing" "owner installer required"
 unset SPINLAB_FORCE_INSTALL
 export SPINLAB_OWNER_INSTALL=1
 
@@ -399,8 +399,8 @@ build && [[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] \
   && ok "clean main installs without SPINLAB_FORCE_INSTALL" || bad "clean main installs without SPINLAB_FORCE_INSTALL" "$(cat "$TMP/build.log")"
 echo 'let n = 1' > Sources/SpinLabApp/N.swift; save n; git push -q origin main; git fetch -q origin
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
-  && ok "closeout on clean main leaves the install to Jack" || bad "closeout on clean main leaves the install to Jack" "$out"
+[[ "$out" == *"Release installation: owner-managed updater"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "closeout on clean main defers to the updater" || bad "closeout on clean main defers to the updater" "$out"
 build && [[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] \
   && ok "clean main installs over an earlier main build" || bad "clean main installs over an earlier main build" "$(cat "$TMP/build.log")"
 # Protection 1 still holds on main: an older main must not replace a newer main build.

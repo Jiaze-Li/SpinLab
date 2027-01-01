@@ -111,8 +111,8 @@ struct V81IVParserChannelMappingTests {
 
     // MARK: - Phase 4a: temperature resolution must never fabricate 0 K
 
-    @Test("Phase 4a: sidecar temperature override resolves without touching filename")
-    func temperatureSidecarOverrideWorks() throws {
+    @Test("Phase 4a: selection temperature override resolves without touching filename")
+    func temperatureSelectionOverrideWorks() throws {
         // Filename has no T_<n>K token at all; only the override can resolve it.
         let url = try makeIVTempFile(name: "iv_0deg_0T_1w_sample.lvm", contents: minimalIVContents())
         defer { try? FileManager.default.removeItem(at: url) }
@@ -128,7 +128,7 @@ struct V81IVParserChannelMappingTests {
         #expect(sweep.temperatureK == 293.0)
     }
 
-    @Test("Phase 4a: no sidecar override and no filename temperature token -> throws, no 0 K sweep created")
+    @Test("Phase 4a: no selection override and no filename temperature token -> throws, no 0 K sweep created")
     func temperatureUnresolvedThrowsRatherThanZero() throws {
         // Filename has no T_<n>K token, and no override is passed.
         let url = try makeIVTempFile(name: "iv_0deg_0T_1w_sample.lvm", contents: minimalIVContents())
@@ -145,7 +145,7 @@ struct V81IVParserChannelMappingTests {
         defer { try? FileManager.default.removeItem(at: url) }
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: url.path + ".spinlab.json",
+            fileHitID: url.path + ".spinlab.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: "IV",
@@ -712,7 +712,7 @@ struct V81IVParserChannelMappingTests {
             conditions["device"] = device
         }
         return WorkflowMeasurementSearchHit(
-            sidecarPath: fileURL.deletingPathExtension().lastPathComponent + ".sidecar",
+            fileHitID: fileURL.deletingPathExtension().lastPathComponent + ".hit",
             measurementFilePath: fileURL.path,
             sourceFilePath: fileURL.path,
             workflowID: "iv",

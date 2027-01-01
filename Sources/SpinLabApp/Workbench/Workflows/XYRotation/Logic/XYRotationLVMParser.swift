@@ -66,7 +66,7 @@ struct XYRotationLVMParser {
     ) throws -> (sweep: XYRotationAngleSweep, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
 
-        // Resolve temperature: prefer override (from sidecar), fall back to filename.
+        // Resolve temperature: prefer override (from selection), fall back to filename.
         let temperatureK: Double
         if let t = temperatureOverride {
             temperatureK = t

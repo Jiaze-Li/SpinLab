@@ -14,7 +14,7 @@ enum RTMeasurementFormat: String, Codable, Hashable, Sendable {
 struct RTAnalysisResult: Codable, Hashable, Sendable {
     let workflowID: String
     let sourceFilePath: String
-    let sidecarPath: String?
+    let sourceHitID: String?
     let sampleKey: String
     let sampleID: String?
     let format: RTMeasurementFormat
@@ -31,10 +31,17 @@ struct RTAnalysisResult: Codable, Hashable, Sendable {
     /// Set only for a standard (V2) Dataset: the identity a formal Plot binds to.
     var standardInput: RTStandardInput? = nil
 
+    // Preserve the saved RT pack format.
+    private enum CodingKeys: String, CodingKey {
+        case sourceHitID = "sidecarPath"
+        case workflowID, sourceFilePath, sampleKey, sampleID, format, channelID, bridgeIndex
+        case device, conditions, sampleMetadata, temperatureK, rxx, warnings, standardInput
+    }
+
     init(
         workflowID: String,
         sourceFilePath: String,
-        sidecarPath: String? = nil,
+        sourceHitID: String? = nil,
         sampleKey: String = "",
         sampleID: String? = nil,
         format: RTMeasurementFormat = .lvm,
@@ -49,7 +56,7 @@ struct RTAnalysisResult: Codable, Hashable, Sendable {
     ) {
         self.workflowID = workflowID
         self.sourceFilePath = sourceFilePath
-        self.sidecarPath = sidecarPath
+        self.sourceHitID = sourceHitID
         self.sampleKey = sampleKey
         self.sampleID = sampleID
         self.format = format
@@ -187,7 +194,7 @@ struct AnalyzeRTWorkflowUseCase {
         let name = resolved.identity.originalFileName
         let harmonic = resistance.semantics.harmonic == .dc ? "dc" : "1ω"
         var result = RTAnalysisResult(
-            workflowID: workflowID, sourceFilePath: resolved.identity.datasetID, sidecarPath: hit.id,
+            workflowID: workflowID, sourceFilePath: resolved.identity.datasetID, sourceHitID: hit.id,
             sampleKey: hit.sampleKey, format: (name as NSString).pathExtension.lowercased() == "dat" ? .ppmsDat : .lvm,
             channelID: channel, bridgeIndex: MeasurementColumnSemantics.bridgeNumber(channelID: channel),
             device: hit.deviceName ?? "", conditions: hit.conditions,
@@ -228,7 +235,7 @@ struct AnalyzeRTWorkflowUseCase {
             return RTAnalysisResult(
                 workflowID: workflowID,
                 sourceFilePath: hit.measurementFilePath,
-                sidecarPath: hit.sidecarPath,
+                sourceHitID: hit.id,
                 sampleKey: hit.sampleKey,
                 format: .ppmsDat,
                 device: device,
@@ -244,7 +251,7 @@ struct AnalyzeRTWorkflowUseCase {
             return RTAnalysisResult(
                 workflowID: workflowID,
                 sourceFilePath: hit.measurementFilePath,
-                sidecarPath: hit.sidecarPath,
+                sourceHitID: hit.id,
                 sampleKey: hit.sampleKey,
                 format: .ppmsDat,
                 channelID: channelID,
@@ -263,7 +270,7 @@ struct AnalyzeRTWorkflowUseCase {
             return RTAnalysisResult(
                 workflowID: workflowID,
                 sourceFilePath: hit.measurementFilePath,
-                sidecarPath: hit.sidecarPath,
+                sourceHitID: hit.id,
                 sampleKey: hit.sampleKey,
                 format: .ppmsDat,
                 channelID: channelID,
@@ -279,7 +286,7 @@ struct AnalyzeRTWorkflowUseCase {
             return RTAnalysisResult(
                 workflowID: workflowID,
                 sourceFilePath: hit.measurementFilePath,
-                sidecarPath: hit.sidecarPath,
+                sourceHitID: hit.id,
                 sampleKey: hit.sampleKey,
                 format: .ppmsDat,
                 channelID: channelID,
@@ -317,7 +324,7 @@ struct AnalyzeRTWorkflowUseCase {
                 return RTAnalysisResult(
                     workflowID: workflowID,
                     sourceFilePath: hit.measurementFilePath,
-                    sidecarPath: hit.sidecarPath,
+                    sourceHitID: hit.id,
                     sampleKey: hit.sampleKey,
                     format: .lvm,
                     device: device,
@@ -332,7 +339,7 @@ struct AnalyzeRTWorkflowUseCase {
             return RTAnalysisResult(
                 workflowID: workflowID,
                 sourceFilePath: hit.measurementFilePath,
-                sidecarPath: hit.sidecarPath,
+                sourceHitID: hit.id,
                 sampleKey: hit.sampleKey,
                 format: .lvm,
                 device: device,
@@ -347,7 +354,7 @@ struct AnalyzeRTWorkflowUseCase {
             return RTAnalysisResult(
                 workflowID: workflowID,
                 sourceFilePath: hit.measurementFilePath,
-                sidecarPath: hit.sidecarPath,
+                sourceHitID: hit.id,
                 sampleKey: hit.sampleKey,
                 format: .lvm,
                 device: device,

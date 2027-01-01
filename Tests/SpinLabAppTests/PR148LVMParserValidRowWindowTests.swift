@@ -244,7 +244,7 @@ struct PR148IVLVMParserRequiredColumnFilteringTests {
         #expect(sweep.ch2Y.allSatisfy { $0.isFinite })
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "iv-1",
+            fileHitID: "iv-1",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: "iv",

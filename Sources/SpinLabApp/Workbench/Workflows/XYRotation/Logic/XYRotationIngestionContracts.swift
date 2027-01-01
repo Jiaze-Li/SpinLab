@@ -30,7 +30,7 @@ struct XYRotationAngleSweep: Codable, Hashable, Sendable, Identifiable {
     /// Optional so legacy packs without this field decode safely.
     var sampleMetadata: [String: String]?
 
-    /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), carried through so the
+    /// The originating `WorkflowMeasurementSearchHit.id`, carried through so the
     /// rendered series can be looked up directly from Selected-hits state without fuzzy matching.
     /// Optional so legacy packs without this field decode safely.
     var sourceHitID: String? = nil

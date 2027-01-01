@@ -3,8 +3,8 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-@Suite("XY Rotation Sidecar Shift → φ Offset", .serialized)
-struct XYRotationSidecarShiftPhiOffsetTests {
+@Suite("XY Rotation Selection Shift → φ Offset", .serialized)
+struct XYRotationSelectionShiftPhiOffsetTests {
 
     private func makeLVMFixture(at url: URL, rows: [(angle: Double, rxx: Double, rxy: Double)]) throws {
         var lines = [
@@ -45,7 +45,7 @@ struct XYRotationSidecarShiftPhiOffsetTests {
             conditions["shift"] = shift
         }
         return WorkflowMeasurementSearchHit(
-            sidecarPath: fileURL.appendingPathExtension("spinlab.json").path,
+            fileHitID: fileURL.appendingPathExtension("spinlab.json").path,
             measurementFilePath: fileURL.path,
             sourceFilePath: fileURL.path,
             workflowID: "xy",
@@ -82,8 +82,8 @@ struct XYRotationSidecarShiftPhiOffsetTests {
     }
 
     @MainActor
-    @Test("Sidecar shift initializes defaultPhiOffset, rebases (ang - shift) mod 360, and yields to manual override")
-    func sidecarShiftAndManualOverrideThroughWorkspaceStore() async throws {
+    @Test("Selection shift initializes defaultPhiOffset, rebases (ang - shift) mod 360, and yields to manual override")
+    func selectionShiftAndManualOverrideThroughWorkspaceStore() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appending(path: "SpinLab_XYShift_\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -148,7 +148,7 @@ struct XYRotationSidecarShiftPhiOffsetTests {
         #expect(store.ingestionResult?.sweeps.first?.defaultPhiOffset == 90.0)
     }
 
-    @Test("Missing sidecar shift defaults defaultPhiOffset to 0 and DAT ingestion applies nonzero shift")
+    @Test("Missing selection shift defaults defaultPhiOffset to 0 and DAT ingestion applies nonzero shift")
     func missingShiftAndDATNonzeroShift() throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appending(path: "SpinLab_XYDATShift_\(UUID().uuidString)")
