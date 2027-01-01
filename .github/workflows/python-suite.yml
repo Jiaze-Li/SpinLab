@@ -30,6 +30,7 @@ jobs:
     outputs:
       required: ${{ steps.decide.outputs.required }}
       mobile_e2e: ${{ steps.decide.outputs.mobile_e2e }}
+      mac_python: ${{ steps.decide.outputs.mac_python }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,16 +41,20 @@ jobs:
           set -euo pipefail
           required=true
           mobile_e2e=true
+          mac_python=true
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             # The checkout is the pull request merged with main, so the diff against main is its own changes.
             python3 scripts/delivery_checks > "$RUNNER_TEMP/checks.json"
             required="$(jq -r '.[] | objects | select(.id == "python-suite") | .required' "$RUNNER_TEMP/checks.json")"
             mobile_e2e="$(python3 scripts/run_python_tests.py --needs-mobile-e2e --base HEAD^1)"
+            mac_python="$(python3 scripts/run_python_tests.py --needs-mac-python --base HEAD^1)"
           fi
           [[ "$required" == "true" || "$required" == "false" ]]
           [[ "$mobile_e2e" == "true" || "$mobile_e2e" == "false" ]]
+          [[ "$mac_python" == "true" || "$mac_python" == "false" ]]
           echo "required=$required" | tee -a "$GITHUB_OUTPUT"
           echo "mobile_e2e=$mobile_e2e" | tee -a "$GITHUB_OUTPUT"
+          echo "mac_python=$mac_python" | tee -a "$GITHUB_OUTPUT"
 
   python-suite-linux:
     name: python-suite-linux
@@ -151,11 +156,31 @@ jobs:
           python3 -m pip install --quiet pytest
           python3 -u scripts/run_python_tests.py --mobile-e2e
 
+  mac-python:
+    name: mac-python (GitHub Mac)
+    needs: scope
+    if: needs.scope.outputs.mac_python == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      SPINLAB_SKIP_MACHINE_GUARD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: macOS Python tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py-env"
+          source "$RUNNER_TEMP/py-env/bin/activate"
+          python3 -m pip install --quiet pytest
+          python3 -u scripts/run_python_tests.py --mac-python
+
   # Gate job preserving the `python-suite` check name read by scripts/delivery_evidence.py.
   python-suite:
     name: python-suite
-    needs: [scope, python-suite-linux, mobile-e2e]
-    if: always() && !github.event.pull_request.draft && (needs.scope.outputs.required == 'true' || needs.scope.outputs.mobile_e2e == 'true')
+    needs: [scope, python-suite-linux, mobile-e2e, mac-python]
+    if: always() && !github.event.pull_request.draft && (needs.scope.outputs.required == 'true' || needs.scope.outputs.mobile_e2e == 'true' || needs.scope.outputs.mac_python == 'true')
     runs-on: ubuntu-latest
     steps:
       - name: Every required Python job passed or was not needed
@@ -163,12 +188,16 @@ jobs:
           SCOPE: ${{ needs.scope.result }}
           REQUIRED: ${{ needs.scope.outputs.required }}
           MOBILE_E2E: ${{ needs.scope.outputs.mobile_e2e }}
+          MAC_PYTHON: ${{ needs.scope.outputs.mac_python }}
           LINUX: ${{ needs.python-suite-linux.result }}
           MOBILE: ${{ needs.mobile-e2e.result }}
+          MAC_PY: ${{ needs.mac-python.result }}
         run: |
-          echo "scope: $SCOPE, required: $REQUIRED, mobile_e2e: $MOBILE_E2E, linux: $LINUX, mobile: $MOBILE"
+          echo "scope: $SCOPE, required: $REQUIRED, mobile_e2e: $MOBILE_E2E, mac_python: $MAC_PYTHON, linux: $LINUX, mobile: $MOBILE, mac_py: $MAC_PY"
           expected_linux=skipped
           if [[ "$REQUIRED" == "true" ]]; then expected_linux=success; fi
           expected_mobile=skipped
           if [[ "$MOBILE_E2E" == "true" ]]; then expected_mobile=success; fi
-          [[ "$SCOPE" == "success" && "$LINUX" == "$expected_linux" && "$MOBILE" == "$expected_mobile" ]]
+          expected_mac_python=skipped
+          if [[ "$MAC_PYTHON" == "true" ]]; then expected_mac_python=success; fi
+          [[ "$SCOPE" == "success" && "$LINUX" == "$expected_linux" && "$MOBILE" == "$expected_mobile" && "$MAC_PY" == "$expected_mac_python" ]]

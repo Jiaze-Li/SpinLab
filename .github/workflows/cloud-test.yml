@@ -1,8 +1,8 @@
 name: Cloud Test
 
-# Builds the app and its tests for agents without a Mac and runs the tests you pick, on a GitHub Mac. A few tests
-# need real measurement files that only Jack's Mac has (Tests/SpinLabAppTests/Support/JacksMacTrait.swift): this
-# workflow names them as not run. "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
+# Builds the app and its tests for agents without a Mac and runs the tests you pick, on a GitHub Mac. Tests gated
+# on `SPINLAB_REAL_AFM_FILES=1` stay opt-in and are reported as skipped. "Cloud Test" in
+# docs/architecture/TESTING_STRATEGY.md says how to use it.
 #
 # Two uses:
 # - While developing: push to a branch named `cloud-test/<task>`; the file `.cloud-test-filter` in that commit picks

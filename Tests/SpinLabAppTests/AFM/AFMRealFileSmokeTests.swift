@@ -2,11 +2,10 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-/// Real-file smoke test against a representative Asylum Research `.ibw` on this development
-/// machine. The file is never committed to the repo (per task instructions) — this test looks
-/// it up by absolute path and is reported as skipped when the file isn't present, so the suite
-/// stays green on any other machine or CI.
-@Suite("AFM real-file smoke (local machine only)")
+/// Manual real-file smoke test against a representative Asylum Research `.ibw` on this development
+/// machine. The file is never committed to the repo — opt in when changing AFM code with:
+/// `SPINLAB_REAL_AFM_FILES=1 swift test --filter "AFMReal(FileSmoke|DataAcceptance)Tests"`
+@Suite("AFM real-file smoke (manual opt-in)")
 struct AFMRealFileSmokeTests {
 
     private static let candidatePaths: [String] = [
@@ -28,7 +27,8 @@ struct AFMRealFileSmokeTests {
 
     @Test(
         "representative file parses as 256×256×3, ~20µm×20µm, defaulting to Height",
-        .onJacksMac("a real IBW file"),
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_REAL_AFM_FILES"] == "1",
+                 "SPINLAB_REAL_AFM_FILES=1 not set (manual real-AFM check)"),
         .enabled(if: Self.locateRepresentativeFile() != nil,
                  "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )
