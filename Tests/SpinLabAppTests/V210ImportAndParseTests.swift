@@ -37,8 +37,8 @@ struct V210ImportAndParseTests {
         #expect(!importedNames.contains("e.gph"))
     }
 
-    @Test("the same file name in two folders is scanned once")
-    func scanDeduplicatesSameFileName() throws {
+    @Test("scan passes both same-name paths to the content check and visits each path once")
+    func scanKeepsSameNameForContentCheck() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinlab-tests-\(UUID().uuidString)", isDirectory: true)
         let left = root.appendingPathComponent("left", isDirectory: true)
@@ -53,12 +53,12 @@ struct V210ImportAndParseTests {
         try contents.write(to: right.appendingPathComponent(fileName))
 
         let imported = InboxImportFilterService().scanMeasurementSourceFiles(
-            from: [left, right],
+            from: [left, right, left],
             allowedFileExtensions: ["dat"]
         )
 
-        #expect(imported.count == 1)
-        #expect(imported.first?.lastPathComponent == fileName)
+        #expect(imported.count == 2)
+        #expect(Set(imported.map(\.path)) == Set([left, right].map { $0.appendingPathComponent(fileName).path }))
     }
 
     @Test("import pipeline rejects gph files even if they are passed in")
