@@ -247,9 +247,9 @@ prepare_flow_fixture() {
       : > "$drop/$empty/PN999_SRO110_0deg_123w.csv"
       : > "$drop/$empty/details/PN999_SRO110_0deg_123w_full.csv"
       print -r -- "run log" > "$drop/$empty/run.log"
-      print -r -- "t,v\n1,2" > "$drop/$empty/nested/PN999_SRO110_90deg_123w.csv"
+      print -r -- $'t,v\n1,2' > "$drop/$empty/nested/PN999_SRO110_90deg_123w.csv"
       print -r -- "stray" > "$drop/lonely/stray.log"
-      print -r -- "t,v\n3,4" > "$drop/good/PN999_SRO110_60deg_123w.csv"
+      print -r -- $'t,v\n3,4' > "$drop/good/PN999_SRO110_60deg_123w.csv"
       print -r -- "good log" > "$drop/good/good.log"
       print -r -- "inbox_drop" > "$fx_dir/config/seed_inbox_drop.txt"
       ;;
@@ -510,7 +510,7 @@ try:
     trash_error = None
 except OSError as exc:
     trash, trash_error = None, str(exc)
-stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(fx) for f in fs if f.startswith("PN999_SRO110_0deg_123w"))
+stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(fx) for f in fs if not d.startswith(drop + os.sep) and f.startswith("PN999_SRO110_0deg_123w"))
 json.dump({"drop_left": walk(drop), "trash": trash, "trash_error": trash_error, "stored_for_empty_run": stored,
            "valid_csv_bytes": {k: os.path.getsize(os.path.join(drop, k)) for k in ("good/PN999_SRO110_60deg_123w.csv",)
                                if os.path.isfile(os.path.join(drop, k))}}, open(out, "w"), indent=2)

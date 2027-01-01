@@ -16,7 +16,7 @@ extension InboxAgentMeasurementScanner.ScannedFile {
 }
 
 extension InboxAgentMeasurementScanner.Scan {
-    /// Every file the scan marked for discarding (#638): the files of empty measurements and the stray logs.
+    /// Every file the scan marked for discarding (#638): the stray logs.
     var discardedFiles: [InboxAgentMeasurementScanner.ScannedFile] {
         (measurements.flatMap(\.files) + otherFiles).filter { $0.discard != nil }
     }

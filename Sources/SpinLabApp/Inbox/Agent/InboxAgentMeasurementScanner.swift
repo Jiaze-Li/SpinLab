@@ -33,7 +33,7 @@ struct InboxAgentMeasurementScanner {
         var role: String
         var bytes: Int64?
         var state: InboxAgentFileProbe.State
-        /// "emptyMeasurement" (a file of a measurement with no data) or "strayLog" (#638): SpinLab does not keep it.
+        /// "strayLog" (#638): SpinLab does not keep it.
         var discard: String? = nil
     }
 
@@ -54,13 +54,13 @@ struct InboxAgentMeasurementScanner {
 
     var probe = InboxAgentFileProbe()
 
-    /// With `discardsEmpty` false (the input folder is inside the personal archive, which is never touched) nothing is
+    /// With `discardsStrayLogs` false (the input folder is inside the personal archive, which is never touched) nothing is
     /// marked for discarding.
     /// With `shallow` true only the root folder and its `details/` folder are read: the run folder of a file dropped on
     /// its own (#655), not a tree.
     func scan(
         inputRoot: URL, supportedExtensions: Set<String>, ignoredExtensions: Set<String>,
-        discardsEmpty: Bool = true, shallow: Bool = false
+        discardsStrayLogs: Bool = true, shallow: Bool = false
     ) -> Scan {
         let root = inputRoot.standardizedFileURL.resolvingSymlinksInPath()
         // An input folder an earlier cleaning run removed holds nothing, and is not an unreadable folder.
@@ -159,25 +159,13 @@ struct InboxAgentMeasurementScanner {
             return other
         }
         var scan = Scan(measurements: measurements, otherFiles: others, fileCount: all.count, unreadable: unreadable.sorted())
-        if discardsEmpty { Self.markDiscards(&scan, root: root) }
+        if discardsStrayLogs { Self.markDiscards(&scan, root: root) }
         return scan
     }
 
-    /// #638: a measurement is empty when its analysis input and every PPMS slim copy of it are 0 bytes (a file whose
-    /// size is unknown, a cloud placeholder, is never empty); all its files are marked "emptyMeasurement". A `.log` of
-    /// no measurement is "strayLog" when no non-empty measurement lies in the same folder. Placeholders are
-    /// never marked: they cannot be checked again before they are trashed.
+    /// Logs alongside a measurement stay with it, even when its scan did not finish.
     private static func markDiscards(_ scan: inout Scan, root: URL) {
-        func isEmptyData(_ file: ScannedFile) -> Bool { file.state == .local && file.bytes == 0 }
-        for index in scan.measurements.indices {
-            let m = scan.measurements[index]
-            guard isEmptyData(m.analysisInput), m.files.filter({ $0.role == "slimCopy" }).allSatisfy(isEmptyData) else { continue }
-            for fileIndex in m.files.indices where m.files[fileIndex].state == .local {
-                scan.measurements[index].files[fileIndex].discard = "emptyMeasurement"
-            }
-            scan.measurements[index].analysisInput.discard = "emptyMeasurement"
-        }
-        let dataFolders = scan.measurements.filter { $0.analysisInput.discard == nil }.map(\.folder)
+        let dataFolders = scan.measurements.map(\.folder)
         for index in scan.otherFiles.indices {
             let file = scan.otherFiles[index]
             let level = relativePath(of: runFolder(of: file.url), root: root)

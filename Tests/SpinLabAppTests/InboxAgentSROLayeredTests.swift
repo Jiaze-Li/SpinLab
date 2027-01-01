@@ -146,7 +146,7 @@ struct InboxAgentSROLayeredTests {
 
     private static func writeLayered(in input: URL, folder: String = "PN999_run") throws {
         try write("t,v\n1,2\n", "\(folder)/\(ts)/\(csv)", in: input)
-        try write("full\n", "\(folder)/\(ts)/details/\(csv.replacingOccurrences(of: ".csv", with: "_full.csv"))", in: input)
+        try write("full\n1\n", "\(folder)/\(ts)/details/\(csv.replacingOccurrences(of: ".csv", with: "_full.csv"))", in: input)
         try write("log", "\(folder)/\(ts)/details/run.log", in: input)
         try write("png", "\(folder)/\(ts)/run_plots_snapshot.png", in: input)
     }

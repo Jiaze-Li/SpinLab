@@ -12,7 +12,7 @@ From a pending item to a committed Library write. The product contract (staged p
 
 ## Discarded files (page)
 
-Dropping or choosing a folder runs `InboxPageDiscardPlanner`, which uses the agent CLI's scan (`InboxAgentMeasurementScanner`, `discardsEmpty` off for a folder inside a personal archive folder) so page and CLI decide the same ([rule](../../../specs/01_PRODUCT_RULES.md), [CLI](AGENT_CLI.md)). Planned files are kept in `InboxFeatureStore.pendingDiscards`, listed by the Inbox page with their reason, and left out of the import. **Move to Trash** (after a confirmation) runs `InboxAgentDiscardRunner`, which moves a file only if it still has the planned bytes. A single dropped empty measurement can also produce a plan. **Keep Files** cancels the plan without changing the pending imports or moving any files.
+Dropping or choosing a folder runs `InboxPageDiscardPlanner`, which uses the agent CLI's scan (`InboxAgentMeasurementScanner`, `discardsStrayLogs` off for a folder inside a personal archive folder) so page and CLI decide the same ([rule](../../../specs/01_PRODUCT_RULES.md), [CLI](AGENT_CLI.md)). Planned files are kept in `InboxFeatureStore.pendingDiscards`, listed by the Inbox page with their reason, and left out of the import. **Move to Trash** (after a confirmation) runs `InboxAgentDiscardRunner`, which moves a file only if it still has the planned bytes. Only stray logs enter this plan. The Inbox page lists incomplete inputs separately with the reason from MeasurementCompleteness.importIssue and leaves their files in place. **Keep Files** cancels the plan without changing the pending imports or moving any files.
 
 ## Which items Apply takes
 

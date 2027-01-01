@@ -1,10 +1,10 @@
-// Native GUI acceptance for #655: the Inbox page discards empty measurements and stray logs.
+// Native GUI acceptance for #655: the Inbox page retains empty measurements and discards stray logs.
 // @use-helpers
 // The fixture's start-up drop (seed_inbox_drop.txt) plans a synthetic folder through the Inbox's folder-drop entry:
 // an empty PPMS run (0-byte full + slim CSV and its log) holding a valid run, a stray log, and a valid run with its log.
-//   Step 1: the empty run's files and the stray log are listed as discarded with their reasons; the valid runs are
+//   Step 1: the empty input and stray log are listed separately with their reasons; the valid runs are
 //           pending in the Inbox, and the valid run's log is not discarded.
-//   Step 2: confirm moving them to the Trash (no UI call after the click; the page after confirming is not verified by screenshot).
+//   Step 2: confirm moving the stray log to the Trash (no UI call after the click; the page after confirming is not verified by screenshot).
 //           The guest Trash, the untouched valid files and the empty archive are recorded after the run
 //           (replay.sh `post_confirm.json`, checked by verify_replay.py).
 // Screenshots go to __SHOTS_DIR__.
@@ -22,10 +22,12 @@ const app = await cua.getApp({ pid, windowId: mainWin.window_id });
 const MAX = 1500;
 await SL.shows(app, "Discarded (not kept)", 30000, MAX);
 const text = async () => await SL.tree(app, MAX);
+await SL.shows(app, "Empty measurement (no data)", 30000, MAX);
+await SL.shows(app, "PN999_SRO110_90deg_123w", 30000, MAX);
 const t1 = await text();
-out.checks.emptyCsv = t1.includes("PN999_SRO110_0deg_123w.csv");
-out.checks.emptySlim = t1.includes("PN999_SRO110_0deg_123w_full.csv");
-out.checks.emptyRunLog = t1.includes("run.log");
+out.checks.onlyStray = t1.includes("Move 1 File(s) to Trash");
+out.checks.emptyFull = t1.includes("PN999_SRO110_0deg_123w_full.csv");
+out.checks.emptyRunLogKept = !t1.includes("run.log");
 out.checks.strayLog = t1.includes("lonely") && t1.includes("stray.log");
 out.checks.emptyReason = t1.includes("Empty measurement (no data)");
 out.checks.strayReason = t1.includes("Stray log (no measurement in its folder)");

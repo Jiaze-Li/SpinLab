@@ -86,7 +86,7 @@ SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <
   `slimCopy`, `companion`). Each value carries its source: `rule` (with the rule reference),
   `folder` (folder-name fallback), `default`, `answer` or `none`. A guess is never labelled `rule`.
 - **status** per measurement: `ready`, `needsAnswer`, `alreadyInLibrary`, `duplicateInBatch` (same bytes as
-  another file of this batch), `emptyFile` (a 0-byte full CSV whose PPMS slim copy holds data: archived as it is, never stored and never asked about),
+  another file of this batch), `incomplete` (left in place for manual handling),
   `notDownloaded`, `unreadable` or `skipped`. Duplicates are judged by content, never by name.
 - **personalArchive**: with `--archive-root`, every measurement whose type, sample and device are settled goes to
   `<type folder>/<batch face>/<device>/` under the archive root, whatever layout the input has. A flat file keeps its
@@ -107,15 +107,7 @@ SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <
   destination, nothing copied, nothing deleted. Existing irregular archive folders are never changed or moved.
   File names and bytes stay as they are. When a folder name and the file name read different samples, the file name
   decides and the preview warns.
-- **Discard** (#638, [specs/01](../../../specs/01_PRODUCT_RULES.md), "Empty measurements and stray logs"): a measurement
-  whose analysis input and PPMS slim copy are all 0 bytes has status `discard` (library and archive plan `discard`, the
-  reason in `detail`), and each of its files (analysis input, slim copy, companions, `details/`, pictures) carries
-  `discard: "emptyMeasurement"`. A `.log` in `otherFiles` carries `discard: "strayLog"` when no non-empty measurement
-  lies in its own folder; a log with a non-empty measurement in its own folder is archived as before.
-  Discarded files are never read for a Sample, asked about, archived or stored, and `inputCleanup` gives them the action
-  `discard`; `counts.discarded` counts them and `discard` is part of the plan digest. Detection is per measurement,
-  never per folder, so a valid measurement nested in an empty one's folder is untouched. With the input folder inside the
-  personal archive nothing is discarded (the archive is never touched). Placeholders (`notDownloaded`) are never marked. The Inbox page plans through the same scan ([CONFIRM_AND_APPLY.md](CONFIRM_AND_APPLY.md#discarded-files-page)).
+- **Incomplete measurements** follow [the Inbox rule](../../../specs/01_PRODUCT_RULES.md). The plan reports the reason in `library.detail`, counts the measurement as skipped, gives it decision `skip` and gives all its files action `keep`. These skips do not block ready measurements. Only a stray log outside the personal archive can carry `discard: "strayLog"`. See the [page](CONFIRM_AND_APPLY.md#discarded-files-page).
 - **inputCleanup**: for every input file, `clean` (eligible for the relay to move to the Trash after verification) or `keep`
   with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination, unreadable).
 - **otherFiles**: files that belong to no single measurement (a `.log` at a batch or measurement folder level). They are
@@ -277,6 +269,7 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 
 - **What it looks at.** Direct subfolders whose name starts with a date (`20260101_…`), once their files have stayed the same for two minutes. Nothing else in the watched folder is opened.
 - **Steps.** (1) *download*: the preview, checked by `InboxAgentAutoGate` with the input kept; one doubt anywhere stops the whole folder before anything is written. (2) *archive*: the copies, then every one read back with the planned bytes. (3) *library*: the Sources and Datasets, then every stored copy read back. (4) *plots*: drawn, then every record and picture looked up. (5) *cleaned*: when all four steps passed with no skipped, left-out or unreadable file, `InboxAgentInputCleanup.Runner` checks archive bytes, Library Source and local SHA-256 again and moves each input file to the macOS Trash, then removes emptied folders up to and including the batch root. A step starts only when the one before passed; `checked` names the last that did.
+- **Incomplete scans.** The relay lists the files in `leftOut` and reports the reasons in `incompleteReasons`. A folder containing only incomplete measurements needs no import. Valid measurements in a mixed folder can proceed while all inputs stay in place.
 - **Input.** Stopped or waiting folders stay untouched in the watched folder, and any batch that has skipped, left-out (`leftOut`), unreadable or unplotted (`withoutPlot`) files also stays where it is. Only a fully verified batch with every file eligible for `clean` has its input files moved to the Trash (never deleted directly).
 - **Folder states.** `settling`, `done`, `waiting` (the Library is open elsewhere, tried again at the next run) and `stopped` (`problems` has every reason; one notification, none at night; tried again after ten minutes, so an added Sample or archive folder is picked up). A changed folder starts over; what is archived or stored already is found and not added twice.
 - **New files in the archive.** The first complete inventory for each Library and archive pair marks existing paths

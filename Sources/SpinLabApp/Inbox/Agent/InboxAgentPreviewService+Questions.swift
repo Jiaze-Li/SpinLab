@@ -206,7 +206,7 @@ extension InboxAgentPreviewService {
             case "needsAnswer": counts.needsAnswer += 1
             case "alreadyInLibrary": counts.alreadyInLibrary += 1
             case "duplicateInBatch": counts.duplicateInBatch += 1
-            case "skipped": counts.skipped += 1
+            case "skipped", "incomplete": counts.skipped += 1
             default: break
             }
         }
@@ -225,8 +225,11 @@ extension InboxAgentPreviewService {
             "Answers in an answers file hold for this batch only; none is saved as a rule.",
             "Run the confirmed plan with --inbox-agent apply, which can only add files to the personal archive. SpinLab cannot stop the local Agent's own shell from writing files directly.",
         ]
-        if measurements.contains(where: { $0.status == "discard" }) || otherFiles.contains(where: { $0.discard != nil }) {
-            notes.append("Files marked discard (empty measurements, stray logs) are not archived or stored; a confirmed run moves them to the Trash.")
+        for item in measurements where item.status == "incomplete" {
+            notes.append("\(item.analysisInput) — \(item.library.detail ?? "Incomplete measurement"). Files left in place.")
+        }
+        if otherFiles.contains(where: { $0.discard != nil }) {
+            notes.append("Stray logs marked discard are not archived or stored; a confirmed run moves them to the Trash.")
         }
         let placeholders = (measurements.flatMap(\.files) + otherFiles).filter { $0.state == "notDownloaded" }.count
         if placeholders > 0 {
@@ -289,13 +292,12 @@ extension InboxAgentPreviewService {
 
     /// What a confirmed run does with a measurement: "apply" (archive it and store it in SpinLab, or
     /// confirm it is already there), "archiveOnly" (the same bytes are stored once, from another
-    /// measurement of this batch), "discard" (no data: not archived, not stored, moved to the Trash), "skip" or "wait" (it still needs an answer or the file itself).
+    /// measurement of this batch), "skip" (including incomplete measurements) or "wait" (it still needs an answer or the file itself).
     static func decision(of measurement: InboxAgentPreview.Measurement) -> String {
         switch measurement.status {
         case "ready", "alreadyInLibrary": return "apply"
         case "duplicateInBatch": return "archiveOnly"
-        case "skipped": return "skip"
-        case "discard": return "discard"
+        case "skipped", "incomplete": return "skip"
         default: return "wait"
         }
     }
