@@ -12,17 +12,17 @@ Publish sends content of the open Library to a website, shows what happened, and
 | [`RESEARCH_TOPIC_SYNC.md`](RESEARCH_TOPIC_SYNC.md) | Research topics: authorization, state of an update from saved to online, recovery, what is sent and how the site is checked |
 | [`docs/WEB_LIBRARY.md`](../../WEB_LIBRARY.md) | The website itself: templates, the whole-site export and publish script, page design |
 
-## Two Lines of Publishing
+## One Transport, Two Scopes
 
-The two lines share the Publish page and the target website, not their rules. Neither starts the other.
+Whole-Library and research-topic publishing share one Git transport (`scripts/web_library_export/publish_transport.py`): one private clone and one exclusive file lock per `(remote, branch)`, one linear commit per run, and never a force push. The configured Web Repository checkout is read only for its remote URL and branch and is never modified. Authorization, triggers and holds stay separate: a held or failed whole-site update never blocks an authorized topic, and a held or refused topic never blocks the whole site.
 
 | | Whole Library site | Research topics |
 |---|---|---|
-| What goes out | The export of the selected Library: `public/data`, `public/assets` and the page files | One topic at a time: `public/research/<topic>`, its index entry, and research page files the site lacks |
+| What goes out | The export of the selected Library: `public/data`, `public/assets`, `public/raw-plots` and the page files (never `public/research`) | One topic at a time: `public/research/<topic>` and its entry in `public/research/index.json` |
 | Who allows it | The Library and Web Repository chosen in settings; the publish button, or the automatic publish; a [held update](../../WEB_LIBRARY.md#held-updates) needs a person | A separate authorization (remote, branch, site, audience, topics) that only a person confirms on the Publish page |
 | Starts when | Button; Library change or phone-visible Rules change in the open app; background run after a phone submission or any other Library or Rules Book change ([automatic publish](../../WEB_LIBRARY.md#automatic-publish)) | After a research save; at launch and on Library changes for unfinished topics; background collector; `topics publish`; Retry or Release on the Publish page |
 | Entry | `PublishFeatureStore.publishWebLibrary`, then `WebLibraryPublishRun` | `ResearchTopicSyncCoordinator`, then `ResearchTopicPublisher` |
-| Works in | The configured Web Repository checkout | Its own private clone; the checkout is never touched |
+| Works in | Temporary stage directory, then the shared private clone under the shared lock | Temporary stage directory, then the same shared private clone under the same lock |
 | Status | In memory, for this session; the last publish and a held update last in `web_publish_state.json` | Lasting, per topic, in `research-publish/sync-state.json` |
 | The most it can claim | "Pushed to GitHub"; deployment is not checked | "Page readable", after the online copy and the rendered page were checked |
 
@@ -61,7 +61,7 @@ Folders and their layers are declared in `scripts/architecture_rules.json` and e
 | **After a revocation, the Mac and the site do not contradict each other.** Nothing more is sent, nothing online is deleted, and the page shows no earlier check as valid now | `ResearchTopicSyncTests` |
 | **A state is never better than what was checked.** An older run cannot mark a newer update as synced, and a check counts only for the target it was made on | `ResearchTopicSyncTests` |
 | **Published updates never change**, and no push is forced | `scripts/tests/test_publish_research_topics.py` |
-| **The two lines stay apart.** Each leaves the other's files, commits and triggers alone | `ResearchTopicSyncTests`, `PublishFeatureStoreTests`, `scripts/tests/test_publish_research_topics.py` |
+| **One transport, separate scopes.** Both lines share one private clone and one lock per `(remote, branch)`, never touch the configured checkout, and never force-push. Whole-site commits exclude `public/research/`; topic commits touch only `public/research/<topic>/` and `public/research/index.json`. Holds or errors in one line never block the other | `ResearchTopicSyncTests`, `PublishFeatureStoreTests`, `scripts/tests/test_publish_research_topics.py`, `scripts/tests/test_web_library_publish_guards.py` |
 | **One whole-site publish at a time on this Mac**, and a change during a run is published afterwards | `V552WebLibraryPublishServiceTests` (lock between processes), `WebLibraryAutoPublisherTests`, `PublishFeatureStoreTests` |
 | **Published content never disappears unasked.** A whole-site publish that would remove a Sample, Batch, result or Growth record is held in the app and in the background run, and a person's agreement covers only what was shown | `WebPublishHoldTests`, `scripts/tests/test_web_library_publish_guards.py` |
 | **Secrets and private paths stay out** of results, records and messages | `ResearchTopicSyncTests`, `ResearchVerificationTests`, `scripts/tests/test_publish_research_topics.py` |

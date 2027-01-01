@@ -73,9 +73,10 @@ def _seed_exported_data(library: Path, out: Path) -> None:
 
 @pytest.fixture(autouse=True)
 def _fixture_rules_book(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Every export here reads a fixture Rules Book, never the one configured on this machine."""
+    """Every export here reads a fixture Rules Book and an isolated publish work dir, never real user folders."""
     rules_book = _rules_book(tmp_path_factory.mktemp("rules_book"), [{"displayName": "o"}])
     monkeypatch.setenv("SPINLAB_RULES_BOOK_DIR", str(rules_book))
+    monkeypatch.setenv("SPINLAB_PUBLISH_WORK_DIR", str(tmp_path_factory.mktemp("publish_work")))
     return rules_book
 
 
@@ -482,6 +483,7 @@ def test_publish_is_held_when_a_sample_would_disappear_until_exactly_that_is_all
     env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
     assert _run_publish(env).returncode == 0
     head = _git("rev-parse", "HEAD", cwd=bare)
+    web_head = _git("rev-parse", "HEAD", cwd=web)
     library = Path(env["SPINLAB_LIBRARY_ROOT"])
 
     _drop_samples(library, "PN1-a")
@@ -489,7 +491,8 @@ def test_publish_is_held_when_a_sample_would_disappear_until_exactly_that_is_all
     assert held.returncode == change_check.HELD, held.stdout + held.stderr
     first = _held(held)
     assert first["samples"] == ["PN1-a"] and first["batches"] == [] and first["results"] == [] and first["growths"] == []
-    assert _git("rev-parse", "HEAD", cwd=bare) == head == _git("rev-parse", "HEAD", cwd=web)
+    assert _git("rev-parse", "HEAD", cwd=bare) == head
+    assert _git("rev-parse", "HEAD", cwd=web) == web_head
     assert _run_publish(env).returncode == change_check.HELD, "held again, not taken as already published"
 
     # Agreeing to one set of removals does not let another one through.
@@ -544,41 +547,179 @@ def test_a_crash_of_the_change_check_is_never_a_go_ahead(tmp_path: Path) -> None
 def test_an_unpushed_snapshot_is_pushed_by_the_next_publish(tmp_path: Path) -> None:
     env, web, bare = _publish_fixture(tmp_path)
     env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    env["SPINLAB_PUBLISH_WORK_DIR"] = str(tmp_path / "work")
+    head_before = _git("rev-parse", "HEAD", cwd=web)
     away = tmp_path / "away.git"
     bare.rename(away)
     offline = _run_publish(env)
     assert offline.returncode == 1
     assert "cannot be reached" in offline.stdout and "Conflict" not in offline.stdout
+    assert _git("rev-parse", "HEAD", cwd=web) == head_before, "configured checkout is never modified"
     away.rename(bare)
     assert "public/data/library.json" not in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
     again = _run_publish(env)
     assert again.returncode == 0, again.stdout + again.stderr
     assert "Cloudflare Pages will redeploy" in again.stdout
     assert "public/data/library.json" in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
-    assert _git("rev-parse", "HEAD", cwd=bare) == _git("rev-parse", "HEAD", cwd=web)
+    assert _git("rev-parse", "HEAD", cwd=web) == head_before, "configured checkout stays untouched"
 
 
-def test_a_merge_conflict_stops_the_publish_and_stays_reported(tmp_path: Path) -> None:
+def test_unified_transport_keeps_checkout_untouched_and_retries_cleanly_when_remote_moves(tmp_path: Path) -> None:
+    """Whole-site publish never touches the checkout, preserves public/research/, and retries linearly when remote moves."""
+    import concurrent.futures
+    from web_library_export import publish_transport as transport
+
     env, web, bare = _publish_fixture(tmp_path)
+    work_dir = tmp_path / "work"
     env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    env["SPINLAB_PUBLISH_WORK_DIR"] = str(work_dir)
     assert _run_publish(env).returncode == 0
+
+    # Dirty checkout with uncommitted, staged, and unpushed commit.
+    (web / "notes.txt").write_text("uncommitted", encoding="utf-8")
+    (web / "staged.txt").write_text("staged", encoding="utf-8")
+    _git("add", "staged.txt", cwd=web)
+    (web / "local.txt").write_text("local", encoding="utf-8")
+    _git("add", "local.txt", cwd=web)
+    _git("commit", "-m", "unpushed local commit", cwd=web)
+    (web / "staged2.txt").write_text("staged2", encoding="utf-8")
+    _git("add", "staged2.txt", cwd=web)
+    checkout_status_before = _git("status", "--porcelain=v2", "--branch", cwd=web)
+    checkout_head_before = _git("rev-parse", "HEAD", cwd=web)
+
+    # Another writer pushes a research topic directly to remote.
     other = tmp_path / "other"
     _git("clone", str(bare), str(other), cwd=tmp_path)
-    page = other / "public" / "data" / "library.json"
-    page.write_text("{}\n", encoding="utf-8")
-    _git("commit", "-am", "edited elsewhere", cwd=other)
+    topic_file = other / "public" / "research" / "top_demo" / "topic.json"
+    topic_file.parent.mkdir(parents=True)
+    topic_file.write_text('{"id":"top_demo","updateIDs":["upd_1"]}\n', encoding="utf-8")
+    _git("add", "-A", cwd=other)
+    _git("commit", "-m", "Publish research topic top_demo", cwd=other)
     _git("push", cwd=other)
-    remote_head = _git("rev-parse", "HEAD", cwd=bare)
+    remote_topic_head = _git("rev-parse", "HEAD", cwd=bare)
 
+    # Update library and publish via shared transport.
     library = Path(env["SPINLAB_LIBRARY_ROOT"])
     index = json.loads((library / "index" / "library_index.json").read_text(encoding="utf-8"))
     index["samples"].append({"id": "PN9-a", "batchId": "PN1"})
     _write_json(library / "index" / "library_index.json", index)
-    for _ in range(2):  # the second one finds the unfinished merge and leaves it alone
-        stopped = _run_publish(env)
-        assert stopped.returncode == 1, stopped.stdout + stopped.stderr
-        assert "[publish-web] Conflict: " in stopped.stdout
-        assert _git("rev-parse", "HEAD", cwd=bare) == remote_head
+    res = _run_publish(env)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    # Checkout is untouched; remote has a single linear commit on top of remote_topic_head preserving public/research/.
+    assert _git("status", "--porcelain=v2", "--branch", cwd=web) == checkout_status_before
+    assert _git("rev-parse", "HEAD", cwd=web) == checkout_head_before
+    assert _git("rev-parse", "HEAD^", cwd=bare).strip() == remote_topic_head.strip()
+    assert _git("show", "HEAD:public/research/top_demo/topic.json", cwd=bare).strip() == '{"id":"top_demo","updateIDs":["upd_1"]}'
+    assert "local.txt" not in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    assert "staged2.txt" not in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+
+    # Corrupt the shared private clone index and verify automatic recovery.
+    key = transport.target_key(str(bare), "main")
+    clone = work_dir / f"clone-{key}"
+    (clone / ".git" / "index").write_bytes(b"corrupted")
+    index["samples"].append({"id": "PN10-a", "batchId": "PN1"})
+    _write_json(library / "index" / "library_index.json", index)
+    recovered = _run_publish(env)
+    assert recovered.returncode == 0, recovered.stdout + recovered.stderr
+    assert "PN10-a" in _git("show", "HEAD:public/data/library.json", cwd=bare)
+
+    # Concurrent whole-site publish and research-topic publish serialize on the same lock and clone.
+    topic_stage = tmp_path / "topic-stage"
+    topic_dir = topic_stage / "top_conc"
+    (topic_dir / "updates" / "upd_c1").mkdir(parents=True)
+    _write_json(topic_dir / "topic.json", {"id": "top_conc", "title": "Conc", "updateIDs": ["upd_c1"]})
+    _write_json(topic_dir / "status.json", {"schema": "spinlab.research-status/v1", "checkedAt": "2026-01-01T00:00:00Z", "datasets": {}})
+    _write_json(topic_dir / "updates" / "upd_c1" / "update.json", {"id": "upd_c1", "title": "C1", "summary": "S", "figures": []})
+    _write_json(topic_stage / "index-entry.json", {
+        "id": "top_conc", "title": "Conc", "latestUpdateID": "upd_c1",
+        "updates": [{"id": "upd_c1", "title": "C1"}],
+    })
+    index["samples"].append({"id": "PN11-a", "batchId": "PN1"})
+    _write_json(library / "index" / "library_index.json", index)
+
+    def run_topic() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "publish_research_topics.py"),
+                "--web-repo", str(web), "--remote", str(bare), "--branch", "main",
+                "--site", "http://127.0.0.1:9/", "--topic", "top_conc",
+                "--stage", str(topic_stage), "--work-dir", str(work_dir),
+                "--verify-seconds", "0", "--verify-interval", "0.1",
+            ],
+            capture_output=True, text=True,
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f_site = pool.submit(_run_publish, env)
+        f_topic = pool.submit(run_topic)
+        r_site = f_site.result()
+        r_topic = f_topic.result()
+
+    assert r_site.returncode == 0, r_site.stdout + r_site.stderr
+    assert r_topic.returncode == 0, r_topic.stdout + r_topic.stderr
+    topic_payload = json.loads(r_topic.stdout.strip().splitlines()[-1])
+    assert topic_payload["state"] == "pushed", topic_payload
+    tree = _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    assert "public/research/top_conc/topic.json" in tree
+    assert "PN11-a" in _git("show", "HEAD:public/data/library.json", cwd=bare)
+
+
+def test_held_whole_site_does_not_block_topic_publish_and_unauthorized_topic_never_leaks(tmp_path: Path) -> None:
+    """Whole-site removal hold does not block an authorized topic; unauthorized topics never appear in site commits."""
+    env, web, bare = _publish_fixture(tmp_path)
+    work_dir = tmp_path / "work"
+    env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    env["SPINLAB_PUBLISH_WORK_DIR"] = str(work_dir)
+    assert _run_publish(env).returncode == 0
+
+    # Plant an unauthorized/local-only topic in the Library with a distinctive secret title & filename.
+    library = Path(env["SPINLAB_LIBRARY_ROOT"])
+    secret_topic = library / "records" / "research" / "top_secret_local"
+    (secret_topic / "updates" / "upd_secret").mkdir(parents=True)
+    _write_json(secret_topic / "topic.json", {"id": "top_secret_local", "title": "CONFIDENTIAL_UNAUTH_TITLE", "updateIDs": ["upd_secret"]})
+    _write_json(secret_topic / "updates" / "upd_secret" / "update.json", {
+        "id": "upd_secret", "title": "SECRET_UPDATE_TITLE", "localOnly": True, "summary": "never publish",
+    })
+    (secret_topic / "updates" / "upd_secret" / "secret_note_file.txt").write_text("secret", encoding="utf-8")
+
+    # Drop a sample so whole-site publish is HELD.
+    _drop_samples(library, "PN1-a")
+    held = _run_publish(env)
+    assert held.returncode == change_check.HELD, held.stdout + held.stderr
+
+    # Authorized topic publish still succeeds while whole-site is held.
+    topic_stage = tmp_path / "auth-topic-stage"
+    topic_dir = topic_stage / "top_auth"
+    (topic_dir / "updates" / "upd_a1").mkdir(parents=True)
+    _write_json(topic_dir / "topic.json", {"id": "top_auth", "title": "Auth", "updateIDs": ["upd_a1"]})
+    _write_json(topic_dir / "status.json", {"schema": "spinlab.research-status/v1", "checkedAt": "2026-01-01T00:00:00Z", "datasets": {}})
+    _write_json(topic_dir / "updates" / "upd_a1" / "update.json", {"id": "upd_a1", "title": "A1", "summary": "Ok", "figures": []})
+    _write_json(topic_stage / "index-entry.json", {
+        "id": "top_auth", "title": "Auth", "latestUpdateID": "upd_a1",
+        "updates": [{"id": "upd_a1", "title": "A1"}],
+    })
+    tp = subprocess.run(
+        [
+            sys.executable, str(SCRIPTS / "publish_research_topics.py"),
+            "--web-repo", str(web), "--remote", str(bare), "--branch", "main",
+            "--site", "http://127.0.0.1:9/", "--topic", "top_auth",
+            "--stage", str(topic_stage), "--work-dir", str(work_dir),
+            "--verify-seconds", "0", "--verify-interval", "0.1",
+        ],
+        capture_output=True, text=True,
+    )
+    assert tp.returncode == 0 and json.loads(tp.stdout.strip().splitlines()[-1])["state"] == "pushed", tp.stdout + tp.stderr
+
+    # Verify the unauthorized topic's ID, title, and filenames appear nowhere in the remote repository.
+    all_files = _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    for forbidden in ("top_secret_local", "CONFIDENTIAL_UNAUTH_TITLE", "SECRET_UPDATE_TITLE", "secret_note_file.txt"):
+        assert forbidden not in all_files
+    for rel in all_files.splitlines():
+        if rel.endswith((".json", ".html", ".js", ".css", ".txt")):
+            content = _git("show", f"HEAD:{rel}", cwd=bare)
+            for forbidden in ("top_secret_local", "CONFIDENTIAL_UNAUTH_TITLE", "SECRET_UPDATE_TITLE", "secret_note_file.txt"):
+                assert forbidden not in content, f"leaked {forbidden} in {rel}"
 
 
 def test_publish_script_stops_before_git_when_chrome_never_answers(tmp_path: Path) -> None:
@@ -732,6 +873,7 @@ def test_standalone_scripts_require_explicit_paths_and_bundled_layout_runs_isola
     assert bundled_res.returncode == 0, bundled_res.stdout + bundled_res.stderr
     assert (web / "public" / "data" / "library.json").is_file()
     assert (web / "public" / "data" / "new_sample_form.json").is_file()
+    assert "public/data/library.json" in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
 
 
 def test_validator_checks_live_sample_alignment_against_v2_library(tmp_path: Path) -> None:

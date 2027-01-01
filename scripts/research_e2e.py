@@ -207,7 +207,7 @@ class World:
         """The ordinary whole-Library publish (export, validate, page check in Chrome, commit, push)."""
         return subprocess.run(
             ["bash", str(ROOT / "scripts/publish_web_library.sh"), "--library-root", str(self.lib), "--web-repo", str(self.checkout),
-             "--rules-book-dir", str(self.cfg / "rules_book")],
+             "--rules-book-dir", str(self.cfg / "rules_book"), "--work-dir", str(self.cfg / "research-publish" / "work")],
             capture_output=True, text=True, timeout=900, env={**GIT_ENV, "SPINLAB_PUBLISH_ROOT": str(ROOT)})
 
     # -- the open app ----------------------------------------------------------------------------------------------
@@ -511,13 +511,6 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     (out / "results").mkdir(exist_ok=True)
     (out / "results" / "00-whole-publish.txt").write_text((whole.stdout + whole.stderr)[-4000:])
     git("pull", "-q", "origin", "main", cwd=w.checkout, check_rc=False)
-    # Remove topics.html so week 1 exercises the standalone page-upgrade path on an existing site.
-    legacy_topics = w.checkout / "public" / "topics.html"
-    if legacy_topics.exists():
-        legacy_topics.unlink()
-        git("add", "-u", "public/topics.html", cwd=w.checkout)
-        git("commit", "-q", "-m", "Simulate site predating topics.html", cwd=w.checkout)
-        git("push", "-q", "origin", "main", cwd=w.checkout)
 
     before_tree = tree_hashes(w.lib)
     refused_commands(w)
@@ -573,10 +566,12 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     check("week 1: 40 Datasets read, none failed", r["inputs"]["selected"] == 40 and r["inputs"]["analyzed"] == 40, json.dumps(r["inputs"]))
     week1_figure_seconds = seconds
     pub1 = (r or {}).get("publish") or {}
-    check("week 1 first publish upgrades missing web pages alone without touching other files",
-          (pub1.get("pageUpgrade") or {}).get("state") == "upgraded"
-          and "public/topics.html" in (pub1.get("changedFiles") or [])
-          and "public/index.html" not in (pub1.get("changedFiles") or []), json.dumps(pub1.get("pageUpgrade")))
+    changed1 = pub1.get("changedFiles") or []
+    check("week 1 first publish changes only files under public/research/",
+          bool(changed1)
+          and all(p == "public/research/index.json" or p.startswith(f"public/research/{topic_id}/") for p in changed1)
+          and "public/topics.html" not in changed1
+          and "public/index.html" not in changed1, json.dumps(changed1))
     check("week 1 page readable verified online on both links; real phone stays notVerified",
           r and r.get("pageReadable") == "readable" and r.get("syncState") == "pageReadable"
           and (pub1.get("checkedWhere") or {}).get("realPhone") == "notVerified", json.dumps({

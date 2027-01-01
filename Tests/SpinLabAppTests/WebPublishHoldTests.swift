@@ -92,6 +92,7 @@ struct WebPublishHoldTests {
         for name in ["publish_web_library.sh", "check_web_library_changes.py"] {
             try fm.copyItem(at: scripts.appending(path: name), to: fixture.publishRoot.appending(path: "scripts/\(name)"))
         }
+        try fm.copyItem(at: scripts.appending(path: "web_library_export"), to: fixture.publishRoot.appending(path: "scripts/web_library_export"))
         try """
         import os, pathlib, shutil, sys
         value = lambda flag: pathlib.Path(sys.argv[sys.argv.index(flag) + 1])
@@ -133,7 +134,11 @@ struct WebPublishHoldTests {
         env.isolation = nil
         env.settingsStore = settingsStore
         env.tokenProvider = NoToken()
-        env.publisher = WebLibraryPublishService(isolation: nil, exportSnapshot: false)
+        env.publisher = WebLibraryPublishService(
+            isolation: nil,
+            exportSnapshot: false,
+            workDirectory: fixture.base.appending(path: "State/research-publish/work", directoryHint: .isDirectory)
+        )
         env.publishRootURL = fixture.publishRoot
         env.researchPublishDirectory = fixture.base.appending(path: "State/research-publish")
         env.statusStore = .init(url: fixture.base.appending(path: "State/background_intake.json"))
@@ -303,7 +308,14 @@ struct WebPublishHoldTests {
     }
 
     private func makeStore(_ fixture: Fixture) -> PublishFeatureStore {
-        let store = PublishFeatureStore(publisher: WebLibraryPublishService(isolation: nil, exportSnapshot: false), publishRootURL: fixture.publishRoot)
+        let store = PublishFeatureStore(
+            publisher: WebLibraryPublishService(
+                isolation: nil,
+                exportSnapshot: false,
+                workDirectory: fixture.base.appending(path: "State/research-publish/work", directoryHint: .isDirectory)
+            ),
+            publishRootURL: fixture.publishRoot
+        )
         store.publishStateURL = fixture.stateStore.url
         store.selectedLibraryRootPath = { fixture.library.path }
         store.selectedWebRepoPath = { fixture.web.path }
