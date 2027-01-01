@@ -69,6 +69,7 @@ for required_script in \
   "WebLibraryTemplate/topics.css" \
   "WebLibraryTemplate/topics-core.js" \
   "WebLibraryTemplate/topics-claims.js" \
+  "WebLibraryTemplate/topics-screening.js" \
   "WebLibraryTemplate/topics-figures.js" \
   "WebLibraryTemplate/topics.js" \
   "WebLibraryTemplate/research-link.js" \

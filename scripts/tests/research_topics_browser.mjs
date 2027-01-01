@@ -831,6 +831,52 @@ try {
       writeFileSync(join(captures, `links-followed-${sizeName}.json`), JSON.stringify(followed, null, 1));
     }
 
+    // Screening results (#1115): a section of their own in front; the rest of the topic reads as it does without them.
+    const below = `[...document.querySelectorAll('[data-section]')].filter((x) => x.dataset.section !== 'screening').map((x) => x.innerText).join('\\n')`;
+    // Images below the fold load only when they are scrolled to, so they are asked for here.
+    const allImages = async () => {
+      await run(`document.querySelectorAll('img').forEach((x) => { x.loading = 'eager'; })`);
+      await until(async () => await run(`[...document.querySelectorAll('img')].every((x) => x.complete && x.naturalWidth > 0)`), 'figures');
+    };
+    await open(`?topic=${A}`);
+    await allImages();
+    const plain = await run(below);
+    await open(`?topic=${A}`, '/screening');
+    await allImages();
+    assert.equal(await run(`document.querySelector('[data-section]').dataset.section`), 'screening', 'screening comes first');
+    assert.equal(await run(below), plain, 'judgement, history and figures are the same as without screening results');
+    assert.equal(await run(`document.querySelectorAll('[data-section="screening"] .rs-card').length`), 2, 'one card for each question, whatever its results');
+    const card = await text('[data-task="A"]');
+    assert.match(card, /一阶各角度近似相同，二阶或三阶随角度变/);
+    assert.match(card, /3 Samples match · 3 cannot be judged · 14 do not match/);
+    assert.match(card, /AI checked · not yet by you/);
+    assert.doesNotMatch(card, /out of date/, 'the newest result is current');
+    assert.match(card, /Earlier results \(1\)/);
+    assert.match(await text('[data-section="screening"] .rs-card:nth-child(2)'), /三阶随角度变化最大的样品[^]*1 Sample matches/, 'an earlier question under the same label keeps its own card');
+    await quality('screening section');
+    await shot('12a-screening-topic');
+    await open(`?topic=${A}&update=upd_s2_screening`, '/screening');
+    await until(async () => await run(`[...document.querySelectorAll('.rs-screen-figs img')].length === 9`), 'the figures of the matches');
+    const found = await run(`({ samples: [...document.querySelectorAll('.rs-screen-match h3')].map((x) => x.innerText.split(' ')[0]),
+      rows: [...document.querySelectorAll('.rs-screen-match')][0].querySelectorAll('tbody tr').length, rounds: document.querySelectorAll('.rs-rounds > li').length,
+      badge: document.querySelector('.rs-badge').innerText, page: document.getElementById('topics-root').innerText })`);
+    assert.deepEqual(found.samples, ['PN4-a', 'PN9-a', 'PN16-a']);
+    assert.deepEqual([found.rows, found.rounds, found.badge], [3, 3, 'AI checked · not yet by you']);
+    assert.match(found.page, /Changed because: 10% lets in Samples/);
+    assert.match(found.page, /PN13-a: 2ω is not recorded at 30°/);
+    assert.equal(await run(`[...document.querySelectorAll('.rs-screen-match')].filter((x) => x.innerText.includes('one temperature only')).length`), 1, 'a caveat stands at its match only');
+    await quality('screening result');
+    await allImages();
+    await shotOf('12b-screening-result', '#topics-root');
+    await run(`document.querySelector('[data-checked]').click()`);
+    assert.equal(await text('.rs-badge'), 'Checked by you');
+    await open(`?topic=${A}`, '/screening');
+    assert.match(await text('[data-task="A"]'), /Checked by you/);
+    await open(`?topic=${A}&update=upd_s1_screening`, '/screening');
+    assert.match(await text('#topics-root'), /May be out of date: the measurements changed since \(4 added\)/);
+    await open(`?topic=${A}&update=upd_a3_hc_unit`, '/screening');
+    assert.doesNotMatch(await text('#topics-root'), /Newer report/, 'a screening result is no newer report');
+
     results.push(`${sizeName}: ok`);
     await send('Target.closeTarget', { targetId });
   }

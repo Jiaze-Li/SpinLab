@@ -232,6 +232,8 @@ struct ResearchUpdate: Codable, Equatable, Sendable {
     var localOnly: Bool? = nil
     /// Optional for pre-plan reports and independent work. Never inferred from the latest plan.
     var planRevision: Int? = nil
+    /// Set when the update is the published result of a screening task; then it has no claims (#1115).
+    var screening: ResearchScreening? = nil
 }
 
 // MARK: - What an agent hands in
@@ -258,6 +260,8 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var localOnly: Bool? = nil
     /// Optional for pre-plan reports and independent work. Never inferred from the latest plan.
     var planRevision: Int? = nil
+    /// Filled by `topics screen-approve` only; a draft file that has one is refused.
+    var screening: ResearchScreening? = nil
 }
 
 /// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).
@@ -319,6 +323,8 @@ struct ResearchTopicShow: Codable, Equatable, Sendable {
     var topic: ResearchTopic
     var updates: [ResearchUpdate]
     var datasets: [ResearchDatasetStatus]
+    /// One line for each update that is a screening result; nil when there is none.
+    var screenings: [ResearchScreeningStatus]? = nil
 }
 
 struct ResearchSaveResult: Codable, Equatable, Sendable {

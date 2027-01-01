@@ -34,6 +34,7 @@ SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sa
 SpinLab --inbox-agent analyze screen --where '<question>' [--sample <uid,…>] | --run <id>, each with [--library <folder>] [--out <summary.json>]
 SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] \
         | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] \
+        | screen --topic <id> --task <label> --where '<conditions>' [--reason <why changed>] | screen-approve --topic <id> --task <label> \
         | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> \
         --site <https address> --audience <text> --topics all|<id,id> \
         [--library <folder>] [--out <file>]
@@ -322,11 +323,21 @@ R_AHE by high-field extrapolation (HFE), R_AHE by window average (WA) and the co
 - **Output.** `spinlab.screening-summary/v1`: the matches with the values of every angle and the paths of their figures, one reason for every other Sample, and the page. Exit code: 0 `done` or `same`, 1 `partial` or `changed`, 3 `nothingToScreen`.
 - **Adding a condition.** One type that conforms to `ScreeningCondition` (its words, its arguments and its verdict on a group with all devices of the Sample, with the other groups at hand) in a file of its own under `Workbench/Screening/Logic`, and its name in `ScreeningConditions.all`. A condition computes no physical value of its own. Another kind of measurement becomes one more source of groups in `ScreeningRun`.
 
+## Screening tasks of a topic (`topics screen`, `topics screen-approve`, `spinlab.research-screen/v1`)
+
+How an agent uses them is in [Scientific Operations](../../SCIENCE_OPERATIONS.md#a-screening-task-of-a-topic); what the stored result means is in `specs/03_DATA_MODEL.md` ("Research Topics"). Both (`ResearchScreenCommand`) use the engine above for every Sample of the Library.
+
+- **The task** (`ScreeningTask`) is one line of the current Research Plan: `筛选`, `筛选任务`, `任务` or `Screening`, a label, a colon and the question. No command takes the question. A label that is missing or there twice is refused.
+- **`screen`** saves the run as `analyze screen` does, adds it to the rounds of the task (`ScreeningTaskStore`, `screenings/tasks/` of SpinLab's own data folder) and prints it with the question and the round, without a run id. From the second round on `--reason` is required. The list starts again after a published result and when the question in the plan changed. Exit code 0, or 1 when a measurement could not be read.
+- **`screen-approve`** screens once more with the conditions of the last round and refuses when the answer has another id than the one shown, so new or revised data has to be looked at first. Then SpinLab draws the figures of the matches with their seal and saves and syncs the update as `topics submit` does (same result and exit codes). Run again, it stores nothing twice and only finishes sending.
+- **The update** carries `screening` (`ResearchScreening`), the plan's revision, no claims, no evidence, and the synthesis of the update before it. A draft file with `screening` is refused.
+- **Out of date.** `topics show` and the topic's `status.json` list each screening result as `current` or `changed` by comparing the 3ω and unnamed Datasets it recorded with those of the Library. The website learns it with the next publish of the topic.
+
 ## Research topics (`spinlab.research-save/v1`)
 
 `topics` (`InboxAgentCommandLine+Topics`, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library; the data meaning is in `specs/03_DATA_MODEL.md` and the storage in [ARCHIVE_STORAGE.md](../library/ARCHIVE_STORAGE.md#research-topics).
 
-The effect of every command (reads, writes, may leave this Mac) is classified once in [Scientific Operations](../../SCIENCE_OPERATIONS.md#boundaries); `scripts/check_agent_command_effects.py` keeps it complete. For `topics`: `plan`, `list`, `show` and `publish-scope show` read; `save` and `submit` write one update to the Library; `publish` and the last step of `submit` can send it to the authorized site; `publish-scope set` only leaves a waiting request, a person confirms it in SpinLab's Publish page, `clear` removes it, and `confirm-isolated` confirms a waiting request in isolated launches only.
+The effect of every command (reads, writes, may leave this Mac) is classified once in [Scientific Operations](../../SCIENCE_OPERATIONS.md#boundaries); `scripts/check_agent_command_effects.py` keeps it complete. For `topics`: `plan`, `list`, `show` and `publish-scope show` read; `screen` writes only in SpinLab's own data folder; `save`, `submit` and `screen-approve` write one update to the Library; `publish` and the last step of `submit` and `screen-approve` can send it to the authorized site; `publish-scope set` only leaves a waiting request, a person confirms it in SpinLab's Publish page, `clear` removes it, and `confirm-isolated` confirms a waiting request in isolated launches only.
 
 - `topics plan` returns the current Library's confirmed `{revision, markdown}` without taking a write lease. An empty Library returns revision 0 and an empty string. The optional top-level draft field `planRevision` pins a saved version for `save` and `submit`. A non-positive or missing revision is refused when specified. Existing drafts may omit this field.
 - `topics list` and `topics show --topic <id>` read only (no write lease). `show` also reports, per evidence Dataset, `current`, `revised` or `missing`.

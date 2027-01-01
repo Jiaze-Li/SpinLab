@@ -28,7 +28,8 @@ struct ScreeningSummary: Codable, Sendable {
     }
 
     var schema = "spinlab.screening-summary/v1"
-    var run: String
+    /// nil in the answer of `topics screen`: a task is approved by its name, not by an id.
+    var run: String?
     var state: String
     var question: String
     var conditions: [String]
@@ -39,8 +40,8 @@ struct ScreeningSummary: Codable, Sendable {
     var nonMatches: [Other]
     var notes: [String]
     /// Open this to read the run.
-    var page: String
-    var repeatWith: String
+    var page: String?
+    var repeatWith: String?
 
     init(_ report: ScreeningRun.Report, page: URL) {
         let folder = page.deletingLastPathComponent()
@@ -69,5 +70,11 @@ struct ScreeningSummary: Codable, Sendable {
         notes = report.notes
         self.page = page.path
         repeatWith = "--inbox-agent analyze screen --run \(report.id)"
+    }
+
+    var withoutRun: ScreeningSummary {
+        var out = self
+        (out.run, out.page, out.repeatWith) = (nil, nil, nil)
+        return out
     }
 }

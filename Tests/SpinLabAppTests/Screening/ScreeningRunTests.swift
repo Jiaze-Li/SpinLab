@@ -49,6 +49,7 @@ struct ScreeningRunTests {
         let ran = try cli(["--where", Self.question], e, runs: runs)
         #expect(ran.exitCode == 0)
         let list = try decode(ScreeningSummary.self, ran.output)
+        let (run, listPage) = (try #require(list.run), try #require(list.page))
         #expect(list.counts == ["samples": 2, "matches": 1, "cannotJudge": 1, "nonMatches": 0], "\(list)")
         let match = try #require(list.matches.first)
         #expect(match.sampleUID == e.s.uidA && match.angles == 2 && match.anglesRepeated == 1)
@@ -58,11 +59,11 @@ struct ScreeningRunTests {
         #expect(at.findings.last?.contains("3ω differs by 50.0%") == true)
         #expect(at.figures.count == 3 && at.figures.allSatisfy { FileManager.default.fileExists(atPath: $0) })
         #expect(list.cannotJudge.first?.sampleUID == e.s.uidB && list.cannotJudge.first?.because.joined().contains("2ω is not recorded") == true)
-        let page = try String(contentsOfFile: list.page, encoding: .utf8)
-        #expect(page.contains(list.run) && page.contains("Cannot be judged (1)") && page.contains("<img src=\"figures/"))
+        let page = try String(contentsOfFile: listPage, encoding: .utf8)
+        #expect(page.contains(run) && page.contains("Cannot be judged (1)") && page.contains("<img src=\"figures/"))
 
         // Only matching groups start expanded, with counterexamples still signposted.
-        var report = try ScreeningStore(folder: runs).load(list.run)
+        var report = try ScreeningStore(folder: runs).load(run)
         var other = try #require(report.matches.first?.groups.first)
         other.figures = []
         other.verdict = .cannotJudge
@@ -79,22 +80,22 @@ struct ScreeningRunTests {
         #expect(sections[1].contains("781 K") && sections[1].contains("782 K"))
 
         // Asked again: the same id, and nothing new saved.
-        #expect(try decode(ScreeningSummary.self, cli(["--where", Self.question], e, runs: runs).output).run == list.run)
-        let same = try cli(["--run", list.run], e, runs: runs)
+        #expect(try decode(ScreeningSummary.self, cli(["--where", Self.question], e, runs: runs).output).run == run)
+        let same = try cli(["--run", run], e, runs: runs)
         #expect(same.exitCode == 0)
         let repeated = try decode(ScreeningRepeat.self, same.output)
-        #expect(repeated.state == "same" && repeated.now == list.run && repeated.changes.isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: runs.path) == [list.run])
+        #expect(repeated.state == "same" && repeated.now == run && repeated.changes.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: runs.path) == [run])
         #expect(try t.snapshot(e.root) == before)
 
         // New data: Sample B now differs at 60°. The old run says so, and a list nobody ran has no run.
         let added = try t.add(e, device: "60deg", csv: Self.thirdScaled(T.csv(instruments: ["8", "10"], salt: 5), by: 2), sampleUID: e.s.uidB)
-        let changed = try cli(["--run", list.run], e, runs: runs)
+        let changed = try cli(["--run", run], e, runs: runs)
         let difference = try decode(ScreeningRepeat.self, changed.output)
-        #expect(changed.exitCode == 1 && difference.state == "changed" && difference.now != list.run && difference.datasetsAdded == [added.dataset])
+        #expect(changed.exitCode == 1 && difference.state == "changed" && difference.now != run && difference.datasetsAdded == [added.dataset])
         #expect(difference.changes.map(\.sampleUID) == [e.s.uidB] && difference.changes.first?.was == "cannotJudge" && difference.changes.first?.now == "yes")
         #expect(throws: (any Error).self) { try cli(["--run", "screen-000000000000"], e, runs: runs) }
-        #expect(throws: (any Error).self) { try cli(["--run", "../\(list.run)"], e, runs: runs) }
+        #expect(throws: (any Error).self) { try cli(["--run", "../\(run)"], e, runs: runs) }
     }
 
     @Test("A file that cannot be read keeps its Sample from being a no; the words are checked before anything runs")
@@ -108,9 +109,10 @@ struct ScreeningRunTests {
         _ = try t.add(e, device: "60deg", csv: T.csv(harmonics: ["1", "3", "3"], salt: 2))
         let partial = try cli(["--where", "varies(3w)", "--sample", e.s.uidA], e, runs: runs)
         let list = try decode(ScreeningSummary.self, partial.output)
+        let run = try #require(list.run)
         #expect(partial.exitCode == 1 && list.state == "partial" && list.nonMatches.isEmpty)
         #expect(list.cannotJudge.first?.because.contains { $0.contains("could not be read") } == true)
-        for words in [[], ["--where", "sin4(3w)"], ["--where", "varies(3w)", "--run", list.run], ["--run", list.run, "--sample", e.s.uidA]] {
+        for words in [[], ["--where", "sin4(3w)"], ["--where", "varies(3w)", "--run", run], ["--run", run, "--sample", e.s.uidA]] {
             #expect(throws: (any Error).self, "\(words)") { try cli(words, e, runs: runs) }
         }
     }
