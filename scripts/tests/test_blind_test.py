@@ -373,6 +373,24 @@ def test_a_wait_for_the_next_window_takes_no_attempt_away(tmp_path, monkeypatch)
     assert len(asked) == 4 and all(b - a >= 18000 for a, b in zip(asked, asked[1:]))
 
 
+def test_the_gate_reads_every_log_anew(tmp_path, monkeypatch):
+    """The preflight's and a running session's usage close it too, and a window that is over opens it."""
+    (tmp_path / "logs").mkdir()
+    monkeypatch.setattr(blind, "time", type("T", (), {"time": lambda: 1000}))
+    line = lambda used, resets: json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": used, "resetsAt": resets}}}}) + "\n"
+    assert blind.gate(tmp_path) == 0
+    (tmp_path / "preflight.jsonl").write_text(line(0.9, 1600))
+    assert blind.gate(tmp_path) == 660
+    (tmp_path / "preflight.jsonl").write_text(line(0.9, 900))
+    running = tmp_path / "logs/session02.jsonl"
+    running.write_text(line(0.3, 3000) + '{"type": "rate_limit_event", "rate_')
+    assert blind.gate(tmp_path) == 0
+    running.write_text(line(0.3, 3000) + line(0.81, 3000) + '{"type": "assis')
+    assert blind.gate(tmp_path) == 2060
+    running.rename(tmp_path / "logs/session02.void1.jsonl")
+    assert blind.gate(tmp_path) == 2060
+
+
 def test_no_more_sessions_at_once_than_the_reserve_holds(monkeypatch):
     seen = []
     monkeypatch.setattr(blind, "trial", lambda args: seen.append(args.jobs))
@@ -404,7 +422,7 @@ def test_a_sealed_round_is_not_packed_again(tmp_path):
     assert before == {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} and not (tmp_path / "elsewhere").exists()
 
 
-@pytest.mark.parametrize("used, expected", [(0.5, 0), (0.85, 600)])
+@pytest.mark.parametrize("used, expected", [(0.5, 0), (0.85, 660)])
 def test_new_sessions_wait_for_the_next_window_before_the_limit_is_reached(tmp_path, used, expected):
     """A session that hits the limit half way is lost, so none is started once 80 % of the five hours is used."""
     event = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": used, "resetsAt": 1600}, "seven_day": {"utilization": 0.99, "resetsAt": 9999}}}}

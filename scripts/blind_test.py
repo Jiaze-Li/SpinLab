@@ -816,11 +816,24 @@ def broken_off(log: dict) -> bool:
 
 
 def rest(log: Path, now: float) -> float:
-    """Seconds until the next five-hour window, once a session's log shows 80 % of the present one used. A session that hits the limit
-    half way is lost, so no new one starts before that. Codex reports a weekly limit only and never waits here."""
-    windows = [e["rate_limit_info"].get("unifiedWindows", {}).get("five_hour") for e in map(json.loads, log.read_text(encoding="utf-8").splitlines()) if e.get("type") == "rate_limit_event"]
+    """Seconds until the next five-hour window, once the log of a session, finished or still running, shows 80 % of the present one used.
+    Codex reports a weekly limit only and never waits here."""
+    lines = log.read_text(encoding="utf-8").split("\n")[:-1]          # a running session may be in the middle of its last line
+    windows = [json.loads(x)["rate_limit_info"].get("unifiedWindows", {}).get("five_hour") for x in lines if '"rate_limit_event"' in x and json.loads(x).get("type") == "rate_limit_event"]
     last = next((w for w in reversed(windows) if w), None)
-    return max(0, last["resetsAt"] - now) if last and last["utilization"] >= 0.8 else 0
+    return max(0, last["resetsAt"] + 60 - now) if last and last["utilization"] >= 0.8 else 0
+
+
+def gate(folder: Path) -> float:
+    """Seconds that a new session has to wait. Read anew before every start from all logs of the round, the preflight's, void and running
+    ones too, so that nothing is remembered that could be out of date, also after a restart. What is left is for the running sessions, see JOBS."""
+    found = [0.0]
+    for log in [folder / "preflight.jsonl", *(folder / "logs").glob("session*.jsonl")]:
+        try:
+            found.append(rest(log, time.time()))
+        except FileNotFoundError:            # set aside as void at this moment; its successor or another log tells the same
+            pass
+    return max(found)
 
 
 def ask(args, folder: Path) -> None:
@@ -834,7 +847,6 @@ def ask(args, folder: Path) -> None:
     if asked.exists() and load(asked) != who or not asked.exists() and any(logs.iterdir()):
         raise SystemExit(f"this round was asked of another model or effort; give {who} a copy of the sealed round of its own")
     save(asked, who)                  # before the first attempt, so it holds for void attempts too
-    resume = [0.0]                    # shared by all sessions: none starts before this time
 
     def one(session: dict) -> None:
         place = args.sessions / folder.name / session["id"]
@@ -845,14 +857,11 @@ def ask(args, folder: Path) -> None:
         attempts, deadline = 0, time.monotonic() + args.hours * 3600
         while attempts < 4 and time.monotonic() < deadline:
             if not done.exists():
-                while (wait := resume[0] - time.time()) > 0:      # the 20 % that are left are for the sessions already running, see JOBS
+                while (wait := gate(folder)) > 0:
+                    print(f"80 % of the five-hour limit is used: {session['id']} waits {wait / 60:.0f} minutes", flush=True)
                     time.sleep(wait)
                     deadline += wait                              # so that a wait never takes one of the four attempts away
                 participant(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
-                pause = rest(done, time.time())
-                if pause:
-                    resume[0] = time.time() + pause + 60
-                    print(f"80 % of the five-hour limit is used: no new session for {pause / 60:.0f} minutes", flush=True)
             log = read_log(done)
             problems = audit(session, place, log) + ([] if log["models"] == [args.model] else [f"models: {log['models']}"])
             print(folder.name, session["id"], log["tokens"], problems or "ok", flush=True)
