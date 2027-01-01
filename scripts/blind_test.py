@@ -843,7 +843,9 @@ def ask(args, folder: Path) -> None:
         attempts, deadline = 0, time.monotonic() + args.hours * 3600
         while attempts < 4 and time.monotonic() < deadline:
             if not done.exists():
-                while (wait := resume[0] - time.time()) > 0: time.sleep(wait)      # the 20 % that are left are for the sessions already running, at most --jobs
+                while (wait := resume[0] - time.time()) > 0:      # the 20 % that are left are for the sessions already running, at most --jobs
+                    time.sleep(wait)
+                    deadline += wait                              # so that a wait never takes one of the four attempts away
                 participant(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
                 pause = rest(done, time.time())
                 if pause:
@@ -869,7 +871,7 @@ def trial(args) -> None:
     preflight(args)
     ask(args, folder)
     missing = [s["id"] for s in load(folder / "sessions.json") if not (folder / "logs" / f"{s['id']}.jsonl").exists()]
-    if missing: raise SystemExit(f"{folder.name}: NOT complete, not graded; no valid answer from {missing}, see their void logs")
+    if missing: raise SystemExit(f"{folder.name}: NOT complete, not graded; no valid answer from {missing}, see their void logs; the same command asks them again")
     if folder.name.startswith("formal"): judge(args, folder)
     print(f"{folder.name}: complete", flush=True)
 
@@ -1094,7 +1096,7 @@ def main(argv: list[str]) -> None:
             p.add_argument("--model", required=True)
             p.add_argument("--effort", required=True)
             p.add_argument("--timeout", type=int, default=2400, help="seconds for one session")
-            p.add_argument("--hours", type=float, default=12, help="how long to keep asking, waits for a usage limit included")
+            p.add_argument("--hours", type=float, default=12, help="how long to keep asking one session; the waits for the next five-hour window do not count")
             p.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args(argv)
     args.run(args)

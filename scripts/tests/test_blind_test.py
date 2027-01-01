@@ -356,6 +356,23 @@ def test_a_round_cut_off_by_its_time_limit_goes_on_when_run_again(tmp_path, monk
     assert asked == ["session01.jsonl"] and len(graded) == 2
 
 
+def test_a_wait_for_the_next_window_takes_no_attempt_away(tmp_path, monkeypatch):
+    """Every attempt ends with the five-hour limit nearly used and no valid answer. The waits are longer than --hours, and still all four attempts are made."""
+    folder, args = one_round(tmp_path)
+    clock, asked = [1000.0], []
+
+    def client(args, place, prompt, log):
+        asked.append(clock[0])
+        log.write_text("\n".join(map(json.dumps, [{"type": "assistant", "message": {"model": "m", "content": []}},
+            {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.9, "resetsAt": clock[0] + 18000}}}}, {"type": "result", "result": "no answer"}])))
+    monkeypatch.setattr(blind, "participant", client)
+    monkeypatch.setattr(blind, "preflight", lambda args: None)
+    monkeypatch.setattr(blind, "time", type("T", (), {"time": lambda: clock[0], "monotonic": lambda: clock[0], "sleep": lambda s: clock.__setitem__(0, clock[0] + s)}))
+    with pytest.raises(SystemExit, match="NOT complete"):
+        blind.trial(args("m"))                      # --hours is 1, each wait is five
+    assert len(asked) == 4 and all(b - a >= 18000 for a, b in zip(asked, asked[1:]))
+
+
 def test_every_trial_starts_with_the_preflight_of_its_own_round_and_model(tmp_path, monkeypatch):
     folder, args = one_round(tmp_path)
     steps = []
