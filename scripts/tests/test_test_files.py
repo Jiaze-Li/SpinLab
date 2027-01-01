@@ -1,6 +1,6 @@
-"""The private temporary folder of a test process is always deleted, and nothing else ever is.
+"""The private temporary folder of a test process is deleted on exit, and nothing else ever is.
 
-Every path given to the deleting script here is inside a throwaway folder that the test made. Never add
+Every path given to the cleanup helper here is inside a throwaway folder that the test made. Never add
 a real one (a home folder, a Library, the temporary folder itself), not even to prove it is refused.
 """
 from __future__ import annotations
@@ -17,10 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / "scripts" / "test_files.py"
-REAPER = ROOT / "scripts" / "test_files_reaper.sh"
 VARIABLES = ("SPINLAB_TEST_FILES", "TMPDIR", "DIRHELPER_USER_DIR_SUFFIX")
 # As a test process of its own, not as a child that shares this one's folder.
 FRESH = {k: v for k, v in os.environ.items() if k not in VARIABLES}
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import test_files  # noqa: E402
 
 
 def gone(path: Path, seconds: float = 20) -> bool:
@@ -99,11 +101,6 @@ print(folder)
         self.ends("exit 0")
         self.ends("exit 3")
 
-    def test_after_a_crash_and_a_kill(self):
-        self.ends("kill -ABRT $$")
-        self.ends("sleep 60", lambda p: os.killpg(p.pid, signal.SIGKILL))
-        self.ends("sleep 60", lambda p: p.terminate())
-
     def test_a_program_left_running_does_not_keep_it(self):
         self.ends("sleep 40 > /dev/null & exit 0")
 
@@ -142,34 +139,43 @@ class NothingElseIsTouched(unittest.TestCase):
             os.killpg(other.pid, signal.SIGKILL)
             other.wait(30)
             other.stdout.close()
-        self.assertTrue(gone(others_folder))
 
-    def test_the_reaper_refuses_everything_that_is_not_a_private_test_folder(self):
+    def test_cleanup_refuses_everything_that_is_not_a_private_test_folder(self):
         with tempfile.TemporaryDirectory() as base:
-            data = Path(base, "data")
+            base_path = Path(base)
+            data = base_path / "data"
             data.mkdir()
             (data / "sample.json").write_text("stand-in for real data")
-            Path(base, "spinlab-tests.LINK0001").symlink_to(data)
-            Path(base, "spinlab-tests.FILE0001").write_text("a file")
-            good = Path(base, "spinlab-tests.GOOD0001")
+            link = base_path / "spinlab-tests.LINK0001"
+            link.symlink_to(data)
+            plain_file = base_path / "spinlab-tests.FILE0001"
+            plain_file.write_text("a file")
+            good = base_path / "spinlab-tests.GOOD0001"
             good.mkdir()
-            before = snapshot(Path(base))
-            for bad in ("data", "spinlab-tests.", "spinlab-tests.LINK0001", "spinlab-tests.LINK0001/", "spinlab-tests.FILE0001",
-                        "spinlab-tests.GOOD0001/../data", "spinlab-tests.MISSING1"):
-                with self.subTest(bad):
-                    # Together with a good folder: one wrong name stops the whole call.
-                    result = subprocess.run([str(REAPER), str(good), f"{base}/{bad}"], stdin=subprocess.DEVNULL,
-                                            capture_output=True, text=True, timeout=30)
-                    self.assertEqual(result.returncode, 2, result.stderr)
-            time.sleep(0.3)
-            self.assertEqual(snapshot(Path(base)), before)
+            (good / "tmp.txt").write_text("temp")
+            for bad in (
+                data,
+                base_path / "spinlab-tests.",
+                link,
+                plain_file,
+                base_path / "spinlab-tests.GOOD0001" / ".." / "data",
+                base_path / "spinlab-tests.MISSING1",
+            ):
+                with self.subTest(str(bad)):
+                    self.assertFalse(test_files._valid_folder(bad))
+                    test_files._cleanup([bad])
+            self.assertTrue((data / "sample.json").exists())
+            self.assertTrue(link.is_symlink())
+            self.assertTrue(plain_file.exists())
+            test_files._cleanup([good])
+            self.assertFalse(good.exists())
 
     def test_the_parts_know_nothing_of_the_app(self):
         package = (ROOT / "Package.swift").read_text()
         block = re.search(r'\.target\(\s*name: "TestFilesBoundary",(.*?)\n        \)', package, re.S)
         self.assertNotIn("dependencies", block[1])
         self.assertEqual(len(re.findall(r'^\s*"TestFilesBoundary",?$', package, re.M)), 1, "only the test target may use it")
-        for path in (REAPER, RUNNER, ROOT / "Tests/TestFilesBoundary/TestFilesBoundary.c"):
+        for path in (RUNNER, ROOT / "Tests/TestFilesBoundary/TestFilesBoundary.c"):
             # No app path, and no way to look for folders other than the ones it is given.
             self.assertNotRegex(path.read_text(), r"Application Support|com\.spinlab|Obsidian|glob\(|scandir|listdir|readdir|opendir", path.name)
 
@@ -191,7 +197,10 @@ class NothingEscapes(unittest.TestCase):
         # Apple's mktemp ignores both redirections unless it is given a path.
         listed = subprocess.run(["git", "ls-files", "*.sh"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
         for name in listed:
-            text = (ROOT / name).read_text()
+            path = ROOT / name
+            if not path.exists():
+                continue
+            text = path.read_text()
             with self.subTest(name):
                 calls = [line for line in text.splitlines() if re.search(r"\bmktemp\b", line) and not line.lstrip().startswith("#")]
                 self.assertEqual([line for line in calls if "${TMPDIR:-/tmp}/" not in line], [])

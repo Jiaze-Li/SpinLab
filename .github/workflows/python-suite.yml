@@ -102,7 +102,6 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     env:
-      SPINLAB_SKIP_MACHINE_GUARD: '1'
       SPINLAB_SKIP_BUILD: '1'
     steps:
       - uses: actions/checkout@v5
@@ -162,8 +161,6 @@ jobs:
     if: needs.scope.outputs.mac_python == 'true'
     runs-on: macos-latest
     timeout-minutes: 15
-    env:
-      SPINLAB_SKIP_MACHINE_GUARD: '1'
     steps:
       - uses: actions/checkout@v5
         with:

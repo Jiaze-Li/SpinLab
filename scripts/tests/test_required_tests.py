@@ -125,7 +125,7 @@ class StateTests(RequiredTestsCase):
 
     def test_targeted_tests_need_a_record_and_check_scripts_do_not(self):
         short = checks(["python3", "-m", "pytest", "x.py"], ["bash", "scripts/test_ui_rules.sh"], ["python3", "scripts/check_docs.py"],
-                       ["python3", "scripts/test_machine_guard.py", "--", "swift", "test", "--filter", "A"])
+                       ["swift", "test", "--filter", "A"])
         self.assertEqual(mod.targeted_commands(short), {mod.TARGETED_SWIFT: [short[3]], mod.TARGETED: short[:2]})
         state = self.look(short, [note(mod.TARGETED, env="local-linux")])
         self.assertEqual((state[mod.TARGETED], state[mod.TARGETED_SWIFT]), (mod.PASSED, mod.MISSING))
@@ -221,9 +221,8 @@ class ReadingTests(unittest.TestCase):
 
 class TargetedTests(unittest.TestCase):
     def run_it(self, code, heads=(HEAD, HEAD, HEAD)):
-        import test_machine_guard
         out, needed = io.StringIO(), checks(["python3", "-m", "pytest", "x.py"], ["python3", "scripts/check_docs.py"])
-        with mock.patch.object(test_machine_guard, "candidate", side_effect=list(heads)), contextlib.redirect_stdout(out), \
+        with mock.patch.object(delivery_evidence, "candidate", side_effect=list(heads)), contextlib.redirect_stdout(out), \
              mock.patch.object(cloud, "minimum_checks", lambda *_: needed), mock.patch.object(mod.subprocess, "call", return_value=code) as call:
             status = mod.run_targeted()
         call.assert_called_once_with(needed[0])

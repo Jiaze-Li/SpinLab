@@ -206,16 +206,14 @@ def section(rows: list[tuple[int, list[Result]]]) -> str:
 
 def run_targeted() -> int:
     """Run the short tests that this commit requires and print the record lines."""
-    import test_machine_guard
-
-    head = test_machine_guard.candidate()
+    head = delivery_evidence.candidate()
     commands = targeted_commands(cloud.minimum_checks(head))
     status = 0
     for test, group in commands.items():
         if not group:
             continue
         codes = [subprocess.call(command) for command in group]
-        if test_machine_guard.candidate() != head:
+        if delivery_evidence.candidate() != head:
             raise ValueError("HEAD changed during verification. Discard this result.")
         status |= any(codes)
         print(delivery_evidence.test_record(test, head, not any(codes)), flush=True)

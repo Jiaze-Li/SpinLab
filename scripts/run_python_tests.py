@@ -20,14 +20,22 @@ from __future__ import annotations
 import concurrent.futures as cf
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_machine_guard import format_loadavg  # noqa: E402
 from run_tests_in_parallel import load_json, save_json, slowest_first  # noqa: E402
+
+
+def format_loadavg() -> str:
+    try:
+        one, five, fifteen = os.getloadavg()
+        return f"{one:.2f}/{five:.2f}/{fifteen:.2f}"
+    except (OSError, AttributeError):
+        return "unknown"
 
 TESTS = Path(__file__).resolve().parent / "tests"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "python-test-times.json"
@@ -63,8 +71,6 @@ ELSEWHERE = {
         "Controls Contract, on every pull request that changes code",
     "test_swift_test_watchdog.py::SwiftTestWatchdogTests::"
     "test_stuck_child_and_descendant_captures_live_mac_sample_and_cleans_up":
-        "daily, and scripts/delivery_checks asks for it when its script changes",
-    "test_test_machine_guard.py::WhereAFullRunCanPassTests::test_a_sandbox_is_recognised":
         "daily, and scripts/delivery_checks asks for it when its script changes",
 }
 # These run `swift build` or `swift test` in this checkout. SwiftPM lets one of them at a time use .build,
@@ -248,6 +254,51 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
     return 1 if failed else 0
 
 
+def run_cli(args: list[str]) -> int:
+    os.chdir(TESTS.parent.parent)
+    if args == ["--linux"]:
+        return main("linux")
+    if args == ["--mobile-e2e"]:
+        return main("mobile-e2e", needed=list(MOBILE_E2E))
+    if args == ["--mac-python"]:
+        return main("mac-python", needed=list(MAC_PYTHON))
+    if args == ["--final"] or (len(args) == 3 and args[:2] == ["--final", "--without-review"] and args[2].strip()):
+        import delivery_evidence
+
+        expected = delivery_evidence.candidate()
+        reason = args[2] if len(args) == 3 else None
+        delivery_evidence.require_review(expected, reason)
+        if reason is None:
+            delivery_evidence.require_github_python(expected)
+            needed = needed_on_mac(changed_files())
+            if not needed:
+                print(f"[python-tests] nothing in this change needs Jack's Mac: passed at {expected}", flush=True)
+                return 0
+            if shutil.which("swift") is None:
+                raise ValueError("GitHub cannot run these tests, and there is no Swift here. NOT VERIFIED until "
+                                 "`python3 scripts/run_python_tests.py --final` has passed for this commit on Jack's Mac:\n  "
+                                 + "\n  ".join(needed))
+            print(f"[tests] final python verification at {expected}", flush=True)
+            status = main("mac", expected, needed)
+            if status == 0 and delivery_evidence.candidate() != expected:
+                raise ValueError("HEAD changed during verification. Discard this result.")
+            delivery_evidence.print_record("python-mac", expected, status)
+            return status
+        print(f"[tests] final python verification at {expected}", flush=True)
+        status = main("all", expected)
+        if status == 0 and delivery_evidence.candidate() != expected:
+            raise ValueError("HEAD changed during verification. Discard this result.")
+        delivery_evidence.print_record("python-suite", expected, status)
+        return status
+    if len(args) == 3 and args[:2] == ["--diagnostic", "--reason"] and args[2].strip():
+        print(f"[tests] diagnostic only (python): {args[2]}", flush=True)
+        return main("all")
+    print("Full python suite not started. During development use python3 -m pytest <test-file>. "
+          "After the review passed, use --final once on that commit. "
+          "For full diagnostics use --diagnostic --reason '<why>'.", file=sys.stderr)
+    return 2
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--needs-mobile-e2e"]:
         print("true" if needed_mobile_e2e(changed_files()) else "false")
@@ -261,23 +312,8 @@ if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "--needs-mac-python" and sys.argv[2] == "--base":
         print("true" if needed_mac_python(changed_files(sys.argv[3])) else "false")
         sys.exit(0)
-    if sys.argv[1:] == ["--spinlab-guarded"]:
-        # Only this process may read them, never pytest or a runner that a test starts.
-        part = os.environ.pop("SPINLAB_PYTHON_PART", "all")
-        final = os.environ.pop("SPINLAB_PYTHON_FINAL", "") == "1"
-        needed = (needed_on_mac(changed_files()) if part == "mac"
-                  else list(MOBILE_E2E) if part == "mobile-e2e"
-                  else list(MAC_PYTHON) if part == "mac-python"
-                  else None)
-        sys.exit(main(part, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() if final else "",
-                      needed))
-    import test_machine_guard
-    # Carry the choice across the guard. Without a review there is no GitHub result to rely on either.
-    os.environ["SPINLAB_PYTHON_PART"] = {
-        ("--final",): "mac", ("--linux",): "linux", ("--mobile-e2e",): "mobile-e2e", ("--mac-python",): "mac-python"
-    }.get(tuple(sys.argv[1:]), "all")
-    os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:2] == ["--final"] else "0"
-    if sys.argv[1:] in (["--linux"], ["--mobile-e2e"], ["--mac-python"]):
-        os.chdir(TESTS.parent.parent)
-        sys.exit(test_machine_guard.main(["--", sys.executable, "scripts/run_python_tests.py", "--spinlab-guarded"]))
-    sys.exit(test_machine_guard.suite_entry("python", sys.argv[1:]))
+    try:
+        sys.exit(run_cli(sys.argv[1:]))
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        print(f"[tests] Cannot verify this candidate: {error}", file=sys.stderr)
+        sys.exit(2)

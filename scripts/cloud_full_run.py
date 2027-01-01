@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""The full Swift run and the research end-to-end test on a GitHub Mac, for a session that cannot do them itself.
+"""The full Swift run and the research end-to-end test on a GitHub Mac.
 
-`./scripts/run_full_tests.sh --final` uses it through scripts/test_machine_guard.py. It starts Cloud Test
+`./scripts/run_full_tests.sh --final` calls `run()`. It starts Cloud Test
 (.github/workflows/cloud-test.yml) on the pull request's branch and waits for the result. Started again
 on the same commit it goes on with the run that exists, so a session that was cut off loses nothing.
 
-- Without Swift: run().
-- On Jack's Mac, while another task holds it: SecondQueue. The run waits for a GitHub Mac as well, and
-  whichever comes first does it. The other one is given up.
 - Real-file AFM tests are opt-in (`SPINLAB_REAL_AFM_FILES=1`) and covered by synthetic tests on every Mac, so
   run() and acceptance() can run full Swift suites on GitHub Macs for every area including AFM.
 
@@ -313,89 +310,15 @@ def accept(head: str) -> int:
     return status
 
 
-class SecondQueue:
-    """The place in GitHub's queue of a full run that also waits for this Mac.
-
-    poll() is called again and again while the Mac is busy. It says True once a GitHub Mac has the run; the
-    caller then stops waiting here and calls result(). give_up() cancels the run when this Mac came first.
-    Every look asks GitHub afresh, so a run started by an earlier, cut-off command counts too. A GitHub
-    problem only means waiting for this Mac, as without a second queue.
-    """
-    def __init__(self, head: str):
-        self.head, self.branch, self.current = head, None, None
-        self.asking, self.started, self.next_look, self.said = Asking(head), False, 0.0, set()
-
-    def say(self, text: str) -> None:
-        if text not in self.said:
-            self.said.add(text)
-            print(f"[tests] {text}", flush=True)
-
-    def running(self) -> bool:
-        """Whether a GitHub Mac works on this commit or has passed it. A run without a Mac is asked for again."""
-        for run in full_runs(self.head):
-            job = job_of(run)
-            if next_step(job) == "failed":
-                continue
-            self.current = run
-            if self.started and self.asking.look(run, job) == "none":
-                self.say("no GitHub Mac came free: waiting for this Mac only")
-            return bool(job and job["runner_id"])
-        self.current = None
-        return False
-
-    def look(self, start: bool) -> bool:
-        try:
-            with ci_mac.one_try():
-                if self.running():
-                    return True
-                if start and not self.started:
-                    self.started = True
-                    self.branch = pushed_branch(self.head)
-                    if self.branch:
-                        if self.current is None:
-                            dispatch(self.branch)
-                        self.say("this Mac is busy: also waiting for a GitHub Mac, the first one free does the run")
-                        self.next_look = time.monotonic() + 3 * POLL  # a new run takes a moment to be listed
-        except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
-            self.say(f"no second queue at GitHub for now ({type(error).__name__})")
-        return False
-
-    def poll(self) -> bool:
-        if time.monotonic() < self.next_look:
-            return False
-        self.next_look = time.monotonic() + POLL
-        return self.look(start=True)
-
-    def give_up(self) -> None:
-        if not self.branch:
-            return
-        for _ in range(4):  # a run that was started a moment ago is not listed yet
-            self.look(start=False)
-            if self.current or time.monotonic() >= self.next_look:
-                break
-            time.sleep(5)
-        if self.current:
-            try:
-                cancel(self.current)
-                print("[tests] this Mac came first: the run waiting at GitHub is cancelled", flush=True)
-            except subprocess.CalledProcessError:
-                print(f"[tests] could not cancel {self.current['html_url']}; its result is not needed", flush=True)
-        self.branch = None
-
-    def result(self) -> int:
-        print("[tests] a GitHub Mac has this commit: not running it here", flush=True)
-        return follow(self.head, self.current)
-
-
 def main(args: list[str]) -> int:
     if args not in (["acceptance"], ["research-e2e"]):
         print(__doc__, file=sys.stderr)
         return 2
-    import test_machine_guard
+    import delivery_evidence
 
     try:
-        head = test_machine_guard.candidate()
-        test_machine_guard.require_review(head)
+        head = delivery_evidence.candidate()
+        delivery_evidence.require_review(head)
         if args == ["research-e2e"]:
             return run(head, RESEARCH)
         return accept(head)

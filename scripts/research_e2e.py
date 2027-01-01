@@ -436,15 +436,14 @@ def main() -> int:
     parser.add_argument("--no-app", action="store_true", help="skip the app-open case (it needs the hidden app process)")
     parser.add_argument("--keep", action="store_true", help="keep the temporary world")
     args = parser.parse_args()
-    from test_machine_guard import clean_head, machine_slot, print_record
+    from delivery_evidence import clean_head, print_record
     head = None if args.skip_build or args.no_app else clean_head()  # only a whole run of a commit is evidence
-    with machine_slot("research-e2e") as result:
-        result["exit"] = execute(args)
+    rc = execute(args)
     if head and clean_head() == head:
-        print_record("research-e2e", head, result["exit"])
+        print_record("research-e2e", head, rc)
     else:
         print("[tests] no record for the acceptance map: that needs a whole run of one commit, without uncommitted changes")
-    return result["exit"]
+    return rc
 
 
 def execute(args: argparse.Namespace) -> int:
