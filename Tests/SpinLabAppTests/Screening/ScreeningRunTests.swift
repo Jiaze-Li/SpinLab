@@ -61,6 +61,23 @@ struct ScreeningRunTests {
         let page = try String(contentsOfFile: list.page, encoding: .utf8)
         #expect(page.contains(list.run) && page.contains("Cannot be judged (1)") && page.contains("<img src=\"figures/"))
 
+        // Only matching groups start expanded, with counterexamples still signposted.
+        var report = try ScreeningStore(folder: runs).load(list.run)
+        var other = try #require(report.matches.first?.groups.first)
+        other.figures = []
+        other.verdict = .cannotJudge
+        other.temperatureK = 781
+        report.matches[0].groups.append(other)
+        other.verdict = .no
+        other.temperatureK = 782
+        report.matches[0].groups.append(other)
+        let sections = ScreeningPage.html(report).components(separatedBy: "<details><summary>Measurement records (2)")
+        try #require(sections.count == 2)
+        #expect(sections[0].contains("<img src="))
+        #expect(sections[0].contains("782 K"))
+        #expect(!sections[0].contains("781 K"))
+        #expect(sections[1].contains("781 K") && sections[1].contains("782 K"))
+
         // Asked again: the same id, and nothing new saved.
         #expect(try decode(ScreeningSummary.self, cli(["--where", Self.question], e, runs: runs).output).run == list.run)
         let same = try cli(["--run", list.run], e, runs: runs)
