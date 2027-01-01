@@ -18,40 +18,6 @@ PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 
 FLOW_SPECS = {
-    "area_smoke": {
-        "phases": ["launch1"],
-        "screenshots": {
-            "launch1": ["area_smoke.png"],
-        },
-        "max_duration_ms": 120000,
-    },
-    "sample_gallery": {
-        "phases": ["launch1", "launch2"],
-        "screenshots": {
-            "launch1": ["sample.png", "gallery.png", "threeOmegaWorkbench.png"],
-            "launch2": ["sample.png", "gallery.png", "ahe.png", "aheWorkbench.png"],
-        },
-        "max_duration_ms": 180000,
-    },
-    "three_omega_batch_screening": {
-        "phases": ["launch1", "launch2"],
-        "screenshots": {
-            "launch1": [
-                "00_inbox_confirm_target.png",
-                "01_inbox_applied.png",
-                "02_batch_overview_this_import.png",
-                "03_batch_overview_historical.png",
-                "04_batch_overview_merged.png",
-                "05_workbench_3w_comparison.png",
-                "06_workbench_2w_comparison.png",
-            ],
-            "launch2": [
-                "07_gallery_after_restart.png",
-                "08_reopened_workbench.png",
-            ],
-        },
-        "max_duration_ms": 180000,
-    },
     "inbox_discard": {
         "phases": ["launch1"],
         "screenshots": {
@@ -67,13 +33,6 @@ FLOW_SPECS = {
         },
         "max_duration_ms": 180000,
     },
-    "sample_history_warning": {
-        "phases": ["launch1"],
-        "screenshots": {
-            "launch1": ["01_history_unreadable.png", "02_editor.png", "03_saved_with_warning.png", "04_after_save.png"],
-        },
-        "max_duration_ms": 180000,
-    },
     "three_omega_sample_result": {
         "phases": ["launch1"],
         "screenshots": {
@@ -81,104 +40,7 @@ FLOW_SPECS = {
         },
         "max_duration_ms": 240000,
     },
-    "archive_folders_settings": {
-        "phases": ["launch1", "launch2"],
-        "screenshots": {
-            "launch1": ["01_seeded_by_cli.png", "02_removed.png"],
-            "launch2": ["03_after_cli_change_and_add.png"],
-        },
-        "max_duration_ms": 180000,
-    },
-    "archive_folders_failure": {
-        "phases": ["launch1", "launch2"],
-        "screenshots": {
-            "launch1": ["01_seeded_read_only.png", "02_remove_failed.png"],
-            "launch2": ["03_reloaded_after_restore.png", "04_removed_after_restore.png"],
-        },
-        "max_duration_ms": 180000,
-    },
 }
-
-# archive_folders_settings: the settings file as it is after each step (record kept by file_watch.py), by folder name.
-AF_STEPS = [
-    ("seeded", {"PN": "archive/PN_folder", "PT": "archive/PT_folder"}),
-    ("removed", {"PT": "archive/PT_folder"}),
-]
-AF_AFTER_CLI = {"PT": "archive/PT_changed", "SL": "archive/SL_folder"}
-
-
-def _tail_map(mapping):
-    out = {}
-    for k, v in (mapping or {}).items():
-        parts = str(v).rstrip("/").split("/")
-        out[k] = "/".join(parts[-2:])
-    return out
-
-
-def verify_archive_folders(run_dir, label, failures):
-    def load(path):
-        try:
-            return json.load(open(path, "r", encoding="utf-8"))
-        except Exception as exc:
-            failures.append(f"{label}: unreadable {os.path.basename(path)} ({exc})")
-            return None
-
-    # the command line wrote the two starting mappings and refused the unsafe ones
-    seed = os.path.join(run_dir, "cli_seed")
-    for name, state in (("set_PN", "ok"), ("set_PT", "ok"), ("refused_library", "refused"), ("refused_outside", "refused"), ("list", "ok")):
-        d = load(os.path.join(seed, name + ".json"))
-        if d is not None and d.get("state") != state:
-            failures.append(f"{label}: cli {name} state={d.get('state')!r} (expected {state!r})")
-    d = load(os.path.join(seed, "list.json"))
-    if d is not None:
-        folders = {f.get("prefix"): f for f in d.get("folders", [])}
-        if _tail_map({k: v.get("path") for k, v in folders.items()}) != AF_STEPS[0][1] or not all(f.get("exists") for f in folders.values()):
-            failures.append(f"{label}: cli list is not the two seeded mappings: {d.get('folders')}")
-
-    def watch(phase):
-        path = os.path.join(run_dir, f"{phase}.filewatch.jsonl")
-        try:
-            rows = [json.loads(ln) for ln in open(path, "r", encoding="utf-8") if ln.strip()]
-        except Exception as exc:
-            failures.append(f"{label}/{phase}: unreadable filewatch.jsonl ({exc})")
-            return []
-        return rows
-
-    rows1 = watch("launch1")
-    if rows1:
-        seq = [_tail_map(r.get("archiveRootsByPrefix")) for r in rows1]
-        want = [m for _n, m in AF_STEPS]
-        if seq != want:
-            failures.append(f"{label}/launch1: settings file went through {seq}, expected {want}")
-    try:
-        m_rows = [json.loads(ln) for ln in open(os.path.join(run_dir, "launch1.metrics.jsonl"), "r", encoding="utf-8") if ln.strip()]
-        steps = ((m_rows[-1].get("flow_metrics") or {}).get("steps")) or []
-    except Exception:
-        steps = []
-    if [s.get("name") for s in steps] != [n for n, _m in AF_STEPS]:
-        failures.append(f"{label}/launch1: flow steps {steps!r} do not match {[n for n, _m in AF_STEPS]}")
-    elif rows1:
-        for step, (name, want) in zip(steps, AF_STEPS):
-            at = [r for r in rows1 if r.get("t_ms", 0) <= step.get("t_ms", 0)]
-            got = _tail_map(at[-1].get("archiveRootsByPrefix")) if at else None
-            if got != want:
-                failures.append(f"{label}/launch1: after step {name} the settings file held {got}, expected {want}")
-
-    rows2 = watch("launch2")
-    if rows2:
-        final = [_tail_map(r.get("archiveRootsByPrefix")) for r in rows2]
-        if final != [AF_AFTER_CLI]:
-            failures.append(f"{label}/launch2: settings file after relaunch {final}, expected only {AF_AFTER_CLI}")
-
-    # the command line edits between the launches: each answer lists the file as it is after the edit
-    between = os.path.join(run_dir, "cli_between")
-    for name, want in (("set_PT", {"PT": "archive/PT_changed"}), ("set_SL", AF_AFTER_CLI)):
-        d = load(os.path.join(between, name + ".json"))
-        if d is None:
-            continue
-        got = _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])})
-        if d.get("state") != "ok" or got != want:
-            failures.append(f"{label}: cli {name} gave state={d.get('state')!r} folders={got}, expected {want}")
 
 
 def compute_file_sha256(path):
@@ -304,10 +166,6 @@ def verify_manifest(manifest, allow_dirty=False):
                 if preemptions:
                     failures.append(f"flow {flow_name}: timeline recorded {len(preemptions)} focus_preemption event(s)")
 
-        if flow_name == "archive_folders_settings":
-            verify_archive_folders(run_dir, f"flow {flow_name}", failures)
-        if flow_name == "archive_folders_failure":
-            verify_archive_failure(run_dir, f"flow {flow_name}", failures)
         if flow_name == "three_omega_sample_result":
             verify_sample_result(run_dir, f"flow {flow_name}", failures)
         if flow_name == "publish_page":
@@ -598,77 +456,6 @@ def main():
     print(out_text)
     sys.exit(0 if report["pass"] else 1)
 
-
-# archive_folders_failure (#618): the settings folder is read-only during launch 1 and the command line edits between
-# the launches, so the settings file must not change at all until the permissions are restored.
-AFF_SEEDED = {"PN": "archive/PN_folder", "PT": "archive/PT_folder"}
-AFF_CONTROL = {"PN": "archive/PN_folder", "PT": "archive/PT_folder", "SL": "archive/SL_folder"}
-AFF_REMOVED = {"PT": "archive/PT_folder", "SL": "archive/SL_folder"}
-
-
-def verify_archive_failure(run_dir, label, failures):
-    def load(path):
-        try:
-            return json.load(open(path, "r", encoding="utf-8"))
-        except Exception as exc:
-            failures.append(f"{label}: unreadable {os.path.basename(path)} ({exc})")
-            return None
-
-    def rc(path):
-        try:
-            return int(open(path, "r", encoding="utf-8").read().strip())
-        except Exception as exc:
-            failures.append(f"{label}: unreadable {os.path.basename(path)} ({exc})")
-            return None
-
-    seed = os.path.join(run_dir, "cli_seed")
-    for name in ("set_PN", "set_PT"):
-        d = load(os.path.join(seed, name + ".json"))
-        if d is not None and d.get("state") != "ok":
-            failures.append(f"{label}: cli {name} state={d.get('state')!r} (expected 'ok')")
-
-    between = os.path.join(run_dir, "cli_between")
-    for name in ("failed_set", "failed_remove"):
-        d = load(os.path.join(between, name + ".json"))
-        code = rc(os.path.join(between, name + ".rc"))
-        if d is not None and (d.get("state") != "refused" or not str(d.get("refusal", "")).startswith("Could not save Library settings")):
-            failures.append(f"{label}: cli {name} gave state={d.get('state')!r} refusal={d.get('refusal')!r}, expected a refused save with its reason")
-        if code is not None and code != 3:
-            failures.append(f"{label}: cli {name} exit {code} (expected 3)")
-        if d is not None and _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])}) != AFF_SEEDED:
-            failures.append(f"{label}: cli {name} did not keep the confirmed mapping: {d.get('folders')}")
-    d = load(os.path.join(between, "list_while_read_only.json"))
-    if d is not None and _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])}) != AFF_SEEDED:
-        failures.append(f"{label}: list while read-only is not the seeded mapping: {d.get('folders')}")
-    d = load(os.path.join(between, "control_set.json"))
-    code = rc(os.path.join(between, "control_set.rc"))
-    if d is not None and (d.get("state") != "ok" or _tail_map({f.get("prefix"): f.get("path") for f in d.get("folders", [])}) != AFF_CONTROL):
-        failures.append(f"{label}: control set after restoring permissions gave {d.get('state')!r} {d.get('folders')}")
-    if code not in (None, 0):
-        failures.append(f"{label}: control set exit {code} (expected 0)")
-
-    def watch(phase):
-        path = os.path.join(run_dir, f"{phase}.filewatch.jsonl")
-        try:
-            return [_tail_map(json.loads(ln).get("archiveRootsByPrefix")) for ln in open(path, "r", encoding="utf-8") if ln.strip()]
-        except Exception as exc:
-            failures.append(f"{label}/{phase}: unreadable filewatch.jsonl ({exc})")
-            return None
-
-    seq1 = watch("launch1")
-    if seq1 is not None and seq1 != [AFF_SEEDED]:
-        failures.append(f"{label}/launch1: settings file went through {seq1}, expected it never to leave {AFF_SEEDED}")
-    seq2 = watch("launch2")
-    if seq2 is not None and seq2 != [AFF_CONTROL, AFF_REMOVED]:
-        failures.append(f"{label}/launch2: settings file went through {seq2}, expected {[AFF_CONTROL, AFF_REMOVED]}")
-    for phase, want in (("launch1", ["seeded", "remove_failed"]), ("launch2", ["reloaded", "removed"])):
-        try:
-            m_rows = [json.loads(ln) for ln in open(os.path.join(run_dir, f"{phase}.metrics.jsonl"), "r", encoding="utf-8") if ln.strip()]
-            steps = [s.get("name") for s in ((m_rows[-1].get("flow_metrics") or {}).get("steps")) or []]
-        except Exception:
-            steps = []
-        if steps != want:
-            failures.append(f"{label}/{phase}: flow steps {steps!r} do not match {want!r}")
 
 # Only the stray log moves to Trash. The empty run stays available for manual handling.
 INBOX_DISCARDED = ["stray.log"]

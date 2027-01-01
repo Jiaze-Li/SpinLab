@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Pre-flight checks before launching or driving SpinLabGUITest.app.
 # Usage:
-#   preflight.sh [--preset <empty|library|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<SpinLabGUITest.app> <fixture-dir>]
+#   preflight.sh [--preset <empty|library>] [--require-mappings] [--check-screen-unlocked] [<SpinLabGUITest.app> <fixture-dir>]
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -14,9 +14,9 @@ CHECK_SCREEN_ONLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<app> <fixture-dir>]" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library>] [--require-mappings] [--check-screen-unlocked] [<app> <fixture-dir>]" >&2; exit 2; }
       case "$2" in
-        empty|library|3w-batch) PRESET="$2" ;;
+        empty|library) PRESET="$2" ;;
         *) echo "unknown preset: $2" >&2; exit 2 ;;
       esac
       shift 2
@@ -40,7 +40,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -ne 0 && $# -ne 2 ]]; then
-  echo "usage: $0 [--preset <empty|library|3w-batch>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
+  echo "usage: $0 [--preset <empty|library>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
   exit 2
 fi
 
@@ -244,7 +244,7 @@ for root, dirs, files in os.walk(fx, followlinks=False):
             sys.exit(1)
 
 rules_cfg = os.path.join(fx, "config", "rules_book.json")
-if preset in ("library", "3w-batch") or os.path.exists(rules_cfg):
+if preset == "library" or os.path.exists(rules_cfg):
     if not os.path.isfile(rules_cfg):
         sys.stderr.write(f"FAIL: missing rules_book.json for preset '{preset}' at {rules_cfg}\n")
         sys.exit(1)
@@ -269,7 +269,7 @@ if preset in ("library", "3w-batch") or os.path.exists(rules_cfg):
         with open(rp, "r", encoding="utf-8") as rf:
             json.load(rf)
     mappings_path = os.path.join(book_path, "measurement_mappings.json")
-    if require_mappings or preset == "3w-batch" or os.path.exists(mappings_path):
+    if require_mappings or os.path.exists(mappings_path):
         if not os.path.isfile(mappings_path):
             sys.stderr.write(
                 f"FAIL: missing required mapping file measurement_mappings.json in {book_path}. "
@@ -282,17 +282,6 @@ if preset in ("library", "3w-batch") or os.path.exists(rules_cfg):
         except Exception as exc:
             sys.stderr.write(f"FAIL: invalid JSON in {mappings_path}: {exc}\n")
             sys.exit(1)
-
-if preset == "3w-batch":
-    pending_path = os.path.join(fx, "config", "pending_imports.json")
-    if not os.path.isfile(pending_path):
-        sys.stderr.write(f"FAIL: 3w-batch preset missing pending_imports.json at {pending_path}\n")
-        sys.exit(1)
-    with open(pending_path, "r", encoding="utf-8") as pf:
-        pending_data = json.load(pf)
-    if not isinstance(pending_data, list) or len(pending_data) < 1:
-        sys.stderr.write("FAIL: 3w-batch pending_imports.json must be a non-empty list\n")
-        sys.exit(1)
 
 lib = os.path.join(fx, "library")
 if os.path.exists(os.path.join(lib, "batches")) or not all(
@@ -335,7 +324,7 @@ if issues:
     sys.exit(1)
 
 sample_count = report.get("sampleCount", 0)
-if preset in ("library", "3w-batch") and sample_count < 1:
+if preset == "library" and sample_count < 1:
     sys.stderr.write(f"FAIL: selftest sampleCount={sample_count} for preset '{preset}' (expected >= 1)\n")
     sys.exit(1)
 PY

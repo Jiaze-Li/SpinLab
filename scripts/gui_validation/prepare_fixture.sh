@@ -4,7 +4,7 @@
 #
 # Usage:
 #   prepare_fixture.sh <fixture-dir>                        (empty V2 Library)
-#   prepare_fixture.sh --preset <empty|library|3w-batch> [--export-dir <dir>] <fixture-dir>
+#   prepare_fixture.sh --preset <empty|library> [--export-dir <dir>] <fixture-dir>
 #
 # Target directory must not exist or must be empty.
 set -euo pipefail
@@ -18,12 +18,12 @@ EXPORT_DIR=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|3w-batch>] [--export-dir <dir>] <fixture-dir>" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library>] [--export-dir <dir>] <fixture-dir>" >&2; exit 2; }
       PRESET="$2"
       shift 2
       ;;
     --export-dir)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|3w-batch>] [--export-dir <dir>] <fixture-dir>" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library>] [--export-dir <dir>] <fixture-dir>" >&2; exit 2; }
       EXPORT_DIR="$2"
       shift 2
       ;;
@@ -38,15 +38,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -ne 1 ]]; then
-  echo "usage: $0 [--preset <empty|library|3w-batch>] [--export-dir <dir>] <fixture-dir>" >&2
+  echo "usage: $0 [--preset <empty|library>] [--export-dir <dir>] <fixture-dir>" >&2
   exit 2
 fi
 D="$1"
 
 case "$PRESET" in
-  empty|library|3w-batch) ;;
+  empty|library) ;;
   *)
-    echo "refuse: unknown preset '$PRESET' (expected: empty, library, 3w-batch)" >&2
+    echo "refuse: unknown preset '$PRESET' (expected: empty, library)" >&2
     exit 2
     ;;
 esac
@@ -70,16 +70,6 @@ for r in config library; do
   print -rn -- "spinlab-isolated-test-root-v1" > "$SAFE_D/$r/.spinlab-isolated-test-root"
 done
 
-if [[ "$PRESET" == "3w-batch" && -z "$EXPORT_DIR" ]]; then
-  OWN_EXPORT_TMP=$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")
-  trap 'rm -rf "$OWN_EXPORT_TMP"' EXIT
-  EXPORT_DIR="$OWN_EXPORT_TMP/3w_export"
-  (cd "$REPO_ROOT" && SPINLAB_3W_BATCH_GUI_EXPORT_DIR="$EXPORT_DIR" swift test --filter ThreeOmegaBatchOverviewTests >/dev/null) || {
-    echo "FAIL: failed to export 3w-batch fixture via ThreeOmegaBatchOverviewTests" >&2
-    exit 1
-  }
-fi
-
 # An exported fixture supplies the entire Library. Never seed PN99 into it.
 if [[ -n "$EXPORT_DIR" ]]; then
   [[ "$PRESET" != empty ]] || { echo "refuse: empty preset takes no export" >&2; exit 2; }
@@ -95,7 +85,7 @@ if not export.is_dir() or export == target or export in target.parents or target
 for path in export.rglob("*"):
     if path.is_symlink() or not (path.is_file() or path.is_dir()):
         raise SystemExit("FAIL: export contains a link or special file")
-library = export / "library" if sys.argv[3] == "3w-batch" else export
+library = export
 if (library / "batches").exists() or not all((library / "records" / name).is_dir() for name in ("batches", "samples")):
     raise SystemExit("FAIL: export must contain only a V2 Library layout")
 if json.loads((library / "_spinlab/layout_version.json").read_text())["version"] != 2:
@@ -198,69 +188,5 @@ with open(os.path.join(sample_dir, "sample.json"), "w", encoding="utf-8") as f:
     json.dump(sample_obj, f, indent=2)
 
 PY
-
-if [[ "$PRESET" == "3w-batch" ]]; then
-  MAPPINGS_SRC="$REPO_ROOT/docs/architecture/spinlab/rules/measurement_mappings.default.json"
-  [[ -f "$MAPPINGS_SRC" ]] || { echo "FAIL: missing $MAPPINGS_SRC" >&2; exit 1; }
-  [[ -d "$EXPORT_DIR/library" ]] || { echo "FAIL: missing $EXPORT_DIR/library" >&2; exit 1; }
-  [[ -d "$EXPORT_DIR/incoming_batch" ]] || { echo "FAIL: missing $EXPORT_DIR/incoming_batch" >&2; exit 1; }
-  [[ -f "$EXPORT_DIR/pending_imports.json" ]] || { echo "FAIL: missing $EXPORT_DIR/pending_imports.json" >&2; exit 1; }
-
-  cp "$MAPPINGS_SRC" "$RULES_DST/measurement_mappings.json"
-  cp -R "$EXPORT_DIR/incoming_batch" "$SAFE_D/incoming_batch"
-
-  SAFE_D="$SAFE_D" EXPORT_DIR="$EXPORT_DIR" python3 -I - <<'PY'
-import json, os, re
-
-safe_d = os.path.realpath(os.environ["SAFE_D"])
-export_dir = os.path.realpath(os.environ["EXPORT_DIR"])
-src_pending = os.path.join(export_dir, "pending_imports.json")
-dst_pending = os.path.join(safe_d, "config", "pending_imports.json")
-new_incoming = os.path.join(safe_d, "incoming_batch")
-
-with open(src_pending, "r", encoding="utf-8") as f:
-    data = json.load(f)
-
-old_prefixes = set()
-def find_prefixes(v):
-    if isinstance(v, str):
-        m = re.match(r"^(.*?)/incoming_batch(?:/|$)", v)
-        if m:
-            old_prefixes.add(m.group(1))
-    elif isinstance(v, list):
-        for x in v:
-            find_prefixes(x)
-    elif isinstance(v, dict):
-        for x in v.values():
-            find_prefixes(x)
-
-find_prefixes(data)
-if not old_prefixes:
-    raise SystemExit("FAIL: no incoming_batch paths found in pending_imports.json")
-
-old_incoming_list = [p.rstrip("/") + "/incoming_batch" for p in old_prefixes]
-
-def rewrite(v):
-    if isinstance(v, str):
-        for old_inc in old_incoming_list:
-            if old_inc in v:
-                v = v.replace(old_inc, new_incoming)
-        return v
-    if isinstance(v, list):
-        return [rewrite(x) for x in v]
-    if isinstance(v, dict):
-        return {k: rewrite(x) for k, x in v.items()}
-    return v
-
-rewritten = rewrite(data)
-blob = json.dumps(rewritten)
-for old_inc in old_incoming_list:
-    if old_inc in blob:
-        raise SystemExit(f"FAIL: pending_imports.json still contains old path {old_inc}")
-
-with open(dst_pending, "w", encoding="utf-8") as f:
-    json.dump(rewritten, f, indent=1, sort_keys=True)
-PY
-fi
 
 echo "$SAFE_D"

@@ -140,10 +140,6 @@ build_kit() {
   local K="$BD/kits/$id/kit"
   mkdir -p "$K/app" "$K/repo/scripts" "$K/repo/Sources/SpinLabApp" "$K/repo/docs/architecture/spinlab"
   "$src/scripts/gui_validation/build_test_bundle.sh" "$K/app" >/dev/null || return 1
-  if [[ ",$flows," == *",sample_gallery,"* || ",$flows," == *",three_omega_batch_screening,"* ]]; then
-    (cd "$src" && SPINLAB_GALLERY_GUI_EXPORT_DIR="$K/exp_gallery" SPINLAB_3W_BATCH_GUI_EXPORT_DIR="$K/exp_3w" \
-      swift test --filter 'SampleGalleryTests|ThreeOmegaBatchOverviewTests' > "$BD/kits/$id/export.log" 2>&1) || return 1
-  fi
   if [[ ",$flows," == *",three_omega_sample_result,"* ]]; then
     (cd "$src" && SPINLAB_3W_RESULT_GUI_EXPORT_DIR="$K/exp_3w_result" \
       swift test --filter resultWithoutChoosingRT > "$BD/kits/$id/export_result.log" 2>&1) || return 1

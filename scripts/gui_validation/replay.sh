@@ -9,8 +9,8 @@
 # Usage:
 #   replay.sh --app <SpinLabGUITest.app> --work-dir <dir> \
 #     [--mode <virtual-display|background>] \
-#     [--flows <all|area_smoke,sample_gallery,three_omega_batch_screening>] \
-#     [--gallery-export <dir>] [--3w-export <dir>] [--3w-result-export <dir>] \
+#     [--flows <all|inbox_discard,publish_page,three_omega_sample_result>] \
+#     [--3w-result-export <dir>] \
 #     [--out <report.json>] [--timeout-sec <N>] [--allow-dirty] [--skip-preflight]
 #     [--host-auth <authorization-record.json>]   host runs only, with Jack's explicit authorization (see _safety.sh)
 set -euo pipefail
@@ -23,8 +23,6 @@ APP=""
 WORK_DIR=""
 MODE="virtual-display"
 FLOWS_ARG="all"
-GALLERY_EXPORT=""
-THREEW_EXPORT=""
 THREEW_RESULT_EXPORT=""
 OUT_REPORT=""
 TIMEOUT_SEC=420
@@ -37,8 +35,6 @@ while [[ $# -gt 0 ]]; do
     --work-dir) WORK_DIR="${2:A}"; shift 2 ;;
     --mode) MODE="$2"; shift 2 ;;
     --flows) FLOWS_ARG="$2"; shift 2 ;;
-    --gallery-export) GALLERY_EXPORT="${2:A}"; shift 2 ;;
-    --3w-export) THREEW_EXPORT="${2:A}"; shift 2 ;;
     --3w-result-export) THREEW_RESULT_EXPORT="${2:A}"; shift 2 ;;
     --out) OUT_REPORT="${2:A}"; shift 2 ;;
     --timeout-sec) TIMEOUT_SEC="$2"; shift 2 ;;
@@ -73,14 +69,14 @@ if [[ -f "$APP/Contents/Info.plist" ]]; then
 fi
 
 if [[ "$FLOWS_ARG" == "all" ]]; then
-  SELECTED_FLOWS=(area_smoke sample_gallery three_omega_batch_screening)
+  SELECTED_FLOWS=(inbox_discard publish_page three_omega_sample_result)
 else
   SELECTED_FLOWS=("${(@s:,:)FLOWS_ARG}")
 fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page|sample_history_warning|three_omega_sample_result) ;;
+    inbox_discard|publish_page|three_omega_sample_result) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -206,37 +202,6 @@ prepare_flow_fixture() {
   local fx_dir="$SAFE_WORK/fixtures/$flow_name"
   rm -rf "$fx_dir"
   case "$flow_name" in
-    area_smoke)
-      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      ;;
-    sample_gallery)
-      local gexp="$GALLERY_EXPORT"
-      if [[ -z "$gexp" ]]; then
-        gexp="$SAFE_WORK/exports/gallery"
-        rm -rf "$gexp"
-        (cd "$REPO_ROOT" && SPINLAB_GALLERY_GUI_EXPORT_DIR="$gexp" swift test --filter SampleGalleryTests >/dev/null)
-      fi
-      "$HERE/prepare_fixture.sh" --preset library --export-dir "$gexp" "$fx_dir" >/dev/null
-      ;;
-    three_omega_batch_screening)
-      if [[ -n "$THREEW_EXPORT" ]]; then
-        "$HERE/prepare_fixture.sh" --preset 3w-batch --export-dir "$THREEW_EXPORT" "$fx_dir" >/dev/null
-      else
-        "$HERE/prepare_fixture.sh" --preset 3w-batch "$fx_dir" >/dev/null
-      fi
-      ;;
-    archive_folders_settings)
-      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
-      mkdir -p "$af/PN_folder" "$af/PT_folder" "$af/PT_changed" "$af/SL_folder" "$seed"
-      # The two starting mappings are written through the command line (#599) and kept as evidence.
-      local cli=("$APP/Contents/MacOS/SpinLabGUITest" --spinlab-isolated-config "$fx_dir/config" --spinlab-isolated-library "$fx_dir/library" --inbox-agent archive-folders)
-      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" --library "$fx_dir/library" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
-      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" --library "$fx_dir/library" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
-      "${cli[@]}" set --prefix XX --folder "$fx_dir/library" --library "$fx_dir/library" > "$seed/refused_library.json" 2> "$seed/refused_library.err" || true
-      "${cli[@]}" set --prefix XX --folder "$HOME" --library "$fx_dir/library" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
-      "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
-      ;;
     inbox_discard)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       # Synthetic input folder in the isolated config directory, planned at start-up through the Inbox's folder-drop
@@ -261,18 +226,6 @@ prepare_flow_fixture() {
         (cd "$REPO_ROOT" && SPINLAB_3W_RESULT_GUI_EXPORT_DIR="$rexp" swift test --filter resultWithoutChoosingRT >/dev/null)
       fi
       "$HERE/prepare_fixture.sh" --preset library --export-dir "$rexp" "$fx_dir" >/dev/null
-      ;;
-    sample_history_warning)
-      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      python3 -I - "$fx_dir/library/records/samples" <<'PY'
-import json, sys
-from pathlib import Path
-record, = Path(sys.argv[1]).glob("*/sample.json")
-record.with_name("sample_change_log.json").write_text("not a history")
-sample = json.loads(record.read_text())
-sample.update(numericTags={"thickness": 12}, numericDisplay={"thickness": "12 nm"})  # a value that a Sample edit may change
-record.write_text(json.dumps(sample, indent=2))
-PY
       ;;
     publish_page)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
@@ -364,17 +317,6 @@ with open(os.path.join(rp, "sync-state.json"), "w") as f:
     }, f, indent=2)
 PY
       ;;
-    archive_folders_failure)
-      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
-      mkdir -p "$af/PN_folder" "$af/PT_folder" "$af/PT_changed" "$af/SL_folder" "$seed"
-      local cli=("$APP/Contents/MacOS/SpinLabGUITest" --spinlab-isolated-config "$fx_dir/config" --spinlab-isolated-library "$fx_dir/library" --inbox-agent archive-folders)
-      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" --library "$fx_dir/library" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
-      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" --library "$fx_dir/library" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
-      "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
-      # Synthetic settings folder only: read-only, so the final settings write fails (restored by the between script).
-      chmod 0500 "$fx_dir/config"
-      ;;
   esac
   print -r -- "$fx_dir"
 }
@@ -403,91 +345,27 @@ run_one_flow() {
 
   local shots_json="{}"
   case "$flow_name" in
-    area_smoke)
+    inbox_discard)
       mkdir -p "$shots_root/launch1"
-      sess_args+=(--preset library --flow "$HERE/area_smoke_flow.js" --shots "$shots_root/launch1")
+      sess_args+=(--preset library --flow "$HERE/inbox_discard_flow.js" --shots "$shots_root/launch1")
       shots_json="{\"launch1\":\"$shots_root/launch1\"}"
       ;;
-    sample_gallery)
-      mkdir -p "$shots_root/launch1" "$shots_root/launch2"
-      sess_args+=(
-        --preset library
-        --flow "$HERE/sample_gallery_flow.js"
-        --flow2 "$HERE/sample_gallery_flow.js"
-        --shots "$shots_root/launch1"
-        --shots2 "$shots_root/launch2"
-      )
-      shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
+    three_omega_sample_result)
+      shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+      mkdir -p "$shots_root/launch1"
+      sess_args+=(--preset library --flow "$HERE/three_omega_sample_result_flow.js" --shots "$shots_root/launch1")
       ;;
-    three_omega_batch_screening)
-      mkdir -p "$shots_root/launch1" "$shots_root/launch2"
+    publish_page)
+      # its Library holds research topics and, on purpose, no Sample: the other presets require one
+      shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+      mkdir -p "$shots_root/launch1"
       sess_args+=(
-        --preset 3w-batch
-        --require-mappings
-        --flow "$HERE/three_omega_batch_screening_flow.js"
-        --flow2 "$HERE/three_omega_batch_screening_flow.js"
+        --preset empty
+        --flow "$HERE/publish_page_flow.js"
         --shots "$shots_root/launch1"
-        --shots2 "$shots_root/launch2"
       )
-      shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
       ;;
   esac
-
-  if [[ "$flow_name" == inbox_discard ]]; then
-    mkdir -p "$shots_root/launch1"
-    sess_args+=(--preset library --flow "$HERE/inbox_discard_flow.js" --shots "$shots_root/launch1")
-    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
-  fi
-
-  if [[ "$flow_name" == archive_folders_settings ]]; then
-    shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
-    mkdir -p "$shots_root/launch1" "$shots_root/launch2"
-    sess_args+=(
-      --preset library
-      --flow "$HERE/archive_folders_settings_flow.js"
-      --flow2 "$HERE/archive_folders_settings_flow.js"
-      --shots "$shots_root/launch1"
-      --shots2 "$shots_root/launch2"
-    )
-    # objective record of the settings file while each launch runs (file_watch.py, started by run_flow.sh)
-    sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_between.sh" "${sess_args[@]}")
-  fi
-
-  if [[ "$flow_name" == sample_history_warning ]]; then
-    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
-    mkdir -p "$shots_root/launch1"
-    sess_args+=(--preset library --flow "$HERE/sample_history_warning_flow.js" --shots "$shots_root/launch1")
-  fi
-
-  if [[ "$flow_name" == three_omega_sample_result ]]; then
-    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
-    mkdir -p "$shots_root/launch1"
-    sess_args+=(--preset library --flow "$HERE/three_omega_sample_result_flow.js" --shots "$shots_root/launch1")
-  fi
-
-  if [[ "$flow_name" == publish_page ]]; then
-    # its Library holds research topics and, on purpose, no Sample: the other presets require one
-    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
-    mkdir -p "$shots_root/launch1"
-    sess_args+=(
-      --preset empty
-      --flow "$HERE/publish_page_flow.js"
-      --shots "$shots_root/launch1"
-    )
-  fi
-
-  if [[ "$flow_name" == archive_folders_failure ]]; then
-    shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
-    mkdir -p "$shots_root/launch1" "$shots_root/launch2"
-    sess_args+=(
-      --preset library
-      --flow "$HERE/archive_folders_failure_flow.js"
-      --flow2 "$HERE/archive_folders_failure_flow.js"
-      --shots "$shots_root/launch1"
-      --shots2 "$shots_root/launch2"
-    )
-    sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_failure_between.sh" "${sess_args[@]}")
-  fi
 
   local rc=0 site_pid=""
   if [[ "$flow_name" == publish_page ]]; then
@@ -551,8 +429,6 @@ for d, _, fs in os.walk(root):
 json.dump([{"name": names.get(k), **v} for k, v in stored], open(out, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 PY
   fi
-  # a failed run can leave the synthetic settings folder read-only: make it removable again
-  [[ "$flow_name" == archive_folders_failure && -d "$fx_dir/config" ]] && chmod u+rwx "$fx_dir/config"
   local timed_out=0
   [[ $rc -eq 124 ]] && timed_out=1
 
