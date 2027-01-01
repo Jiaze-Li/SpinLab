@@ -25,7 +25,8 @@ import SpinLabCore
 /// (#681, `ThreeOmegaResearchRecompute`) recomputes a saved research update's numbers from the Datasets it recorded and
 /// lists every one that changed; exit code 0 unchanged, 1 changed or not all compared. `analyze extract` (#666,
 /// `ThreeOmegaExtractionTable`) computes R_AHE by HFE, R_AHE by WA and Hc, all or the ones `--only` names, for the selected
-/// Datasets without drawing: one new table file `--out` and a short summary; same exit codes as `analyze figures`.
+/// Datasets without drawing: one new table file `--out` and a short summary; same exit codes as `analyze figures`. `analyze screen`
+/// (#1113, `ScreeningRun`) answers which Samples meet a question and keeps the run under an id.
 ///
 /// `topics` (#666, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library: `list` and
 /// `show` read, `save` validates a draft against the Library and takes the write lease (refused as `readOnly` while another
@@ -62,6 +63,8 @@ enum InboxAgentCommandLine {
         var researchPublishVerifySeconds: Double = 60
         var researchPublishVerifyInterval: Double = 3
         var afterSaveBeforeSyncHook: (() throws -> Void)? = nil
+        /// Where screening runs are kept (nil: SpinLab's own data folder).
+        var screeningFolder: URL? = nil
     }
 
     /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
@@ -237,11 +240,13 @@ enum InboxAgentCommandLine {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
         if action == "recompute" { return try analyzeRecompute(arguments: arguments, environment: environment) }
+        if action == "screen" { return try analyzeScreen(arguments: arguments, environment: environment) }
         let usage = "--inbox-agent analyze list | options | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], each with [--library <folder>] [--out <file>]; "
             + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] [--library <folder>]; "
             + "or analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv> [--only hfe,wa,hc] [--library <folder>]; "
-            + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]"
-        guard ["list", "options", "run", "figures", "extract"].contains(action) else {
+            + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]; "
+            + "or, for every question which Samples have some property, analyze screen --where '<question>' | --run <id>"
+        guard ["list", "options", "run", "figures", "extract", "screen"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
         }
         let selecting: Set<String> = action == "list" ? [] : ["--dataset", "--source", "--sample"]

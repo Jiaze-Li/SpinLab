@@ -1,0 +1,72 @@
+import Foundation
+
+/// What `analyze screen` prints: the whole list with the numbers of every match and one reason for every other Sample. All
+/// other numbers are in the saved run it names.
+struct ScreeningSummary: Codable, Sendable {
+    struct Match: Codable, Sendable {
+        struct Condition: Codable, Sendable {
+            var at: String
+            /// What each condition said, including an alternative that was not met.
+            var findings: [String]
+            /// One line per angle with R_AHE in ohm of every harmonic; repeats are separated by "/".
+            var ohmByAngle: [String]
+            var figures: [String]
+        }
+        var sample: String
+        var sampleUID: String
+        var substrate: String
+        var angles: Int
+        var anglesRepeated: Int
+        var conditions: [Condition]
+    }
+
+    struct Other: Codable, Sendable {
+        var sample: String
+        var sampleUID: String
+        var because: [String]
+    }
+
+    var schema = "spinlab.screening-summary/v1"
+    var run: String
+    var state: String
+    var question: String
+    var conditions: [String]
+    var comparedWithin: String
+    var counts: [String: Int]
+    var matches: [Match]
+    var cannotJudge: [Other]
+    var nonMatches: [Other]
+    var notes: [String]
+    /// Open this to read the run.
+    var page: String
+    var repeatWith: String
+
+    init(_ report: ScreeningRun.Report, page: URL) {
+        let folder = page.deletingLastPathComponent()
+        run = report.id
+        state = report.state
+        question = report.question
+        conditions = report.conditions
+        comparedWithin = report.comparedWithin
+        counts = report.counts
+        matches = report.matches.map { match in
+            Match(sample: match.sample, sampleUID: match.sampleUID, substrate: match.substrate, angles: match.angles, anglesRepeated: match.anglesRepeated,
+                  conditions: match.groups.filter { $0.verdict == .yes }.map { group in
+                      let (harmonics, rows) = ScreeningTable.rows(group)
+                      return .init(
+                          at: ScreeningEngine.place(group), findings: group.findings.map { "\($0.condition): \($0.verdict.rawValue), \($0.because)" },
+                          ohmByAngle: rows.map { row in "\(row.angle): " + zip(harmonics, row.cells).map { "\($0)ω \($1)" }.joined(separator: ", ") },
+                          figures: group.figures.map { folder.appending(path: $0).path }
+                      )
+                  })
+        }
+        func others(_ results: [ScreeningSampleResult]) -> [Other] {
+            results.map { Other(sample: $0.sample, sampleUID: $0.sampleUID, because: $0.because) }
+        }
+        cannotJudge = others(report.cannotJudge)
+        nonMatches = others(report.nonMatches)
+        notes = report.notes
+        self.page = page.path
+        repeatWith = "--inbox-agent analyze screen --run \(report.id)"
+    }
+}
