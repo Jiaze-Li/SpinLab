@@ -5,9 +5,9 @@ enum ScreeningTable {
     static func rows(_ group: ScreeningSampleResult.Group) -> (harmonics: [Int], rows: [(angle: String, cells: [String])]) {
         let harmonics = Set(group.values.map(\.harmonic)).sorted()
         let byAngle = Dictionary(grouping: group.values, by: { $0.angleDeg })
-        let rows = byAngle.keys.sorted { ($0 ?? .infinity) < ($1 ?? .infinity) }.map { angle -> (String, [String]) in
+        let rows = byAngle.keys.sorted { ($0 ?? .infinity) < ($1 ?? .infinity) }.map { angle -> (angle: String, cells: [String]) in
             let there = byAngle[angle] ?? []
-            return (angle.map { String(format: "%g°", $0) } ?? "angle not readable", harmonics.map { cell(there, harmonic: $0) })
+            return (angle: angle.map { String(format: "%g°", $0) } ?? "angle not readable", cells: harmonics.map { cell(there, harmonic: $0) })
         }
         return (harmonics, rows)
     }

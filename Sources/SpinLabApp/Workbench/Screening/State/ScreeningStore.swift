@@ -50,7 +50,7 @@ struct ScreeningStore {
             for group in report.matches[sample].groups.indices where report.matches[sample].groups[group].verdict == .yes {
                 let datasets = Set(report.matches[sample].groups[group].values.map(\.datasetID))
                 report.matches[sample].groups[group].figures = drawn.figures
-                    .filter { !$0.datasets.isEmpty && $0.datasets.allSatisfy { datasets.contains($0.datasetID) } }
+                    .filter { !$0.datasets.isEmpty && $0.datasets.allSatisfy { datasets.contains($0.id) } }
                     .sorted { ($0.harmonic, $0.id) < ($1.harmonic, $1.id) }.map { "figures/\($0.image)" }
             }
         }
