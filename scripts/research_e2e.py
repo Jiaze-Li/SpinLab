@@ -28,6 +28,7 @@ import hashlib
 import http.server
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -131,7 +132,10 @@ class World:
     # -- running the product ---------------------------------------------------------------------------------------
 
     def argv(self, words: list[str]) -> list[str]:
-        return [str(self.bin), "--inbox-agent", *words, "--spinlab-isolated-config", str(self.cfg), "--spinlab-isolated-library", str(self.lib)]
+        return [str(self.bin), "--inbox-agent", *words, *self.isolation()]
+
+    def isolation(self) -> list[str]:
+        return ["--spinlab-isolated-config", str(self.cfg), "--spinlab-isolated-library", str(self.lib)]
 
     def spin(self, name: str, *words: str, timeout: int = 900, record: bool = True) -> tuple[int, Any, float]:
         """Runs one documented command; returns (exit code, parsed JSON or None, seconds) and keeps its result JSON."""
@@ -205,8 +209,13 @@ class World:
 
     def whole_publish(self) -> subprocess.CompletedProcess[str]:
         """The ordinary whole-Library publish (export, validate, page check in Chrome, commit, push)."""
+        # The script starts SpinLab for the export. Like every other command here it must not use the ordinary data folder.
+        isolated = self.tmp / "spinlab-isolated.sh"
+        isolated.write_text(f'#!/bin/sh\nexec {shlex.quote(str(self.bin))} "$@" {shlex.join(self.isolation())}\n')
+        isolated.chmod(0o755)
         return subprocess.run(
             ["bash", str(ROOT / "scripts/publish_web_library.sh"), "--library-root", str(self.lib), "--web-repo", str(self.checkout),
+             "--spinlab-bin", str(isolated),
              "--rules-book-dir", str(self.cfg / "rules_book")],
             capture_output=True, text=True, timeout=900, env={**GIT_ENV, "SPINLAB_PUBLISH_ROOT": str(ROOT)})
 
