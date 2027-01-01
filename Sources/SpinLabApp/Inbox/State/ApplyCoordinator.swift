@@ -140,6 +140,7 @@ struct ApplyCoordinator {
                     failedIDs.append(pending.id)
                     lastErrorMessage = applyResult.incompleteSummary
                 } else {
+                    try? applier.releaseArchiveClaim(for: archived, libraryRoot: context.libraryRootURL)
                     appliedIDs.append(pending.id)
                 }
             } catch {

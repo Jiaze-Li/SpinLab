@@ -24,6 +24,7 @@ struct InboxAgentApplyService {
     var leaseHolder: LibraryWriteLease.Holder = .app
     var now: () -> Date = Date.init
     var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    var claimStore = InboxAgentArchiveClaimStore()
 
     func apply(_ request: Request) -> InboxAgentApplyResult {
         let fresh = previewService.preview(request.preview)
@@ -56,11 +57,35 @@ struct InboxAgentApplyService {
         result.library.detail = libraryWriter.detail
         defer { libraryWriter.close() }
 
+        var claimedDestinations: [String: URL] = [:]
         for measurement in fresh.measurements {
             let decision = measurement.decisionForRun
             var archive = InboxAgentApplyResult.ArchiveStep(state: "notRun", files: [])
             if decision != "skip" {
-                archive = archiveStep(measurement, inputRoot: inputRoot, writer: writers.measurement[measurement.id], summary: &result.archive)
+                let writer = writers.measurement[measurement.id]
+                if request.preview.answers != nil,
+                   let libraryRoot = request.preview.libraryRoot,
+                   let destination = plannedArchiveDestinations(measurement, inputRoot: inputRoot, writer: writer) {
+                    do {
+                        try claimStore.claim(libraryRoot: libraryRoot,
+                                             analysisInput: destination.input,
+                                             companions: destination.companions)
+                        claimedDestinations[measurement.id] = destination.input
+                    } catch {
+                        result.state = "partial"
+                        result.library.state = "notRun"
+                        result.detail = "Could not record archive hold: " + error.localizedDescription
+                        return finish(result)
+                    }
+                }
+                archive = archiveStep(measurement, inputRoot: inputRoot, writer: writer, summary: &result.archive)
+                if let libraryRoot = request.preview.libraryRoot,
+                   let claimed = claimedDestinations[measurement.id],
+                   !["done", "inputIsArchive"].contains(archive.state),
+                   !FileManager.default.fileExists(atPath: claimed.path) {
+                    try? claimStore.release(libraryRoot: libraryRoot, analysisInput: claimed)
+                    claimedDestinations.removeValue(forKey: measurement.id)
+                }
             }
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
             if decision == "archiveOnly" || measurement.status == "incomplete" {
@@ -93,6 +118,19 @@ struct InboxAgentApplyService {
             let step = librarySteps(measurement, plan: fresh, inputRoot: inputRoot, writer: writers.measurement[measurement.id],
                                     run: libraryWriter, summary: &result.library)
             result.measurements[index].library = step
+            if let libraryRoot = request.preview.libraryRoot,
+               let claimed = claimedDestinations[measurement.id],
+               ["stored", "alreadyStored"].contains(step.source),
+               ["standardized", "notStandardized"].contains(step.dataset) {
+                try? claimStore.release(libraryRoot: libraryRoot, analysisInput: claimed)
+            }
+        }
+        if let libraryRoot = request.preview.libraryRoot {
+            for measurement in fresh.measurements where measurement.decisionForRun == "archiveOnly" || measurement.status == "incomplete" {
+                if let claimed = claimedDestinations[measurement.id] {
+                    try? claimStore.release(libraryRoot: libraryRoot, analysisInput: claimed)
+                }
+            }
         }
         // Only a confirmed discard can move a file during apply. The relay verifies all steps before cleanup.
         let discarded = (fresh.measurements.flatMap(\.files) + fresh.otherFiles).filter { $0.discard != nil }
@@ -278,6 +316,23 @@ struct InboxAgentApplyService {
         return source
     }
 
+    private func plannedArchiveDestinations(
+        _ measurement: InboxAgentPreview.Measurement, inputRoot: URL, writer: InboxAgentArchiveWriter?
+    ) -> (input: URL, companions: [URL])? {
+        let inPlace = measurement.personalArchive.plan == "inputIsArchive"
+        let resolvedWriter = inPlace ? InboxAgentArchiveWriter(archiveRoot: inputRoot) : writer
+        guard let resolvedWriter else { return nil }
+        func destinationURL(_ file: InboxAgentPreview.FileEntry) -> URL? {
+            resolvedWriter.destination(for: inPlace ? file.path : file.archivedAs)
+        }
+        guard let inputEntry = measurement.files.first(where: { $0.role == "analysisInput" }),
+              let inputURL = destinationURL(inputEntry) else {
+            return nil
+        }
+        let companions = measurement.files.filter { $0.role != "analysisInput" }.compactMap(destinationURL)
+        return (inputURL, companions)
+    }
+
     /// A manual confirmation supplies the target and conditions. Use the same placement, writer and readback as the relay.
     func archiveConfirmed(_ pending: SpinLabDomain.PendingImport, draft: PendingImportConfirmationDraft,
                           libraryRoot: URL, roots: [String: URL]) throws -> SpinLabDomain.PendingImport {
@@ -325,16 +380,28 @@ struct InboxAgentApplyService {
             item.personalArchive = route.planner.plan(for: item.files, folder: item.folder)
         }
         let writer = InboxAgentArchiveWriter(archiveRoot: root)
+        let planned = plannedArchiveDestinations(item, inputRoot: folder, writer: writer)
+        if let planned {
+            try claimStore.claim(libraryRoot: libraryRoot, analysisInput: planned.input, companions: planned.companions)
+        }
         var summary = InboxAgentApplyResult.ArchiveSummary(state: route.planner.state)
         let result = archiveStep(item, inputRoot: folder, writer: writer, summary: &summary)
         guard ["done", "inputIsArchive"].contains(result.state),
               let source = verifiedSource(item, inputRoot: folder, writer: writer) else {
+            if let planned, !FileManager.default.fileExists(atPath: planned.input.path) {
+                try? claimStore.release(libraryRoot: libraryRoot, analysisInput: planned.input)
+            }
             throw AppError.validation(item.personalArchive.detail ?? "The personal archive copy could not be verified.")
         }
         var archived = pending
         archived.originalFilePath = pending.originalFilePath ?? pending.sourceFilePath
         archived.sourceFilePath = source.path
         return archived
+    }
+
+    /// Releases the archive-scan hold once the manual Library step succeeds.
+    func releaseArchiveClaim(for pending: SpinLabDomain.PendingImport, libraryRoot: URL) throws {
+        try claimStore.release(libraryRoot: libraryRoot, analysisInput: URL(fileURLWithPath: pending.sourceFilePath))
     }
 
     /// One step per sample of a file that holds several, reported together: the first one that is not finished decides.
