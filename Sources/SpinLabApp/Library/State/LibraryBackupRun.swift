@@ -94,8 +94,8 @@ final class LibraryBackupRun {
             if let task = backUp() {
                 await task.value
                 guard revision == locationRevision else { continue }
-                // An unchanged check leaves the newest version's timestamp alone.
-                if error == nil, let last { checked = (last, today) }
+                // A new receipt supersedes the pre-run time. An unchanged ordinary copy keeps its old date.
+                if error == nil, let verified = confirmation?.time ?? last { checked = (verified, today) }
             }
             if let error, last != warnedFor, last.map({ now().timeIntervalSince($0) > 2 * 86_400 }) ?? true {
                 warnedFor = last

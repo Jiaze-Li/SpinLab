@@ -493,19 +493,23 @@ struct V2BackupTests {
         settings.backupPath = f.backups.path
         #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
         let run = LibraryBackupRun()
-        var looks = 0
+        let today = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600 * 12)
+        var looks = 0, attempts = [Int]()
         await run.keepDaily(
             settings: { settings },
             backUp: {
-                LibraryWriteLease.$testScoped.withValue(f.lease) {
+                attempts.append(looks)
+                return LibraryWriteLease.$testScoped.withValue(f.lease) {
                     run.start(settings: settings, formatSyncDate: { _ in "now" }, onSuccess: { _ in })
                 }
             },
             onOverdue: { Issue.record("unexpected failure: \($0)") },
-            sleep: { _ in looks += 1; if looks > 3 { throw CancellationError() } }
+            now: { today.addingTimeInterval(looks > 3 ? 86_400 : 0) },
+            sleep: { _ in looks += 1; if looks > 6 { throw CancellationError() } }
         )
         let versions = f.service.listBackups(in: f.backups)
-        #expect(versions.count == 2 && versions.last == old)
+        #expect(attempts == [1, 4])
+        #expect(versions.count == 3 && versions.last == old)
         #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
         #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) != nil)
         let alias = f.base.appending(path: "alias")
