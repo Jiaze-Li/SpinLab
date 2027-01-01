@@ -37,6 +37,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
     /// A successful copy is direct evidence for this process even when the root has no stored ID.
     /// Never infer this association from a pre-existing manifest.
     struct Receipt: Sendable, Equatable {
+        let snapshot: URL
         let device: dev_t
         let inode: ino_t
         let digest: String
@@ -45,8 +46,10 @@ final class LibraryV2BackupService: @unchecked Sendable {
             var info = stat()
             let manifest = snapshot.appending(path: V2BackupManifest.fileName)
             guard stat(root.path, &info) == 0,
-                  !FileManager.default.fileExists(atPath: root.appending(path: "_spinlab/library_identity.json").path),
+                  let id = try? LibraryV2BackupService.libraryID(rootURL: root) ?? "",
+                  id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let digest = try? V2BackupTree.sha256Hex(of: manifest) else { return nil }
+            self.snapshot = snapshot
             device = info.st_dev
             inode = info.st_ino
             self.digest = digest
@@ -54,7 +57,8 @@ final class LibraryV2BackupService: @unchecked Sendable {
     }
 
     enum Outcome: Sendable, Equatable {
-        case created(URL, Receipt?), unchanged, frozen(URL), unchangedFrozen(URL)
+        case created, unchanged, frozen(URL), unchangedFrozen(URL)
+        case copiedWithoutID(Receipt)
     }
 
     private static let syncLock = NSLock()
@@ -67,7 +71,9 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
         let previous = latestSnapshot(root: rootURL, in: backupDirectory)
         let saved = try createBackup(rootURL: rootURL, backupDirectory: backupDirectory, comparing: previous)
-        return saved == previous ? .unchanged : .created(saved, Receipt(root: rootURL, snapshot: saved))
+        if saved == previous { return .unchanged }
+        if let receipt = Receipt(root: rootURL, snapshot: saved) { return .copiedWithoutID(receipt) }
+        return .created
     }
 
     @discardableResult
@@ -322,10 +328,21 @@ final class LibraryV2BackupService: @unchecked Sendable {
     }
 
     /// Find this Library's newest ordinary snapshot without reading the measurement payloads on each hourly look.
-    func latestSnapshot(root: URL, in directory: URL) -> URL? {
+    func latestSnapshot(root: URL, in directory: URL, receipt: Receipt? = nil) -> URL? {
         let snapshots = listBackups(in: directory)
         if let first = snapshots.first, first.lastPathComponent.hasPrefix(FrozenSnapshot.prefix) { return first }
-        guard let id = try? Self.libraryID(rootURL: root), !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard let id = try? Self.libraryID(rootURL: root), !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            // Only the just-created version for this exact physical root can count without an ID.
+            guard let receipt,
+                  LibraryWriteLease.canonicalPath(of: receipt.snapshot.deletingLastPathComponent()) == LibraryWriteLease.canonicalPath(of: directory),
+                  let current = Receipt(root: root, snapshot: receipt.snapshot),
+                  current.device == receipt.device, current.inode == receipt.inode else { return nil }
+            guard current.digest == receipt.digest else {
+                notice += " Backup manifest changed in " + receipt.snapshot.lastPathComponent + "."
+                return nil
+            }
+            return receipt.snapshot
+        }
         var reportedFailure = false
         for url in snapshots {
             do {

@@ -29,12 +29,9 @@ enum LibraryBackupEntry {
     /// A manifest name alone cannot prove local protection after failure or restart.
     static func lastBackup(settings: LibrarySettings, confirmed: Check? = nil, service: LibraryV2BackupService = .init()) -> Date? {
         guard let root = settings.rootURL, let path = settings.backupPath else { return nil }
-        guard let last = service.latestSnapshot(root: root, in: URL(fileURLWithPath: path)) else {
-            guard let confirmed, let receipt = confirmed.receipt, confirmed.root == settings.rootPath,
-                  confirmed.version.deletingLastPathComponent().path == path,
-                  LibraryV2BackupService.Receipt(root: root, snapshot: confirmed.version) == receipt else { return nil }
-            return confirmed.time
-        }
+        let receipt = confirmed?.root == settings.rootPath ? confirmed?.receipt : nil
+        guard let last = service.latestSnapshot(root: root, in: URL(fileURLWithPath: path), receipt: receipt) else { return nil }
+        if last == receipt?.snapshot { return confirmed?.time }
         if last.lastPathComponent.hasPrefix(FrozenSnapshot.prefix) {
             guard let confirmed, confirmed.root == settings.rootPath, confirmed.version.path == last.path else { return nil }
             return confirmed.time

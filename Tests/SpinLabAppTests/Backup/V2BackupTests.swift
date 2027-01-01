@@ -508,6 +508,13 @@ struct V2BackupTests {
         #expect(versions.count == 2 && versions.last == old)
         #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
         #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) != nil)
+        let alias = f.base.appending(path: "alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: f.backups)
+        settings.backupPath = alias.path + "/"
+        #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) != nil)
+        settings.backupPath = f.base.appending(path: "different").path
+        #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) == nil)
+        settings.backupPath = f.backups.path
         let latest = try #require(versions.first)
         try Data("broken".utf8).write(to: latest.appending(path: V2BackupManifest.fileName))
         #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) == nil)

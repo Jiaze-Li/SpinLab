@@ -40,11 +40,10 @@ final class LibraryBackupRun {
                 let syncedAt = Date()
                 onSuccess(syncedAt)
                 switch result {
-                case let .created(version, receipt):
-                    if let receipt {
-                        confirmation = .init(root: settings.rootPath, version: version, time: syncedAt, receipt: receipt)
-                    }
-                    message = "Backup sync successful at \(formatSyncDate(syncedAt))."
+                case let .copiedWithoutID(receipt):
+                    confirmation = .init(root: settings.rootPath, version: receipt.snapshot, time: syncedAt, receipt: receipt)
+                    message = "Backup successful. No Library ID. This check lasts until restart."
+                case .created: message = "Backup sync successful at \(formatSyncDate(syncedAt))."
                 case .unchanged: message = "Library unchanged. No new snapshot."
                 case let .frozen(version), let .unchangedFrozen(version):
                     confirmation = .init(root: settings.rootPath, version: version, time: syncedAt)
