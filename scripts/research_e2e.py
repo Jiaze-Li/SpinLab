@@ -470,9 +470,9 @@ def refused_commands(w: World) -> None:
     isolated = ["--spinlab-isolated-config", str(w.cfg), "--spinlab-isolated-library", str(w.lib)]
     library = ["--library", str(w.lib)]
     lines = {
-        "unknown word before the command": ["--libary", "x", "--inbox-agent", "trial", "reset", *library],
-        "unknown word after the command": ["--inbox-agent", "trial", "reset", *library, "--force"],
-        "writing command without its Library": ["--inbox-agent", "trial", "reset"],
+        "unknown word before the command": ["--libary", "x", "--inbox-agent", "relay", "off", *library],
+        "unknown word after the command": ["--inbox-agent", "relay", "off", *library, "--force"],
+        "writing command without its Library": ["--inbox-agent", "relay", "off"],
         "misspelled Library option": ["--inbox-agent", "raw-plots", "draw", "--all", "--libary", str(w.lib)],
         "publish without its Library": ["--inbox-agent", "topics", "publish", "--topic", "t1"],
         "command without its flag": ["raw-plots", "draw", "--all", *library],

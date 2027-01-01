@@ -66,7 +66,9 @@ struct RootSplitView: View {
             var tick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled else { return }
                 tick += 1
+                if tick % 2 == 0 { await MeasurementRelay.checkIntake(in: appState) }
                 if NSApp.isActive || tick % 4 == 0 {
                     appState.pickUpPhoneSamples(manual: false)
                 }

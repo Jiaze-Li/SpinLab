@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 enum InboxApplyOutcome: Equatable {
@@ -75,6 +76,7 @@ struct ApplyCoordinator {
         draftFor: (UUID) -> PendingImportConfirmationDraft? = { _ in nil },
         routingDrafts: [UUID: PendingRoutingDraft] = [:],
         workflowDefinitions: [WorkflowDefinition] = [],
+        archiveRoots: [String: URL] = [:],
         onProgress: ((ApplyProgressUpdate) -> Void)? = nil,
         onAutoPlotTriggers: (([AutoPlotTrigger]) -> Void)? = nil,
         onV2TargetResults: ((UUID, [V2TargetApplyResult]) -> Void)? = nil
@@ -96,6 +98,10 @@ struct ApplyCoordinator {
         appliedIDs.reserveCapacity(matched.count)
         failedIDs.reserveCapacity(matched.count)
 
+        let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
+        let preview = InboxAgentPreviewService(importPipeline: pipeline, draftBuilder: InboxConfirmationDraftBuilder(
+            metadataExtension: pipeline.metadataExtension, workflowDefinitions: workflowDefinitions), libraryStore: libraryStore)
+        let applier = InboxAgentApplyService(previewService: preview, workflowDefinitions: workflowDefinitions, applyService: applyService)
         for pending in matched {
             let targets = context.routingSnapshots[pending.id]?.routePlan.targets ?? []
             let draft = draftFor(pending.id)
@@ -107,8 +113,18 @@ struct ApplyCoordinator {
             )
 
             do {
+                guard let draft else { throw AppError.validation("Confirm the import first.") }
+                let archived: SpinLabDomain.PendingImport
+                do {
+                    archived = try applier.archiveConfirmed(pending, draft: draft, libraryRoot: context.libraryRootURL, roots: archiveRoots)
+                } catch {
+                    applyService.writeAuditEvent(pending: pending, sourceURL: URL(fileURLWithPath: pending.sourceFilePath),
+                        targetDrawers: draft.v2Targets.map(\.sampleUID), result: "failed", metadata: ["step": "archive"],
+                        libraryRootURL: context.libraryRootURL)
+                    throw error
+                }
                 let applyResult = try applyService.apply(
-                    pending: pending,
+                    pending: archived,
                     libraryStore: libraryStore,
                     libraryRootURL: context.libraryRootURL,
                     draft: draft,

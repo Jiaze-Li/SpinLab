@@ -278,7 +278,7 @@ struct InboxArchiveApplyService {
         }
     }
 
-    private func writeAuditEvent(
+    func writeAuditEvent(
         pending: SpinLabDomain.PendingImport,
         sourceURL: URL,
         targetDrawers: [String],

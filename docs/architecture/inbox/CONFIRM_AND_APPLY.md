@@ -24,6 +24,15 @@ Apply Selected takes the selected item if eligible. Apply All takes every eligib
 
 ## Apply (`InboxArchiveApplyService.apply`)
 
+Folder drops retain the scanner's relative companion paths on the pending item. Manual Apply verifies every
+selected file together. A single file drop, an older pending item without that list, or a file added after the
+drop cannot bring new neighbours into the archive.
+
+Manual Apply passes the confirmed target, workflow and device to the same archive placement, append-only writer and
+readback used by [the relay](AGENT_CLI.md#measurement-relay-relay). A missing route, question or failed readback
+keeps the item pending. The original path supplies provenance and the confirmed draft stays authoritative. Only the
+verified archive copy supplies the Source bytes. A file already inside its archive is verified in place.
+
 Each target Sample goes through separate stages, recorded in `V2TargetApplyResult`:
 
 1. **Ingest**: `LibraryAssetService.ingestSource` stores the file as a Source of that Sample with a deterministic operation ID and the captured context (values equal to the rule reading are `rule`, edited ones `manual`, unresolved stay unknown). A target already ingested is never re-sent. New devices found in the context are added to the Sample's device table.

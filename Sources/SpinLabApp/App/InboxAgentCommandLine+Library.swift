@@ -45,7 +45,7 @@ extension InboxAgentCommandLine {
         return output
     }
 
-    /// For a change of SpinLab's own records (settings, trial record, relay switch), which belong to the Library SpinLab uses.
+    /// For a change of SpinLab's own records (settings, relay switch), which belong to the Library SpinLab uses.
     static func requireChosenLibrary(of command: String, words: StrictArguments, environment: Environment) throws {
         guard let root = try library(of: command, words: words, writes: true, environment: environment) else { return }
         let chosen = environment.settingsStore.load().rootPath.map { IsolatedLaunch.canonical(URL(fileURLWithPath: $0, isDirectory: true)).path }

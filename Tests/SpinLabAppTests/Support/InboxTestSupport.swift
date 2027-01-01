@@ -40,3 +40,19 @@ func makeTestInputFolder(_ prefix: String) throws -> URL {
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url.resolvingSymlinksInPath()
 }
+
+/// Exercise the relay's final per-file checks without sending synthetic files to the system Trash.
+extension InboxAgentApplyService {
+    func applyAndTrashInFixture(
+        _ plan: InboxAgentPreview, request: InboxAgentPreviewService.Request,
+        move: @escaping (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }
+    ) throws -> (InboxAgentApplyResult, InboxAgentApplyResult.Cleanup) {
+        let trash = try makeTestInputFolder("spinlab-agent-trash")
+        defer { try? FileManager.default.removeItem(at: trash) }
+        var applier = self
+        applier.trashInputFile = { try move($0, trash.appending(path: UUID().uuidString)) }
+        let result = applier.apply(.init(preview: request, confirmedPlan: plan))
+        let cleanup = applier.trashVerifiedInput(plan, request: request, result: result)
+        return (result, cleanup)
+    }
+}

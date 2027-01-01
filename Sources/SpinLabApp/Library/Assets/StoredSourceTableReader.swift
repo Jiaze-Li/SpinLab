@@ -6,6 +6,26 @@ import SpinLabDomain
 struct StoredSourceTableReader {
     let service: LibraryAssetService
 
+    /// Archive discovery must not assign previously imported bytes to a new owner based on a different path.
+    func verifiedSourceIDs(sha256: String, rootURL: URL) throws -> Set<String> {
+        try service.requireV2(rootURL)
+        LibraryAssetService.commitLock.lock()
+        defer { LibraryAssetService.commitLock.unlock() }
+        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) else {
+            return []
+        }
+        let rows = try db.query("SELECT asset_id FROM assets WHERE kind = 'source' AND sha256 = ?", [.text(sha256)])
+        var ids = Set<String>()
+        for row in rows {
+            guard let id = row.string("asset_id"),
+                  try AssetHashing.sha256Hex(service.readSource(db, sourceID: id, rootURL: rootURL).bytes) == sha256 else {
+                throw LibraryAssetError.sourceUnavailable("The stored Source does not match the archive.")
+            }
+            ids.insert(id)
+        }
+        return ids
+    }
+
     /// Reads the stored copy back and says whether it holds exactly these bytes.
     func holds(sha256: String, sourceID: String, rootURL: URL) throws -> Bool {
         try AssetHashing.sha256Hex(content(sourceID: sourceID, rootURL: rootURL).bytes) == sha256

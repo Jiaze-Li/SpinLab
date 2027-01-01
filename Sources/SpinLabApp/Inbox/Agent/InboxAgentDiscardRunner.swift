@@ -2,8 +2,7 @@ import Foundation
 
 /// Moves the files a plan discards (#638) to the Trash. Each file is checked against the plan first: it must still be
 /// a regular file inside the input folder with the planned bytes, otherwise it is kept and reported. Only the input
-/// folder is touched, never the personal archive or the Library, and the run needs neither `--clean-input` nor a
-/// stored Source.
+/// folder is touched. No archive or stored Source is required for a confirmed discard.
 struct InboxAgentDiscardRunner {
     let inputRoot: URL
     var trash: (URL) throws -> Void

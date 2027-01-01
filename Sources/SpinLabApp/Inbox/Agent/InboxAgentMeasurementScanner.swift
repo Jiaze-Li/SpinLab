@@ -78,6 +78,10 @@ struct InboxAgentMeasurementScanner {
             for case let url as URL in enumerator {
                 let name = url.lastPathComponent
                 let values = try? url.resourceValues(forKeys: Set(keys))
+                if shallow, values?.isDirectory == true, name != InboxImportFilterService.fullExportFolderName {
+                    enumerator.skipDescendants()
+                    continue
+                }
                 if values?.isDirectory == true, values?.isSymbolicLink != true, !name.hasPrefix("."),
                    access(url.path, R_OK | X_OK) != 0 {
                     unreadable.insert(Self.relativePath(of: url, root: root))
@@ -94,10 +98,6 @@ struct InboxAgentMeasurementScanner {
                         all.append(file(visible, root: root, bytes: nil, state: .notDownloaded))
                     }
                     if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { enumerator.skipDescendants() }
-                    continue
-                }
-                if shallow, values?.isDirectory == true, name != InboxImportFilterService.fullExportFolderName {
-                    enumerator.skipDescendants()
                     continue
                 }
                 guard values?.isRegularFile == true else { continue }
