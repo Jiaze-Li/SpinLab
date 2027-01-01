@@ -70,6 +70,16 @@ struct HigherOnlyConditionTests {
         #expect(try ask([later]).verdict == .yes && ask([same, later]).verdict == .no)
     }
 
+    @Test("An angle whose 1ω has the opposite sign of most angles is left out at that temperature; without a majority none is")
+    func sign() throws {
+        let higher = [loop(3, 0, 2), loop(3, 30, 1), loop(3, 60, -2)]
+        let found = try ask([group([loop(1, 0, 3), loop(1, 30, 3), loop(1, 60, -3)] + higher)])
+        #expect(found.verdict == .yes && found.because.joined().contains("60°"))
+        #expect(try ask([loop(1, 0, 3), loop(1, 30, -3), loop(3, 0, 2), loop(3, 30, 1)]) == .no)
+        // Only the reversed device differs in 3ω.
+        #expect(try ask([loop(1, 0, 3), loop(1, 30, 3), loop(1, 60, -3), loop(3, 0, 2), loop(3, 30, 2), loop(3, 60, -2)]) == .no)
+    }
+
     @Test("Only what was not measured cannot be judged: the second angle, or the 1ω of a difference that is there")
     func notMeasured() throws {
         #expect(try ask([loop(1, 0, 3), loop(3, 0, 2)]) == .cannotJudge)

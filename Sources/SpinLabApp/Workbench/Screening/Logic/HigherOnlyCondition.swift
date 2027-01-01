@@ -6,10 +6,11 @@ import SpinLabCore
 /// The rule, for one harmonic at one temperature, current and frequency:
 /// 1. **Scale.** Where the 1ω values of a group fall into two sets about three times apart, the angles of the smaller set (of the
 ///    larger values when both have as many angles) are left out at every temperature of the Sample.
-/// 2. **Usable.** The strongest loop (largest |WA|) has to reach the signal-to-noise ratio, |WA| over the noise of a point. A loop
+/// 2. **Sign.** The angles whose 1ω has the opposite sign of most angles in the group are left out of that group.
+/// 3. **Usable.** The strongest loop (largest |WA|) has to reach the signal-to-noise ratio, |WA| over the noise of a point. A loop
 ///    that is open, or whose even part is larger than the strongest loop, is left out. The angle with the largest HFE has to reach
 ///    the ratio itself, or it is left out; a weak angle can be the small one.
-/// 3. **Difference.** As in `AngleDependenceCondition`, by HFE and by WA: both have to differ by at least the first limit in the
+/// 4. **Difference.** As in `AngleDependenceCondition`, by HFE and by WA: both have to differ by at least the first limit in the
 ///    higher harmonic and by at most the second in 1ω, at the same angles. The HFE difference has to exceed its error.
 ///
 /// Only what was not measured (a second angle of a Sample with usable loops, or the 1ω of a difference that is there) cannot be judged. Everything else that is
@@ -66,15 +67,17 @@ struct HigherOnlyCondition: ScreeningCondition {
             return finding
         }
         let leftOut = sample.reduce(into: Set<Double>()) { $0.formUnion(otherScale($1)) }
-        let loops = group.loops.filter { loop in loop.angleDeg.map { !leftOut.contains($0) } ?? false }
+        let onScale = group.loops.filter { loop in loop.angleDeg.map { !leftOut.contains($0) } ?? false }
+        let reversed = oppositeSign(onScale)
+        let loops = onScale.filter { loop in loop.angleDeg.map { !reversed.contains($0) } ?? false }
         finding.loops = loops
         let recorded = Set(group.values.filter { $0.harmonic == 1 }.compactMap(\.angleDeg))
         let answers = asked.map { judge($0, loops: loops, controlRecorded: recorded) }
         finding.verdict = answers.contains { $0.verdict == .yes } ? .yes : answers.contains { $0.verdict == .cannotJudge } ? .cannotJudge : .no
         finding.differenceInErrors = answers.filter { $0.verdict == .yes }.compactMap(\.errors).max()
         finding.because = answers.filter { finding.verdict != .yes || $0.verdict == .yes }.map(\.because).joined(separator: ", ")
-        if !leftOut.isEmpty {
-            finding.because += " (left out, 1ω about three times apart: \(leftOut.sorted().map { String(format: "%g°", $0) }.joined(separator: ", ")))"
+        for (angles, why) in [(leftOut, "about three times apart"), (reversed, "of opposite sign")] where !angles.isEmpty {
+            finding.because += " (left out, 1ω \(why): \(angles.sorted().map { String(format: "%g°", $0) }.joined(separator: ", ")))"
         }
         return finding
     }
@@ -132,6 +135,13 @@ struct HigherOnlyCondition: ScreeningCondition {
             return (small.count < large.count ? small : large).map(\.key)
         }
         return []
+    }
+
+    /// The angles whose 1ω has the opposite sign of most angles; none without a majority.
+    private func oppositeSign(_ loops: [ScreeningLoop]) -> Set<Double> {
+        let sums = usable(1, loops).mapValues { $0.compactMap(\.quality.hfe).reduce(0, +) }
+        let positive = Set(sums.filter { $0.value > 0 }.keys), negative = Set(sums.filter { $0.value < 0 }.keys)
+        return positive.count == negative.count ? [] : positive.count < negative.count ? positive : negative
     }
 
     // MARK: Difference between the angles
