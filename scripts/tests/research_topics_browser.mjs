@@ -845,13 +845,14 @@ try {
     await allImages();
     assert.equal(await run(`document.querySelector('[data-section]').dataset.section`), 'screening', 'screening comes first');
     assert.equal(await run(below), plain, 'judgement, history and figures are the same as without screening results');
-    assert.equal(await run(`document.querySelectorAll('[data-section="screening"] .rs-card').length`), 1, 'one card for the task, whatever its results');
+    assert.equal(await run(`document.querySelectorAll('[data-section="screening"] .rs-card').length`), 2, 'one card for each question, whatever its results');
     const card = await text('[data-task="A"]');
     assert.match(card, /一阶各角度近似相同，二阶或三阶随角度变/);
     assert.match(card, /3 Samples match · 3 cannot be judged · 14 do not match/);
     assert.match(card, /AI checked · not yet by you/);
     assert.doesNotMatch(card, /out of date/, 'the newest result is current');
     assert.match(card, /Earlier results \(1\)/);
+    assert.match(await text('[data-section="screening"] .rs-card:nth-child(2)'), /三阶随角度变化最大的样品[^]*1 Sample matches/, 'an earlier question under the same label keeps its own card');
     await quality('screening section');
     await shot('12a-screening-topic');
     await open(`?topic=${A}&update=upd_s2_screening`, '/screening');

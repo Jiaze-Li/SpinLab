@@ -357,12 +357,13 @@ def build(out: Path, images: bool = True) -> None:
 
 
 SCREENING_QUESTION = "一阶各角度近似相同，二阶或三阶随角度变"
-UPD_S1, UPD_S2 = "upd_s1_screening", "upd_s2_screening"
+UPD_S0, UPD_S1, UPD_S2 = "upd_s0_screening", "upd_s1_screening", "upd_s2_screening"
 
 
 def build_screening(out: Path, images: bool = True) -> None:
-    """Adds two published results of screening task A to topic A of a built fixture, as `topics screen-approve` stores them.
-    The first is out of date; the second took three rounds. All numbers are invented."""
+    """Adds published results of screening task A to topic A of a built fixture, as `topics screen-approve` stores them: one
+    for an earlier question under the same label, then two for today's. The first of these is out of date; the second took
+    three rounds. All numbers are invented."""
     rng = random.Random(1113)
     folder = out / "research" / TOPIC_A
     topic = json.loads((folder / "topic.json").read_text(encoding="utf-8"))
@@ -373,8 +374,9 @@ def build_screening(out: Path, images: bool = True) -> None:
               16: {1: [1, 1.03, 1.01], 2: [1, 0.96, 1.05], 3: [1, 1.5, 1.9]}}
     ohm = {1: 3.0, 2: 0.0011, 3: 0.0021}
 
-    def write(update_id: str, previous: str, created: str, samples: list[int], rounds: list[dict], cannot: list[dict]) -> None:
-        b = UpdateBuilder(TOPIC_A, update_id, previous, created, "recomputation", f"Screening A: {SCREENING_QUESTION}",
+    def write(update_id: str, previous: str, created: str, samples: list[int], rounds: list[dict], cannot: list[dict],
+              question: str = SCREENING_QUESTION) -> None:
+        b = UpdateBuilder(TOPIC_A, update_id, previous, created, "recomputation", f"Screening A: {question}",
                           f"{len(samples)} of 20 Samples match: {', '.join(sample(n)['name'] for n in samples)}. {len(cannot)} cannot be judged. "
                           "An AI checked this result; the researcher has not.")
         b.u["author"] = {"kind": "spinlab", "name": "SpinLab screening, approved by an AI"}
@@ -407,7 +409,7 @@ def build_screening(out: Path, images: bool = True) -> None:
                                   "because": [f"flat(1w, 10%, HFE): yes, 1ω differs by {spread[1]:.1%} between angles"]
                                   + [f"varies({h}w, 30%, HFE): {'yes' if spread[h] >= 0.3 else 'no'}, {h}ω differs by {spread[h]:.1%} between angles" for h in (2, 3)]}]})
         b.u["screening"] = {
-            "task": "A", "question": SCREENING_QUESTION, "conditions": ["flat(1w, 10%, HFE)", "varies(2w, 30%, HFE)", "varies(3w, 30%, HFE)"],
+            "task": "A", "question": question, "conditions": ["flat(1w, 10%, HFE)", "varies(2w, 30%, HFE)", "varies(3w, 30%, HFE)"],
             "comparedWithin": "0.5 K, 2% of the current, 2% of the frequency", "rounds": rounds, "matches": matches, "cannotJudge": cannot,
             "nonMatches": 20 - len(samples) - len(cannot), "measured": [{"id": dataset_id(4, 3, 30), "revision": 1}],
             "notes": ["A difference between angles that were measured once each can also be a difference between devices."]}
@@ -421,7 +423,8 @@ def build_screening(out: Path, images: bool = True) -> None:
     unsure = [{"sampleUID": sample(n)["uid"], "sample": sample(n)["name"], "because": [why]} for n, why in
               ((11, "1ω was measured at one angle only"), (13, "2ω is not recorded at 30°"), (18, "could not be read: one measurement file"))]
     final = "flat(1w, 10%) and (varies(2w, 30%) or varies(3w, 30%))"
-    write(UPD_S1, latest["id"], "2026-12-20T09:00:00Z", [4, 9], [one(final, [4, 9], 3, "2026-12-20T08:50:00Z")], unsure)
+    write(UPD_S0, latest["id"], "2026-12-18T09:00:00Z", [16], [one("varies(3w, 40%)", [16], 3, "2026-12-18T08:50:00Z")], unsure, "三阶随角度变化最大的样品")
+    write(UPD_S1, UPD_S0, "2026-12-20T09:00:00Z", [4, 9], [one(final, [4, 9], 3, "2026-12-20T08:50:00Z")], unsure)
     write(UPD_S2, UPD_S1, "2026-12-28T09:00:00Z", [4, 9, 16], [
         one("flat(1w, 10%) and varies(3w, 10%)", [1, 2, 4, 5, 8, 9, 16], 3, "2026-12-28T08:40:00Z"),
         one("flat(1w, 10%) and varies(3w, 30%)", [4, 9, 16], 3, "2026-12-28T08:45:00Z", "10% lets in Samples whose 3ω differs no more than repeated sweeps of one device do."),

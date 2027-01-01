@@ -43,12 +43,13 @@
     return `May be out of date: the measurements changed since (${what}).`;
   };
 
-  // The first section of a topic: one card per task with its newest result; older ones stay below it.
+  // The first section of a topic: one card per task with its newest result; older ones stay below it. A task is its label and
+  // its question: when the researcher asks something else under the same label, the old answers keep a card of their own.
   R.screeningSection = (loaded) => {
     const ctx = { topicId: loaded.topic.id, status: loaded.status };
     const tasks = new Map();
     for (const update of loaded.updates.filter((u) => u.data?.screening).reverse()) {
-      const key = String(update.data.screening.task).toLowerCase();
+      const key = `${String(update.data.screening.task).toLowerCase()}|${update.data.screening.question}`;
       tasks.set(key, [...(tasks.get(key) || []), update]);
     }
     if (!tasks.size) return "";
