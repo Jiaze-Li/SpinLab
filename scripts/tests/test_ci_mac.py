@@ -37,7 +37,7 @@ class WorkflowTests(unittest.TestCase):
         asking = [name for name, job in self.jobs.items() if f"runs-on: {ci_mac.GITHUB}" in job]
         self.assertEqual(asking, ["checks"])
         steps = {step.splitlines()[0]: step for step in self.jobs["checks"].split("      - name: ")[1:]}
-        for name in ("Research Contract v1 golden (daily and by hand)", "Machine guard and Swift test watchdog (daily and by hand)"):
+        for name in ("Research Contract v1 golden (daily and by hand)", "Swift test watchdog (daily and by hand)"):
             self.assertIn("if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}\n", steps[name])
 
     def test_the_daily_run_starts_without_an_old_build(self):
