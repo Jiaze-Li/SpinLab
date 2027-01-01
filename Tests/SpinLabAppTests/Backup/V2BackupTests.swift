@@ -268,7 +268,10 @@ struct V2BackupTests {
         try Data("broken".utf8).write(to: file)
         #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
         let retry = b.service
-        #expect(try retry.sync(rootURL: b.root, backupDirectory: a.backups) == .created)
+        guard case .created = try retry.sync(rootURL: b.root, backupDirectory: a.backups) else {
+            Issue.record("A damaged manifest must not suppress a new backup")
+            return
+        }
         #expect(retry.notice.contains(second.lastPathComponent))
         #expect(try Data(contentsOf: file) == Data("broken".utf8))
     }
@@ -478,6 +481,36 @@ struct V2BackupTests {
             sleep: { _ in hours += 1; if hours > 60 { throw CancellationError() } }
         )
         #expect(days == [1, 12, 36, 60])
+    }
+
+    @MainActor
+    @Test("Only this run's direct receipt avoids hourly copies for an unidentified Library")
+    func unidentifiedLibrary() async throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let old = try f.createBackup()
+        var settings = LibrarySettings.default
+        settings.rootPath = f.root.path
+        settings.backupPath = f.backups.path
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
+        let run = LibraryBackupRun()
+        var looks = 0
+        await run.keepDaily(
+            settings: { settings },
+            backUp: {
+                LibraryWriteLease.$testScoped.withValue(f.lease) {
+                    run.start(settings: settings, formatSyncDate: { _ in "now" }, onSuccess: { _ in })
+                }
+            },
+            onOverdue: { Issue.record("unexpected failure: \($0)") },
+            sleep: { _ in looks += 1; if looks > 3 { throw CancellationError() } }
+        )
+        let versions = f.service.listBackups(in: f.backups)
+        #expect(versions.count == 2 && versions.last == old)
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
+        #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) != nil)
+        let latest = try #require(versions.first)
+        try Data("broken".utf8).write(to: latest.appending(path: V2BackupManifest.fileName))
+        #expect(LibraryBackupEntry.lastBackup(settings: settings, confirmed: run.confirmation) == nil)
     }
 
     @MainActor

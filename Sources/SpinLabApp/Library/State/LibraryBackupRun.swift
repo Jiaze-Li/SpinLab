@@ -38,17 +38,18 @@ final class LibraryBackupRun {
             switch outcome {
             case let .success((result, notice)):
                 let syncedAt = Date()
-                if case let .frozen(version) = result {
-                    confirmation = .init(root: settings.rootPath, version: version, time: syncedAt)
-                } else if case let .unchangedFrozen(version) = result {
-                    confirmation = .init(root: settings.rootPath, version: version, time: syncedAt)
-                }
                 onSuccess(syncedAt)
                 switch result {
-                case .created: message = "Backup sync successful at \(formatSyncDate(syncedAt))."
+                case let .created(version, receipt):
+                    if let receipt {
+                        confirmation = .init(root: settings.rootPath, version: version, time: syncedAt, receipt: receipt)
+                    }
+                    message = "Backup sync successful at \(formatSyncDate(syncedAt))."
                 case .unchanged: message = "Library unchanged. No new snapshot."
-                case .frozen: message = "Backup frozen locally at \(formatSyncDate(syncedAt))."
-                case .unchangedFrozen: message = "Library unchanged. Local freeze verified."
+                case let .frozen(version), let .unchangedFrozen(version):
+                    confirmation = .init(root: settings.rootPath, version: version, time: syncedAt)
+                    message = result == .frozen(version) ? "Backup frozen locally at \(formatSyncDate(syncedAt))."
+                        : "Library unchanged. Local freeze verified."
                 }
                 message? += notice
                 error = nil

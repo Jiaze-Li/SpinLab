@@ -34,8 +34,27 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     // MARK: - Create
 
+    /// A successful copy is direct evidence for this process even when the root has no stored ID.
+    /// Never infer this association from a pre-existing manifest.
+    struct Receipt: Sendable, Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let digest: String
+
+        init?(root: URL, snapshot: URL) {
+            var info = stat()
+            let manifest = snapshot.appending(path: V2BackupManifest.fileName)
+            guard stat(root.path, &info) == 0,
+                  !FileManager.default.fileExists(atPath: root.appending(path: "_spinlab/library_identity.json").path),
+                  let digest = try? V2BackupTree.sha256Hex(of: manifest) else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+            self.digest = digest
+        }
+    }
+
     enum Outcome: Sendable, Equatable {
-        case created, unchanged, frozen(URL), unchangedFrozen(URL)
+        case created(URL, Receipt?), unchanged, frozen(URL), unchangedFrozen(URL)
     }
 
     private static let syncLock = NSLock()
@@ -48,7 +67,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
         let previous = latestSnapshot(root: rootURL, in: backupDirectory)
         let saved = try createBackup(rootURL: rootURL, backupDirectory: backupDirectory, comparing: previous)
-        return saved == previous ? .unchanged : .created
+        return saved == previous ? .unchanged : .created(saved, Receipt(root: rootURL, snapshot: saved))
     }
 
     @discardableResult
