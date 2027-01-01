@@ -102,6 +102,20 @@ def test_audit_finds_outside_reads_and_missing_answers(tmp_path):
     assert blind.audit(session, tmp_path, log) == []
 
 
+def test_audit_sees_through_a_link_above_the_session_folder(tmp_path):
+    """On macOS /var is a link to /private/var, and the client may report either spelling."""
+    (tmp_path / "real" / "own").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    session = {"files": {"a.csv": ""}, "samples": ["PN1"]}
+    for folder in (tmp_path / "link" / "own", tmp_path / "real" / "own"):
+        for base in ("link", "real"):
+            for name, allowed in (("own/a.csv", True), ("secret", False), ("own/../secret", False)):
+                path = f"{tmp_path}/{base}/{name}"
+                log = {"reads": [path], "whole": [path], "compacted": False, "tools": ["Read"], "text": '{"answers": [{"sample": "PN1"}]}', "ok": True}
+                problems = blind.audit(session, folder, log)
+                assert problems == [] if allowed else any("outside its folder" in p for p in problems)
+
+
 @pytest.mark.parametrize("text, value", [("30deg", 30), ("30°", 30), ("3ω", 3), (None, 0), (-1.5, -1.5)])
 def test_numbers_in_answers(text, value):
     assert blind.number(text) == value
@@ -319,6 +333,27 @@ def test_a_round_without_a_valid_answer_fails_and_keeps_its_model(tmp_path, monk
     with pytest.raises(SystemExit, match="another model"):
         blind.trial(args("other"))
     assert len(asked) == 4
+
+
+def test_a_round_cut_off_by_its_time_limit_goes_on_when_run_again(tmp_path, monkeypatch):
+    """Nothing is passed over in silence when --hours ends: the trial fails, and the same command asks only what is missing."""
+    folder, args = one_round(tmp_path)
+    asked, graded = [], []
+
+    def client(args, place, prompt, log):
+        asked.append(log.name)
+        log.write_text("\n".join(map(json.dumps, [{"type": "assistant", "message": {"model": "m", "content": []}}, {"type": "result", "result": '{"answers": [{"sample": "PN1"}]}'}])))
+    monkeypatch.setattr(blind, "participant", client)
+    monkeypatch.setattr(blind, "preflight", lambda args: None)
+    monkeypatch.setattr(blind, "judge", lambda args, folder: graded.append(folder))
+    late = args("m")
+    late.hours = 0
+    with pytest.raises(SystemExit, match="NOT complete.*session01"):
+        blind.trial(late)
+    assert asked == graded == []
+    blind.trial(args("m"))
+    blind.trial(args("m"))
+    assert asked == ["session01.jsonl"] and len(graded) == 2
 
 
 def test_every_trial_starts_with_the_preflight_of_its_own_round_and_model(tmp_path, monkeypatch):
