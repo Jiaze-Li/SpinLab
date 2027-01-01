@@ -20,6 +20,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     let fileManager: FileManager
     let lease: LibraryWriteLease
+    private(set) var notice = ""
     var freeze: BackupFreeze?
     /// Test hook: runs after the files were copied, to write into the Library or to fail there.
     var afterFileCopy: () throws -> Void = {}
@@ -33,8 +34,31 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     // MARK: - Create
 
+    /// A successful copy is direct evidence for this process even when the root has no stored ID.
+    /// Never infer this association from a pre-existing manifest.
+    struct Receipt: Sendable, Equatable {
+        let snapshot: URL
+        let device: dev_t
+        let inode: ino_t
+        let digest: String
+
+        init?(root: URL, snapshot: URL) {
+            var info = stat()
+            let manifest = snapshot.appending(path: V2BackupManifest.fileName)
+            guard stat(root.path, &info) == 0,
+                  let id = try? LibraryV2BackupService.libraryID(rootURL: root) ?? "",
+                  id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let digest = try? V2BackupTree.sha256Hex(of: manifest) else { return nil }
+            self.snapshot = snapshot
+            device = info.st_dev
+            inode = info.st_ino
+            self.digest = digest
+        }
+    }
+
     enum Outcome: Sendable, Equatable {
         case created, unchanged, frozen(URL), unchangedFrozen(URL)
+        case copiedWithoutID(Receipt)
     }
 
     private static let syncLock = NSLock()
@@ -45,9 +69,11 @@ final class LibraryV2BackupService: @unchecked Sendable {
         if let freeze = try freeze ?? BackupFreeze.installed(in: backupDirectory) {
             return try syncFrozen(root: rootURL, directory: backupDirectory, client: freeze)
         }
-        let previous = listBackups(in: backupDirectory).first
+        let previous = latestSnapshot(root: rootURL, in: backupDirectory)
         let saved = try createBackup(rootURL: rootURL, backupDirectory: backupDirectory, comparing: previous)
-        return saved == previous ? .unchanged : .created
+        if saved == previous { return .unchanged }
+        if let receipt = Receipt(root: rootURL, snapshot: saved) { return .copiedWithoutID(receipt) }
+        return .created
     }
 
     @discardableResult
@@ -63,16 +89,24 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
         try LibraryWriteLease.shared.ensureWritable(backupDirectory)
 
-        // From here to the end: the partial folder of another run that has not finished is not stale.
         Self.runLock.lock()
         defer { Self.runLock.unlock() }
-        // Before the space check, or what an interrupted run left behind could block every later one.
-        removeStalePartials(in: backupDirectory)
         // Before the folder is made: a refused backup must not create it.
         try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
         try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         let stamp = uniqueStamp(in: backupDirectory)
+        let finalURL = backupDirectory.appending(path: Self.snapshotPrefix + stamp, directoryHint: .isDirectory)
         let partialURL = backupDirectory.appending(path: Self.partialPrefix + stamp, directoryHint: .isDirectory)
+        // Exclusive creation must succeed before cleanup is allowed, even with another process racing us.
+        try fileManager.createDirectory(at: partialURL, withIntermediateDirectories: false)
+        var owned = stat()
+        guard lstat(partialURL.path, &owned) == 0, owned.st_mode & S_IFMT == S_IFDIR else {
+            throw V2BackupError.incomplete("Cannot identify temporary backup folder")
+        }
+        func stillOwned() -> Bool {
+            var current = stat()
+            return lstat(partialURL.path, &current) == 0 && current.st_dev == owned.st_dev && current.st_ino == owned.st_ino
+        }
         do {
             // Imports and saves wait only for the copy, not for the checks after it.
             try LibraryAssetService.commitLock.withLock { try copyFiles(rootURL: rootURL, into: partialURL) }
@@ -82,16 +116,17 @@ final class LibraryV2BackupService: @unchecked Sendable {
             )
             try V2BackupTree.flushAll(root: partialURL, fileManager: fileManager)
             try verifyTree(root: partialURL, manifest: manifest, allowedExtra: [V2BackupManifest.fileName])
-            if let previous, let verified = try? verifyBackup(at: previous), manifest.sameContents(as: verified) {
+            let verified = previous.flatMap { try? verifyBackup(at: $0) }
+            guard stillOwned() else { throw V2BackupError.incomplete("Temporary backup folder changed") }
+            if let previous, let verified, manifest.sameContents(as: verified) {
                 try fileManager.removeItem(at: partialURL)
                 return previous
             }
+            try fileManager.moveItem(at: partialURL, to: finalURL)
         } catch {
-            removeLeftover(partialURL)
+            if stillOwned() { removeLeftover(partialURL) }
             throw error
         }
-        let finalURL = backupDirectory.appending(path: Self.snapshotPrefix + stamp, directoryHint: .isDirectory)
-        try fileManager.moveItem(at: partialURL, to: finalURL)
         try V2BackupTree.fsync(path: backupDirectory.path)
         return finalURL
     }
@@ -272,18 +307,67 @@ final class LibraryV2BackupService: @unchecked Sendable {
     /// Complete snapshots, newest first. `.partial-*` folders and anything without a manifest are never listed.
     func listBackups(in backupDirectory: URL) -> [URL] {
         let names = names(in: backupDirectory)
+        notice = names.contains { $0.hasPrefix(Self.partialPrefix) }
+            ? " Found .partial- items in the backup folder. They were left untouched." : ""
         let frozen = names.filter { $0.hasPrefix(FrozenSnapshot.prefix) && FrozenSnapshot.stamp(of: $0) != nil }
         if !frozen.isEmpty {
             return frozen.sorted(by: >).map { backupDirectory.appending(path: $0, directoryHint: .notDirectory) }
         }
+        var missingManifest = false
         return names.filter { $0.hasPrefix(Self.snapshotPrefix) }
             .sorted(by: >)
             .map { backupDirectory.appending(path: $0, directoryHint: .isDirectory) }
-            .filter { fileManager.fileExists(atPath: $0.appending(path: V2BackupManifest.fileName).path) }
+            .filter { url in
+                guard fileManager.fileExists(atPath: url.appending(path: V2BackupManifest.fileName).path) else {
+                    if !missingManifest { notice += " Missing backup manifest in " + url.lastPathComponent + "." }
+                    missingManifest = true
+                    return false
+                }
+                return true
+            }
     }
 
-    private func removeStalePartials(in directory: URL) {
-        for name in names(in: directory) where name.hasPrefix(Self.partialPrefix) { removeLeftover(directory.appending(path: name)) }
+    /// Find this Library's newest ordinary snapshot without reading the measurement payloads on each hourly look.
+    func latestSnapshot(root: URL, in directory: URL, receipt: Receipt? = nil) -> URL? {
+        let snapshots = listBackups(in: directory)
+        if let first = snapshots.first, first.lastPathComponent.hasPrefix(FrozenSnapshot.prefix) { return first }
+        guard let id = try? Self.libraryID(rootURL: root), !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            // Only the just-created version for this exact physical root can count without an ID.
+            guard let receipt,
+                  LibraryWriteLease.canonicalPath(of: receipt.snapshot.deletingLastPathComponent()) == LibraryWriteLease.canonicalPath(of: directory),
+                  let current = Receipt(root: root, snapshot: receipt.snapshot),
+                  current.device == receipt.device, current.inode == receipt.inode else { return nil }
+            guard current.digest == receipt.digest else {
+                notice += " Backup manifest changed in " + receipt.snapshot.lastPathComponent + "."
+                return nil
+            }
+            return receipt.snapshot
+        }
+        var reportedFailure = false
+        for url in snapshots {
+            do {
+                var info = stat()
+                guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+                    throw V2BackupError.incomplete("Invalid snapshot directory")
+                }
+                try FrozenSnapshot.localFile(url.appending(path: V2BackupManifest.fileName))
+                let manifest = try readManifest(at: url)
+                guard manifest.libraryId == id else { continue }
+                try FrozenSnapshot.validate(manifest)
+                let identity = "_spinlab/library_identity.json"
+                try FrozenSnapshot.localFile(url.appending(path: identity))
+                guard Self.date(of: url) != nil, try Self.libraryID(rootURL: url) == id,
+                      try V2BackupTree.sha256Hex(of: url.appending(path: identity)) == manifest.files.first(where: { $0.path == identity })?.sha256
+                else { throw V2BackupError.incomplete("Invalid snapshot identity or date") }
+                return url
+            } catch {
+                if !reportedFailure {
+                    notice += " Ignored an invalid backup manifest in " + url.lastPathComponent + ". " + error.localizedDescription
+                    reportedFailure = true
+                }
+            }
+        }
+        return nil
     }
 
     private func names(in directory: URL) -> [String] {
@@ -292,11 +376,11 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
     }
 
-    /// A leftover that cannot be removed is never listed as a backup and is retried by the next run.
+    /// A leftover that cannot be removed is never listed as a backup and is left for the owner.
     private func removeLeftover(_ url: URL) {
         guard fileManager.fileExists(atPath: url.path) else { return }
         do { try fileManager.removeItem(at: url) } catch {
-            return // failure-handled: a .partial folder is ignored by every reader and removed next time
+            return // failure-handled: a .partial folder is ignored by every reader and reported on the next check
         }
     }
 }

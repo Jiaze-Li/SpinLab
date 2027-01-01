@@ -8,6 +8,10 @@ import SpinLabCore
             libraryRootVerificationMessage = "Isolated test mode: the Library Root is fixed and cannot be changed."
             return
         }
+        if librarySettings.rootPath != url.path {
+            librarySettings.backupLastSyncedAt = nil
+            libraryBackup.resetLocation()
+        }
         librarySettings.rootPath = url.path
         refreshLibraryWriteLease()
         librarySettings.rootBookmarkData = try? url.bookmarkData(
@@ -24,6 +28,10 @@ import SpinLabCore
         if let isolation = IsolatedLaunch.active, !isolation.authorizes(url) {
             libraryBackup.error = "Isolated test mode: the backup path must stay inside the isolated test folders."
             return
+        }
+        if librarySettings.backupPath != url.path {
+            librarySettings.backupLastSyncedAt = nil
+            libraryBackup.resetLocation()
         }
         librarySettings.backupPath = url.path
         librarySettingsStore.saveLoggingFailure(librarySettings)
