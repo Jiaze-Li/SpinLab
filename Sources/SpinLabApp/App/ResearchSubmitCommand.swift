@@ -132,6 +132,10 @@ enum ResearchSubmitCommand {
                 return try send(.init(state: "refused", topicID: given.topic.id, problems: problems), keptLocal: false, result: result, service: service, environment: environment, output: output)
             }
         }
+        // The screening and the figures can take minutes, so first whether the app that has the Library open would take the update.
+        if let reason = try appObstacle(libraryRoot: libraryRoot, environment: environment) {
+            return try send(.init(state: "noAnswer", topicID: given?.topic.id ?? words["--topic"], problems: [reason]), keptLocal: false, result: result, service: service, environment: environment, output: output)
+        }
         var approval: ResearchScreenCommand.Approval?
         if let label = words["--approve"] {
             guard let topicID = given?.topic.id ?? words["--topic"] else { throw misused("--approve needs the topic: topic.id in the draft, or --topic <id> without one") }
@@ -183,6 +187,18 @@ enum ResearchSubmitCommand {
         try approval?.markPublished(saved.screeningUpdateID)
         result.screeningUpdateID = saved.screeningUpdateID ?? approval?.published
         return try send(saved, keptLocal: draft.localOnly == true, result: result, service: service, environment: environment, output: output)
+    }
+
+    /// Asked before anything is calculated: why the app that has this Library open would not save the result; nil when nothing
+    /// is in the way.
+    static func appObstacle(libraryRoot: URL, environment: InboxAgentCommandLine.Environment) throws -> String? {
+        guard environment.lease.appSeemsToHold(libraryRoot) else { return nil }
+        let requests = environment.topicSaveRequestsDirectory ?? ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: environment.isolation)
+        if try ResearchTopicSaveQueue.appTakesRequests(for: libraryRoot, requestsDirectory: requests, timeout: environment.topicSaveWaitTimeout) { return nil }
+        // The lock decides, not the name in its file: when it is free there is nobody to wait for.
+        defer { environment.lease.release() }
+        guard case .readOnly = LibraryOpenGuard.acquire(environment.lease, rootURL: libraryRoot), LibraryOpenGuard.blockReason(rootURL: libraryRoot) == nil else { return nil }
+        return "SpinLab has this Library open but does not answer, so nothing could be saved. Nothing was calculated or written. It was probably updated while it was open, or it hangs: quit SpinLab (⌘Q; closing its window is not enough), open it again and repeat the command."
     }
 
     /// An approved result without an analysis is an update of its own; approved before, it is not saved twice and only its

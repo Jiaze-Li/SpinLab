@@ -37,6 +37,12 @@ struct ResearchTopicCommandTests {
         let plan = try JSONDecoder().decode(ResearchPlanStore.Snapshot.self, from: Data(output.utf8))
         #expect(plan.revision == 1)
         #expect(plan.markdown == "# Direction\nCompare matched loops.")
+        // A reading command names the Library, for the writing one that follows.
+        for words in [["plan"], ["list"]] {
+            let text = try #require(try run(words, library: f.root, lease: f.lease).output)
+            let answer = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            #expect(answer["library"] as? String == f.root.path, "\(words)")
+        }
         #expect(try f.snapshot() == before)
 
         var draft = f.week1()

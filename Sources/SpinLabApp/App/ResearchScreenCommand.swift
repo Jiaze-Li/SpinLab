@@ -37,7 +37,10 @@ enum ResearchScreenCommand {
         let (root, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics screen", words: words, writes: true, environment: environment)
         let service = ResearchTopicService(rootURL: root, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
         if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
-        return try screen(try context(of: label, topicID: topicID, service: service, environment: environment, output: output), words: words)
+        let context = try context(of: label, topicID: topicID, service: service, environment: environment, output: output)
+        // What is screened is saved next: when the app that has the Library open would not take it, that is said before the work.
+        if let reason = try ResearchSubmitCommand.appObstacle(libraryRoot: root, environment: environment) { throw AppError.state(reason) }
+        return try screen(context, words: words)
     }
 
     private static func context(

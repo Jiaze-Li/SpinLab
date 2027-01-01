@@ -187,6 +187,49 @@ struct ResearchTopicSaveQueueTests {
         #expect(FileManager.default.fileExists(atPath: pendingURL.path))
     }
 
+    @Test("A submission asks the open app first: without an answer nothing is calculated, and a name left in the lock file is no app")
+    func askedBeforeTheWork() throws {
+        let w = try ResearchTopicSubmitTests.World.make(); defer { w.cleanup() }
+        let draft = try w.write(w.draft())
+        let words = ["--draft", draft.path, "--sample", w.e.s.uidA]
+        let app = LibraryWriteLease(lockDirectory: w.scratch.appending(path: "lease", directoryHint: .isDirectory))
+        #expect(!app.appSeemsToHold(w.e.root))
+        #expect(app.acquire(rootURL: w.e.root) == .writable && app.appSeemsToHold(w.e.root))
+
+        let silent = try w.run(words)
+        let result = try ResearchTopicSubmitTests.decode(silent)
+        #expect(silent.exitCode == 3 && result.state == "notSaved" && result.save?.state == "noAnswer" && result.analysis == "notRun" && result.figures == nil)
+        #expect(result.reason?.contains("⌘Q") == true)
+        let requests = w.scratch.appending(path: "requests", directoryHint: .isDirectory)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: requests.path).isEmpty, "the question is taken back")
+
+        // An app that answers: one of another version leaves the question alone, this one takes it and then the update.
+        let assets = w.e.service
+        let question = requests.appending(path: "asking-older.json")
+        try JSONEncoder().encode(ResearchTopicSaveQueue.Question(schema: "spinlab.research-save-request/v0", libraryRoot: LibraryWriteLease.canonicalPath(of: w.e.root))).write(to: question)
+        #expect(!ResearchTopicSaveQueue.processNext(requestsDirectory: requests, lease: app, assets: assets, filling: ThreeOmegaResearchEvidence.Filling()))
+        #expect(FileManager.default.fileExists(atPath: question.path))
+        try FileManager.default.removeItem(at: question)
+        let open = PretendApp { running in
+            while !running.isCancelled {
+                _ = ResearchTopicSaveQueue.processNext(requestsDirectory: requests, lease: app, assets: assets, filling: ThreeOmegaResearchEvidence.Filling())
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+        let saved = try ResearchTopicSubmitTests.decode(w.run(words))
+        #expect(saved.save?.state == "saved" && saved.save?.writer == "app", "\(saved)")
+        open.cancel()
+        app.release()
+
+        // The process died and its number belongs to another program now: nobody answers, and the lock is free.
+        let locks = w.scratch.appending(path: "lease", directoryHint: .isDirectory)
+        let file = locks.appending(path: try #require(try FileManager.default.contentsOfDirectory(atPath: locks.path).first { $0.hasSuffix(".lock") }))
+        try Data("app \(getpid())\n".utf8).write(to: file)
+        #expect(app.appSeemsToHold(w.e.root))
+        let free = try ResearchTopicSubmitTests.decode(w.run(words))
+        #expect(free.save?.state == "alreadyStored" && free.save?.writer == "command", "\(free)")
+    }
+
     @Test("Isolated and ordinary request folders never cross")
     func isolatedVsOrdinarySeparation() throws {
         let isoConfig = try makeTempDir(); defer { try? FileManager.default.removeItem(at: isoConfig) }
