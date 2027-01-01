@@ -48,7 +48,11 @@ extension InboxAgentCommandLine {
         case "show":
             let id = words["--topic"] ?? ""
             guard var shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
-            shown.screeningTasks = ResearchScreenCommand.tasks(of: shown, plan: try ResearchPlanStore(rootURL: libraryRoot).read().markdown, topics: try service.list().topics)
+            // The topic stays readable when the plan is not; the reason stands in place of its tasks.
+            do {
+                let plan = try ResearchPlanStore(rootURL: libraryRoot).read().markdown
+                shown.screeningTasks = ResearchScreenCommand.tasks(of: shown, plan: plan, topics: try service.list().topics)
+            } catch { shown.screeningTasksUnread = error.localizedDescription }
             data = try encoder.encode(shown)
         case "publish":
             let result = try ResearchTopicSyncCoordinator.publishTopic(

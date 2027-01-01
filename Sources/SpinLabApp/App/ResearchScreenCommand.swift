@@ -55,9 +55,9 @@ enum ResearchScreenCommand {
         guard let conditions = words["--where"] ?? task.rule else {
             throw AppError.validation("The Research Plan gives task \(task.label) no rule, so topics screen needs --where. Conditions: \(ScreeningConditions.usage()). Usage: \(usage)")
         }
-        if words["--where"] == nil {
-            do { _ = try ScreeningQuestion.parse(conditions) } catch {
-                throw AppError.validation("The rule of task \(task.label) in the Research Plan cannot be read: \(conditions). Only the researcher can correct it; tell them and stop. (\(error.localizedDescription))")
+        if let rule = task.rule {
+            do { _ = try ScreeningQuestion.parse(rule) } catch {
+                throw AppError.validation("The rule of task \(task.label) in the Research Plan cannot be read: \(rule). Only the researcher can correct it; tell them and stop. (\(error.localizedDescription))")
             }
         }
         // The researcher's rule needs no reason. Anything else says why it is not the rule, or why it changed.

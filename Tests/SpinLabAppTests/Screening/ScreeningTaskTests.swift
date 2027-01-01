@@ -155,6 +155,15 @@ struct ScreeningTaskTests {
         #expect(try tasks() == nil)
         try plan("筛选 A（Submit example）：\(Self.asked)。规则：差不多就行", after: 4)
         #expect(throws: (any Error).self) { try screen() }
+        #expect(throws: (any Error).self, "no way around a rule that cannot be read") { try screen(["--where", "varies(3w)", "--reason", "the rule is unclear"]) }
+
+        // A damaged plan does not hide the topic.
+        let folder = w.root.appending(path: "records/research-plan", directoryHint: .isDirectory)
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.lastPathComponent.hasPrefix("5-") {
+            try Data("edited".utf8).write(to: file)
+        }
+        let shown = try JSONDecoder().decode(ResearchTopicShow.self, from: Data(try #require(w.run(["show", "--topic", w.topicID]).output).utf8))
+        #expect(shown.updates.count == 3 && shown.screeningTasks == nil && shown.screeningTasksUnread != nil)
     }
 
     @Test("Only the plan defines a task, and no draft file can hold a screening result")

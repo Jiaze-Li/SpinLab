@@ -327,6 +327,8 @@ struct ResearchTopicShow: Codable, Equatable, Sendable {
     var screenings: [ResearchScreeningStatus]? = nil
     /// The screening tasks the Research Plan gives this topic; only `topics show` fills it in.
     var screeningTasks: [ResearchScreeningTask]? = nil
+    /// Why the tasks could not be read; nil when they were.
+    var screeningTasksUnread: String? = nil
 }
 
 struct ResearchSaveResult: Codable, Equatable, Sendable {
