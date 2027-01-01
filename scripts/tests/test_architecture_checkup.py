@@ -812,8 +812,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn("| Swift 文件数 | 3 |", body)
         self.assertIn("第一次体检", checkup.issue_body({}, 1, batch, None))
         self.assertIn(f"{checkup.DEADLINE_DAYS} 天", body)
-        self.assertIn("全部界面流程", body)
-        self.assertIn("Replay of every flow at each checkup", body)
+        self.assertIn("三类必须验收的界面流程", body)
+        self.assertIn("Replay of the three required flows at each checkup", body)
 
 
 class CheckupInstructionsTests(unittest.TestCase):

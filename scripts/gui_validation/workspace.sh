@@ -6,8 +6,8 @@
 # so concurrent or sequential runs never mutate the shared template fixture.
 #
 # Usage:
-#   workspace.sh init <task-id> [--preset <empty|library|3w-batch>]
-#   workspace.sh reset-fixture <task-id> --preset <empty|library|3w-batch>
+#   workspace.sh init <task-id> [--preset <empty|library>]
+#   workspace.sh reset-fixture <task-id> --preset <empty|library>
 #   workspace.sh new-run <task-id>
 #   workspace.sh clean <task-id>
 set -euo pipefail
@@ -66,7 +66,7 @@ case "$CMD" in
     if [[ $# -eq 2 && "$1" == "--preset" ]]; then
       PRESET="$2"
     elif [[ $# -ne 0 ]]; then
-      echo "usage: $0 init <task-id> [--preset <empty|library|3w-batch>]" >&2
+      echo "usage: $0 init <task-id> [--preset <empty|library>]" >&2
       exit 2
     fi
     SAFE_DIR=$(gui_val_assert_safe_dir "$WORK_DIR" "$REPO_ROOT")
@@ -84,11 +84,11 @@ case "$CMD" in
 
   reset-fixture)
     [[ $# -eq 2 && "$1" == "--preset" ]] || {
-      echo "usage: $0 reset-fixture <task-id> --preset <empty|library|3w-batch>" >&2
+      echo "usage: $0 reset-fixture <task-id> --preset <empty|library>" >&2
       exit 2
     }
     case "$2" in
-      empty|library|3w-batch) PRESET="$2" ;;
+      empty|library) PRESET="$2" ;;
       *) echo "unknown preset: $2" >&2; exit 2 ;;
     esac
     SAFE_DIR=$(gui_val_assert_owned_dir "$WORK_DIR" "$WORK_MARKER" "$REPO_ROOT")

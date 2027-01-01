@@ -5,7 +5,7 @@
 #
 # Usage:
 #   run_session.sh --app <SpinLabGUITest.app> --fixture <dir> --run-dir <dir> \
-#     --flow <flow1.js> [--flow2 <flow2.js>] [--preset <empty|library|3w-batch>] \
+#     --flow <flow1.js> [--flow2 <flow2.js>] [--preset <empty|library>] \
 #     [--mode <virtual-display|background>] [--vd-state <task_vd.json>] \
 #     [--phase1 <launch1|launch2>] [--phase2 <launch1|launch2>] \
 #     [--shots <dir>] [--shots2 <dir>] [--require-mappings] [--skip-preflight] [--label <name>]
@@ -222,13 +222,6 @@ SESSION_RC=0
 # 4. Run Launch 1.
 run_one_phase "$PHASE1" "$FLOW1" "$SHOTS1" || SESSION_RC=$?
 # 5. Optional Launch 2 (reuses the SAME fixture and SAME virtual display).
-if [[ $SESSION_RC -eq 0 && -n "$FLOW2" ]]; then
-  # optional step between the launches (a script of this folder: edits made while the app is closed)
-  if [[ -n "${SPINLAB_GUI_BETWEEN_SCRIPT:-}" ]]; then
-    [[ "${SPINLAB_GUI_BETWEEN_SCRIPT:h}" == "$HERE" && -x "$SPINLAB_GUI_BETWEEN_SCRIPT" ]] || { echo "refuse: between-script must be an executable in $HERE" >&2; SESSION_RC=1; }
-    [[ $SESSION_RC -ne 0 ]] || "$SPINLAB_GUI_BETWEEN_SCRIPT" "$APP" "$FX" "$RUN_DIR" || SESSION_RC=$?
-  fi
-fi
 if [[ $SESSION_RC -eq 0 && -n "$FLOW2" ]]; then
   run_one_phase "$PHASE2" "$FLOW2" "${SHOTS2:-$SHOTS1}" || SESSION_RC=$?
 fi
