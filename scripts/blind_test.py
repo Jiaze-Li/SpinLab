@@ -1013,6 +1013,13 @@ def choose(entries: list[dict], table: dict, tokens: dict) -> dict:
     return {"choice": pick, "reason": "a lead of at least 3 questions" if tied == [best] else f"not told apart: {tied}; fewer tokens", "netQuestions": pairs}
 
 
+def ungraded(table: dict) -> dict:
+    """What holds before every judgment is graded: the serious errors are unknown, so no form can be called reliable and none is chosen."""
+    for row in table.values():
+        row.update(seriousErrors=None, reliable=None if row["reliable"] else False)
+    return {"choice": None, "reason": "not every judgment is graded for serious errors"}
+
+
 def score(args) -> None:
     folder = args.round.resolve()
     seal = load(folder / "seal.json")
@@ -1034,10 +1041,12 @@ def score(args) -> None:
         logs = [read_log(folder / "logs" / f"{s['id']}.jsonl") for s in load(folder / "sessions.json") if s["form"] == form]
         tokens[form] = {k: round(sum(x["tokens"][k] for x in logs) / len(logs)) for k in ("input", "output", "new")} | {"files": round(sum(len(set(x["reads"])) for x in logs) / len(logs))}
     table = tables(entries)
+    graded = all((e["session"], e["sample"]) in judged for e in entries)
+    decision = choose(entries, table, tokens) if graded else ungraded(table)
     kinds = {form: {k: f"{sum(e['right'] for e in v)}/{len(v)}" for k, v in sorted(group(entries, form).items())} for form in FORMS}
-    result = {"judged": bool(judged), "table": table, "byKind": kinds, "tokensPerSession": tokens, "misquoted": {f: f"{b}/{a}" for f, (a, b) in quotes.items()},
+    result = {"judged": graded, "table": table, "byKind": kinds, "tokensPerSession": tokens, "misquoted": {f: f"{b}/{a}" for f, (a, b) in quotes.items()},
               "decides": {f: {k: f"{sum(e[k] == 'decides' for e in entries if e['form'] == f)}/{table[f]['judgments']}" for k in ("counter", "next")} for f in FORMS},
-              "decision": choose(entries, table, tokens), "seal": seal,
+              "decision": decision, "seal": seal,
               "programChangedSinceSeal": [n for n in seal if n.endswith(".py") and digest(ROOT / "scripts" / n) != seal[n]]}
     save(folder / "results.json", result)
     save(folder / "judgments.json", entries)

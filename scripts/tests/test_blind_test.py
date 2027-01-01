@@ -84,6 +84,15 @@ def test_no_reliable_form_means_no_choice():
     assert blind.choose(bad, blind.tables(bad), TOKENS)["choice"] is None
 
 
+def test_without_every_verdict_of_the_grader_no_form_is_called_reliable():
+    clean, bad = exam("figures"), exam("numbers", [(f"S{n}", "A") for n in range(10, 24)])
+    table = blind.tables(clean + bad + exam("both"))
+    assert table["figures"]["reliable"] is True
+    assert blind.ungraded(table)["choice"] is None
+    assert table["figures"]["reliable"] is None and table["figures"]["seriousErrors"] is None
+    assert table["numbers"]["reliable"] is False        # it fails a limit that needs no grader
+
+
 def test_audit_finds_outside_reads_and_missing_answers(tmp_path):
     session = {"files": {"conditions.csv": "", "guide.md": ""}, "samples": ["PN1"]}
     log = {"reads": [str(tmp_path / "conditions.csv"), "/etc/hosts"], "whole": [str(tmp_path / "conditions.csv")], "compacted": True, "tools": ["Read"], "text": '```json\n{"answers": [{"sample": "PN2"}]}\n```', "ok": True}
