@@ -55,6 +55,17 @@ struct SampleRecordStore {
         return sample
     }
 
+    /// Reads the raw JSON object of a Sample record for read-only projections (e.g. Web Library export).
+    func readRawObject(in sampleURL: URL) throws -> [String: Any]? {
+        let file = url(in: sampleURL)
+        guard library.fileManager.fileExists(atPath: file.path) else { return nil }
+        let data = try Data(contentsOf: file)
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw NSError(domain: "WebLibraryExport", code: 2, userInfo: [NSLocalizedDescriptionKey: "Sample record is not a JSON object (\(file.path))"])
+        }
+        return object
+    }
+
     func exists(in sampleURL: URL) -> Bool { library.fileManager.fileExists(atPath: url(in: sampleURL).path) }
 
     /// Whether a file found while walking a Sample's folder is its record.

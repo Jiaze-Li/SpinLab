@@ -57,7 +57,8 @@ def test_mobile_phase1_chrome_e2e_and_fault_injection(tmp_path: Path) -> None:
                 "fingerprint": "fp_orig_1",
                 "operationIds": ["op_seed_1"],
                 "participants": [{"uid": "smp_1", "state": "live"}],
-                "parameters": [{"tag": "temp", "label": "Temp", "value": 700, "unit": "C"}],
+                "parameters": [{"tag": "temp", "label": "Temp", "kind": "double", "value": 700, "unit": "C", "display": "700 C"}],
+                "pending": [],
             }],
         }),
         encoding="utf-8",
@@ -82,14 +83,13 @@ def test_mobile_phase1_chrome_e2e_and_fault_injection(tmp_path: Path) -> None:
     )
 
     public_dir = tmp_path / "public"
+    swift_bin = ROOT / ".build" / "debug" / "SpinLabApp"
+    subprocess.run(
+        [str(swift_bin), "--export-web-library", "--library-root", str(lib), "--output-dir", str(public_dir), "--rules-book-dir", str(rules)],
+        check=True, capture_output=True, text=True,
+    )
     export_res = subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "scripts" / "export_static_library.py"),
-            "--library-root", str(lib),
-            "--output-dir", str(public_dir),
-            "--rules-book-dir", str(rules),
-        ],
+        [sys.executable, str(ROOT / "scripts" / "export_static_library.py"), "--output-dir", str(public_dir)],
         capture_output=True,
         text=True,
     )

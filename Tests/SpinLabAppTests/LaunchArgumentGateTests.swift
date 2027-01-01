@@ -47,6 +47,7 @@ struct LaunchArgumentGateTests {
     func toolFirst() {
         let isolated = [IsolatedLaunch.configDirectoryArgument, "/tmp/c", IsolatedLaunch.libraryRootArgument + "=/tmp/l"]
         for (flag, tool) in [("--inbox-agent", LaunchArgumentGate.Tool.agent), ("--background-intake", .backgroundIntake),
+                             ("--export-web-library", .webExport),
                              ("--restore-v2-backup", .backup), ("--compare-v2-backups", .backup)] {
             for words in [[flag, "run"], isolated + [flag, "run"], [flag, "run"] + isolated] {
                 guard case let .run(chosen, arguments) = LaunchArgumentGate.decide(arguments: ["SpinLab"] + words) else {
@@ -64,7 +65,7 @@ struct LaunchArgumentGateTests {
         "--inbox-agent", "--background-intake",
     ])
     func wordBeforeTool(word: String) {
-        for flag in ["--inbox-agent", "--background-intake", "--restore-v2-backup", "--compare-v2-backups"] where flag != word {
+        for flag in ["--inbox-agent", "--background-intake", "--export-web-library", "--restore-v2-backup", "--compare-v2-backups"] where flag != word {
             let decision = decide(word, flag, "run")
             if LaunchArgumentGate.Tool(flag: word) == nil {
                 #expect(decision == .refuse(word))

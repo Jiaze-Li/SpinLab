@@ -93,11 +93,11 @@ struct WebPublishHoldTests {
             try fm.copyItem(at: scripts.appending(path: name), to: fixture.publishRoot.appending(path: "scripts/\(name)"))
         }
         try """
-        import pathlib, shutil, sys
+        import os, pathlib, shutil, sys
         value = lambda flag: pathlib.Path(sys.argv[sys.argv.index(flag) + 1])
         data = value("--output-dir") / "data"
         data.mkdir(parents=True, exist_ok=True)
-        shutil.copy(value("--library-root") / "index/fixture-site.json", data / "library.json")
+        shutil.copy(pathlib.Path(os.environ["SPINLAB_LIBRARY_ROOT"]) / "index/fixture-site.json", data / "library.json")
         """.write(to: fixture.publishRoot.appending(path: "scripts/export_static_library.py"), atomically: true, encoding: .utf8)
         // Fails while a file named invalid lies in the Library.
         try """
@@ -133,7 +133,7 @@ struct WebPublishHoldTests {
         env.isolation = nil
         env.settingsStore = settingsStore
         env.tokenProvider = NoToken()
-        env.publisher = WebLibraryPublishService(isolation: nil)
+        env.publisher = WebLibraryPublishService(isolation: nil, exportSnapshot: false)
         env.publishRootURL = fixture.publishRoot
         env.researchPublishDirectory = fixture.base.appending(path: "State/research-publish")
         env.statusStore = .init(url: fixture.base.appending(path: "State/background_intake.json"))
@@ -303,7 +303,7 @@ struct WebPublishHoldTests {
     }
 
     private func makeStore(_ fixture: Fixture) -> PublishFeatureStore {
-        let store = PublishFeatureStore(publisher: WebLibraryPublishService(isolation: nil), publishRootURL: fixture.publishRoot)
+        let store = PublishFeatureStore(publisher: WebLibraryPublishService(isolation: nil, exportSnapshot: false), publishRootURL: fixture.publishRoot)
         store.publishStateURL = fixture.stateStore.url
         store.selectedLibraryRootPath = { fixture.library.path }
         store.selectedWebRepoPath = { fixture.web.path }
