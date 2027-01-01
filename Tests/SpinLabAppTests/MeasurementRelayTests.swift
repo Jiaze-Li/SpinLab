@@ -89,6 +89,281 @@ struct MeasurementRelayTests {
     private static let name = "20260115_first"
     private static let file = "PN501_001_0deg_3w_FT_5K.csv"
 
+    private func storedOwnersAndConditions(_ world: World) throws -> [(owner: String, temperature: String)] {
+        let catalog = try world.scenario.service.listMeasurementCatalog(rootURL: world.scenario.root)
+        let rows = catalog.datasets.map { ($0.sampleUID, $0.sourceID) } + catalog.sourceOnly.map { ($0.sampleUID, $0.sourceID) }
+        return rows.map { row in
+            let context = try? world.scenario.service.sourceContext(sourceID: row.1, rootURL: world.scenario.root)
+            let owner = row.0 == world.scenario.sampleA.sampleUID ? "fileNameSample" : "confirmedSample"
+            return (owner, "\(context?.conditions.mapValues(\.value) ?? [:])")
+        }
+    }
+
+    private func assertManualArchiveHeldUntilRetry(_ world: World, correctSample: Bool) async throws {
+        _ = await world.run(at: Self.noon)
+        let drop = try makeTestInputFolder("manual-hold")
+        defer { try? FileManager.default.removeItem(at: drop) }
+        let inputFile = drop.appending(path: Self.file)
+        try Data(Self.sweep.utf8).write(to: inputFile)
+        let applier = InboxAgentApplyService(previewService: InboxAgentCommandLine.serviceLikeTheApp(), workflowDefinitions: [])
+        let pending = try #require(applier.previewService.pendingImport(for: inputFile))
+        var draft = applier.previewService.draftBuilder.draft(for: pending, suggestedProjectName: nil)
+        let uid = try #require(correctSample ? world.scenario.sampleB.sampleUID : world.scenario.sampleA.sampleUID)
+        draft.v2Targets = [V2IngestTarget(sampleUID: uid, ingestOperationID: "manual-hold")]
+        draft.conditionValues["temperature"] = "99K"
+        let archived = try applier.archiveConfirmed(pending, draft: draft, libraryRoot: world.scenario.root, roots: ["PN": world.archive])
+        #expect(archived.sourceFilePath != inputFile.path)
+        // The Library step failed or the app quit here. The entry still waits in the Inbox with its corrections.
+        _ = await world.run(at: Self.noon.addingTimeInterval(200))
+        let lines = await world.run(at: Self.noon.addingTimeInterval(400))
+        let stored = try storedOwnersAndConditions(world)
+        #expect(stored.isEmpty, "stored without the confirmed corrections: \(stored) lines \(lines)")
+        // Once the manual retry succeeds, the claim is released and the archive scan does not duplicate it.
+        let applyService = InboxArchiveApplyService()
+        let result = try applyService.apply(
+            pending: archived,
+            libraryStore: applier.previewService.libraryStore,
+            libraryRootURL: world.scenario.root,
+            draft: draft,
+            workflowDefinitions: []
+        )
+        #expect(!result.isIncompleteV2)
+        try applier.releaseArchiveClaim(for: archived, libraryRoot: world.scenario.root)
+        _ = await world.run(at: Self.noon.addingTimeInterval(600))
+        _ = await world.run(at: Self.noon.addingTimeInterval(800))
+        let afterRetry = try storedOwnersAndConditions(world)
+        #expect(afterRetry.count == 1)
+        #expect(afterRetry.first?.owner == (correctSample ? "confirmedSample" : "fileNameSample"))
+        #expect(afterRetry.first?.temperature.contains("99K") == true)
+    }
+
+    private func relayStatusJSON(_ world: World) throws -> String {
+        let settingsStore = LibrarySettingsStore(
+            settingsURL: world.base.appending(path: "State/library_settings.json")
+        )
+        var settings = settingsStore.load()
+        settings.rootPath = world.scenario.root.path
+        try settingsStore.save(settings)
+        let environment = InboxAgentCommandLine.Environment(
+            configureRules: { "seeded" },
+            settingsStore: settingsStore,
+            makeService: InboxAgentCommandLine.serviceLikeTheApp,
+            workflowDefinitions: { [] },
+            lease: world.relay.lease
+        )
+        let result = try MeasurementRelayCommand.run(
+            arguments: ["SpinLabApp", "--inbox-agent", "relay", "status"],
+            environment: environment,
+            relay: world.relay,
+            now: Self.noon
+        )
+        #expect(result.exitCode == 0)
+        return try #require(result.output)
+    }
+
+    @Test("Manual condition correction is not lost when the Library step fails")
+    func manualConditionCorrectionHeldAcrossArchiveScan() async throws {
+        try await Self.withWorld { world in try await assertManualArchiveHeldUntilRetry(world, correctSample: false) }
+    }
+
+    @Test("Manual sample correction is not lost when the Library step fails")
+    func manualSampleCorrectionHeldAcrossArchiveScan() async throws {
+        try await Self.withWorld { world in try await assertManualArchiveHeldUntilRetry(world, correctSample: true) }
+    }
+
+    @Test("A Downloads batch with answers holds its archive file when the Library step fails")
+    func answeredBatchHeldAcrossArchiveScan() async throws {
+        try await Self.withWorld { world in
+            _ = await world.run(at: Self.noon)
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let folder = world.watch.appending(path: Self.name)
+            let request = InboxAgentPreviewService.Request(
+                inputRoot: folder,
+                libraryRoot: world.scenario.root,
+                archiveRoot: nil,
+                prefixArchiveRoots: ["PN": world.archive],
+                answers: nil,
+                rulesBook: "seeded"
+            )
+            let preview = InboxAgentCommandLine.serviceLikeTheApp().preview(request)
+            #expect(preview.measurements.count == 1)
+            // Use an answered Downloads batch (empty answer set keeps answers != nil without inventing a question ID).
+            let answers = InboxAgentAnswers(answers: [])
+            let answeredRequest = InboxAgentPreviewService.Request(
+                inputRoot: folder,
+                libraryRoot: world.scenario.root,
+                archiveRoot: nil,
+                prefixArchiveRoots: ["PN": world.archive],
+                answers: answers,
+                rulesBook: "seeded"
+            )
+            let answeredPlan = InboxAgentCommandLine.serviceLikeTheApp().preview(answeredRequest)
+            // Hold the Library lease as another holder so archiving succeeds while the Library step returns readOnly.
+            let otherLease = LibraryWriteLease(lockDirectory: world.relay.lease.lockDirectory)
+            #expect(otherLease.acquire(rootURL: world.scenario.root, as: .background) == .writable)
+            defer { otherLease.release() }
+            let applier = InboxAgentApplyService(
+                previewService: InboxAgentCommandLine.serviceLikeTheApp(),
+                workflowDefinitions: [],
+                lease: world.relay.lease
+            )
+            let firstResult = applier.apply(.init(preview: answeredRequest, confirmedPlan: answeredPlan, keepInput: true))
+            #expect(firstResult.library.state == "readOnly")
+            otherLease.release()
+            // Record the answered Downloads batch as stopped and not yet due for retry, so only the archive scan inspects the archive copy.
+            let folderSig = try MeasurementRelay.signature(of: folder)
+            try world.relay.store.mutate { record in
+                record.batches[Self.name] = .init(
+                    signature: folderSig,
+                    seenAt: Self.noon,
+                    state: "stopped",
+                    checked: "archive",
+                    problems: ["The Library was open elsewhere."],
+                    answers: answers,
+                    triedAt: Self.noon.addingTimeInterval(200)
+                )
+            }
+            // Archive scan must NOT auto-import the file by filename while the answered batch still owns it.
+            _ = await world.run(at: Self.noon.addingTimeInterval(250))
+            _ = await world.run(at: Self.noon.addingTimeInterval(450))
+            #expect(try world.storedCount() == 0)
+            // Retry the answered batch; it stores and releases the archive hold.
+            let retryBatch = world.relay.move(
+                folder,
+                signature: folderSig,
+                libraryRoot: world.scenario.root,
+                archiveRoots: ["PN": world.archive],
+                answers: answers,
+                now: Self.noon.addingTimeInterval(600)
+            )
+            #expect(retryBatch.state == "done", "\(retryBatch.problems)")
+            let stored = try storedOwnersAndConditions(world)
+            #expect(stored.count == 1)
+            #expect(stored.first?.owner == "fileNameSample")
+        }
+    }
+
+    @Test("A stored archive file whose content changes stops and notifies once without duplicating")
+    func storedArchiveFileChangedStopsAndNotifiesOnce() async throws {
+        try await Self.withWorld { world in
+            let file = world.archive.appending(path: "3w/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            let full = Data(Self.sweep.utf8)
+            try full.prefix(full.count / 2).write(to: file)
+            _ = await world.run(at: Self.noon.addingTimeInterval(200))
+            _ = await world.run(at: Self.noon.addingTimeInterval(400))
+            #expect(try world.storedCount() == 1, "the partial copy was stored")
+            try full.write(to: file)
+            _ = await world.run(at: Self.noon.addingTimeInterval(600))
+            var lines: [String] = []
+            for step in 1...4 { lines += await world.run(at: Self.noon.addingTimeInterval(600 + Double(step) * 700)) }
+            #expect(try world.storedCount() == 1, "must not silently store a second copy: \(lines)")
+            let entry = try #require(try world.relay.store.load().archives?.values.first?["3w/\(Self.file)"])
+            #expect(entry.pending?.state == "stopped")
+            #expect(entry.warning == "changed")
+            #expect(world.told.all.count == 1, "expected a single notification, got: \(world.told.all)")
+            let status = try relayStatusJSON(world)
+            #expect(status.contains("3w/\(Self.file)"))
+            #expect(status.contains("changed"))
+        }
+    }
+
+    @Test("A stopped archive file whose content changes settles and reprocesses")
+    func stoppedArchiveFileChangedReprocesses() async throws {
+        try await Self.withWorld { world in
+            let validFile = world.archive.appending(path: "3w/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            // Start with an empty file, which the archive scanner stops with no data.
+            try Data().write(to: validFile)
+            _ = await world.run(at: Self.noon.addingTimeInterval(200))
+            _ = await world.run(at: Self.noon.addingTimeInterval(400))
+            let stoppedEntry = try #require(try world.relay.store.load().archives?.values.first?["3w/\(Self.file)"])
+            #expect(stoppedEntry.pending?.state == "stopped")
+            #expect(try world.storedCount() == 0)
+            // Replace with valid content; must wait to settle before reprocessing and importing.
+            try Data(Self.sweep.utf8).write(to: validFile)
+            _ = await world.run(at: Self.noon.addingTimeInterval(500))
+            let settlingEntry = try #require(try world.relay.store.load().archives?.values.first?["3w/\(Self.file)"])
+            #expect(settlingEntry.pending?.state == "settling")
+            #expect(try world.storedCount() == 0)
+            _ = await world.run(at: Self.noon.addingTimeInterval(650))
+            #expect(try world.storedCount() == 1)
+        }
+    }
+
+    @Test("A new archive file that was away during one scan is still imported")
+    func archiveFileAwayAndBackResumes() async throws {
+        try await Self.withWorld { world in
+            let file = world.archive.appending(path: "3w/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            try Data(Self.sweep.utf8).write(to: file)
+            _ = await world.run(at: Self.noon.addingTimeInterval(60))
+            let aside = world.base.appending(path: "aside.csv")
+            try FileManager.default.moveItem(at: file, to: aside)
+            _ = await world.run(at: Self.noon.addingTimeInterval(120))
+            #expect(world.told.all.count == 1, "missing file should notify once")
+            let statusWhileMissing = try relayStatusJSON(world)
+            #expect(statusWhileMissing.contains("missing"))
+            try FileManager.default.moveItem(at: aside, to: file)
+            var lines: [String] = []
+            for step in 1...6 { lines += await world.run(at: Self.noon.addingTimeInterval(400 + Double(step) * 700)) }
+            #expect(try world.storedCount() == 1, "never imported: \(lines)")
+        }
+    }
+
+    @Test("Moving an old archive file inside the archive does not import it")
+    func movedHistoricalArchiveFileStaysHistorical() async throws {
+        try await Self.withWorld { world in
+            let file = world.archive.appending(path: "3w/\(Self.file)")
+            try Data(Self.sweep.utf8).write(to: file)
+            _ = await world.run(at: Self.noon)
+            let folder = world.archive.appending(path: "3w/old")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: file, to: folder.appending(path: Self.file))
+            _ = await world.run(at: Self.noon.addingTimeInterval(200))
+            _ = await world.run(at: Self.noon.addingTimeInterval(400))
+            #expect(try world.storedCount() == 0, "history was imported after a move")
+            #expect(world.told.all.isEmpty, "moved historical file should not notify as missing")
+            let inventory = try #require(try world.relay.store.load().archives?.values.first)
+            #expect(inventory["3w/old/\(Self.file)"]?.pending == nil)
+        }
+    }
+
+    @Test("A stopped new archive file notifies once and appears in relay status")
+    func stoppedArchiveFileNotifiesOnceAndShowsInStatus() async throws {
+        try await Self.withWorld { world in
+            _ = await world.run(at: Self.noon)
+            try Data(Self.sweep.utf8).write(to: world.archive.appending(path: "3w/PN999_001_0deg_3w_FT_5K.csv"))
+            _ = await world.run(at: Self.noon.addingTimeInterval(200))
+            let lines = await world.run(at: Self.noon.addingTimeInterval(400))
+            #expect(try world.storedCount() == 0)
+            #expect(world.told.all.count == 1, "no notification or duplicate: \(lines) told: \(world.told.all)")
+            // Running again past retryDelay must not send a second notification for the same problem.
+            _ = await world.run(at: Self.noon.addingTimeInterval(1200))
+            #expect(world.told.all.count == 1, "duplicate notification: \(world.told.all)")
+            let status = try relayStatusJSON(world)
+            #expect(status.contains("PN999_001_0deg_3w_FT_5K.csv"))
+            #expect(status.contains("stopped"))
+        }
+    }
+
+    @Test("A historical archive file that changes notifies once and appears in relay status")
+    func historicalArchiveFileChangedNotifiesOnceAndShowsInStatus() async throws {
+        try await Self.withWorld { world in
+            let file = world.archive.appending(path: "3w/\(Self.file)")
+            try Data(Self.sweep.utf8).write(to: file)
+            _ = await world.run(at: Self.noon)
+            try Data((Self.sweep + "\n").utf8).write(to: file)
+            _ = await world.run(at: Self.noon.addingTimeInterval(200))
+            _ = await world.run(at: Self.noon.addingTimeInterval(400))
+            #expect(try world.storedCount() == 0)
+            #expect(world.told.all.count == 1, "expected one notification for changed historical file: \(world.told.all)")
+            let status = try relayStatusJSON(world)
+            #expect(status.contains("3w/\(Self.file)"))
+            #expect(status.contains("changed"))
+        }
+    }
+
     @Test("A cancelled foreground scan cannot process a settled folder after the window task ends")
     func cancelledScan() async throws {
         try await Self.withWorld { world in

@@ -10,6 +10,7 @@ import SpinLabCore
 /// It is off until a folder is chosen with `relay on`. The background run then calls it once a minute.
 struct MeasurementRelay {
     var store = Store()
+    var archiveClaims = InboxAgentArchiveClaimStore()
     var lease: LibraryWriteLease = .shared
     var leaseHolder: LibraryWriteLease.Holder = .app
     var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
@@ -281,6 +282,38 @@ struct MeasurementRelay {
                         guard fresh.watchFolder == watch,
                               fresh.batches[name]?.signature == batch.signature else { return }
                         fresh.batches[name]?.notifiedAt = now
+                    }
+                }
+            }
+            if !WebPublishHoldNotifier.isQuiet(now) {
+                let archives = try store.load().archives ?? [:]
+                for key in archives.keys.sorted() {
+                    guard let entries = archives[key] else { continue }
+                    for path in entries.keys.sorted() {
+                        guard let entry = entries[path] else { continue }
+                        if let pending = entry.pending, pending.state == "stopped", pending.notifiedAt == nil {
+                            let title = entry.warning == "changed" ? "An archive file changed" : "An archive file stopped"
+                            let body = "\(path): " + (pending.problems.first ?? "") + (pending.problems.count > 1 ? " (\(pending.problems.count - 1) more)" : "")
+                            if await notify(title, body) {
+                                try store.mutate { fresh in
+                                    guard fresh.archives?[key]?[path]?.pending?.signature == pending.signature,
+                                          fresh.archives?[key]?[path]?.pending?.problems == pending.problems else { return }
+                                    fresh.archives?[key]?[path]?.pending?.notifiedAt = now
+                                    if fresh.archives?[key]?[path]?.warning != nil {
+                                        fresh.archives?[key]?[path]?.warningNotifiedAt = now
+                                    }
+                                }
+                            }
+                        } else if let warning = entry.warning, entry.warningNotifiedAt == nil {
+                            let title = warning == "missing" ? "An archive file is missing" : "An archive file changed"
+                            let body = warning == "missing" ? "Archive file missing: \(path)" : "Archive file changed: \(path)"
+                            if await notify(title, body) {
+                                try store.mutate { fresh in
+                                    guard fresh.archives?[key]?[path]?.warning == warning else { return }
+                                    fresh.archives?[key]?[path]?.warningNotifiedAt = now
+                                }
+                            }
+                        }
                     }
                 }
             }
