@@ -1,11 +1,15 @@
 """Research topic pages of the Web Library (#666 part C): export safety, template wiring and real headless Chrome."""
 from __future__ import annotations
 
+import contextlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -253,6 +257,41 @@ def test_validator_flags_a_hand_edited_topics_page(site: Path, tmp_path: Path) -
     shutil.copytree(site, copy)
     (copy / "topics.js").write_text((copy / "topics.js").read_text(encoding="utf-8") + "\n// edited\n", encoding="utf-8")
     assert any("edited directly" in e for e in validator.validate_output_directory(copy, False))
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
+def test_the_online_check_reads_a_screening_result_as_published(site: Path, tmp_path: Path) -> None:
+    """Its page opens with the researcher's question. The check looked for the update's title only, so it called every
+    published screening result notReadable."""
+    import publish_research_topics as publish
+
+    folder = tmp_path / "site"
+    shutil.copytree(site / "screening", folder)
+    shutil.copy(site / "mobile-store.js", folder)
+    update = (folder / "research" / fixture.TOPIC_A / "updates" / fixture.UPD_S2 / "update.json").read_bytes()
+    assert json.loads(update)["title"] != fixture.SCREENING_QUESTION
+    with _serve(folder) as url:
+        status, reason, checks, _ = publish.verify_page_readable(url, fixture.TOPIC_A, fixture.UPD_S2, update, 1, 0.5)
+        assert status == "readable", (reason, checks)
+        other = json.loads(update)
+        other["title"] = other["summary"] = other["screening"]["question"] = "Another result"
+        status, reason, _, _ = publish.verify_page_readable(url, fixture.TOPIC_A, fixture.UPD_S2, json.dumps(other).encode(), 1, 0.5)
+        assert status == "notReadable" and "expected update text" in reason
+
+
+@contextlib.contextmanager
+def _serve(folder: Path):
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")

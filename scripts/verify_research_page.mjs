@@ -4,12 +4,14 @@
 // Opens the update link and the topic link in headless Chrome via CDP and checks:
 //   - Chrome that does not start -> status: "notVerified", with what start_chrome.mjs says about it
 //   - HTTP 401/403 or login redirect -> status: "notVerified" (never bypass access control)
-//   - missing/blank page, stuck loading, error state, or failed JS/CSS -> status: "notReadable"
-//   - update title/summary rendered in DOM
+//   - missing/blank page, error state, failed JS/CSS, or stuck loading with nothing left to arrive -> status: "notReadable"
+//   - files still arriving when the time is up -> status: "notVerified": a slow connection says nothing about the page
+//   - update title/summary rendered in DOM (`headings` names other texts the page may open with)
 //   - when expectFigures is true: every rendered <img> loads (complete && naturalWidth > 0) and no key figure fails
 //   - zero-figure updates are judged by rendered text
+// Behind access control the reason is one of this file's own sentences with counts, never text or addresses of the site.
 // Prints one JSON object to stdout. Exit code 0 always (caller reads status).
-import { get } from 'node:https';
+import { Agent, get } from 'node:https';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,14 +30,21 @@ const updateID = String(spec.updateID || '');
 const title = String(spec.title || '').trim();
 const summary = String(spec.summary || '').trim();
 const expectFigures = Boolean(spec.expectFigures);
+const headings = [title, summary, ...(Array.isArray(spec.headings) ? spec.headings : [])]
+  .map((text) => String(text || '').trim().slice(0, 40)).filter(Boolean);
 const keyFigurePaths = Array.isArray(spec.keyFigurePaths) ? spec.keyFigurePaths : [];
+// How long the page may stand still. While its files keep arriving it has until `budgetMs`, counted from the start of this helper.
 const timeoutMs = Math.max(3000, Number(spec.timeoutMs || 25000));
+const endsAt = Date.now() + Math.max(timeoutMs, Number(spec.budgetMs || 80000));
 
 // Keep the token out of Chrome (including redirects, service workers and profile files).
 // Only the verifier's own direct TLS GET sees it. Never forward browser headers, cookies
 // or redirect destinations, and never proxy a request to another origin.
 const access = process.argv[3] === '--access-stdin' ? JSON.parse(readFileSync(0, 'utf8')) : null;
 let accessDenied = false;
+// A report has hundreds of files: a connection is used again, and only a few are open at once.
+const connections = new Agent({ keepAlive: true, maxSockets: 8 });
+let unreachable = 0;
 async function fulfillPrivate({ requestId, request }, sessionId) {
   const fail = () => send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, sessionId);
   const url = new URL(request.url);
@@ -44,7 +53,7 @@ async function fulfillPrivate({ requestId, request }, sessionId) {
       url.pathname.startsWith('/api/')) return fail();
   const response = await new Promise((resolve, reject) => {
     const req = get(url, {
-      agent: false,
+      agent: connections,
       rejectUnauthorized: true,
       headers: {
         'CF-Access-Client-Id': access.id,
@@ -147,12 +156,18 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
   const failedAssets = [];
   const failedFigures = [];
   const reqUrls = new Map();
+  const asked = new Set();
+  const arrived = new Set();
+  let lastSign = Date.now();
   let mainDocStatus = null;
   let mainDocUrl = url;
 
   const onMessage = (msg) => {
     if (msg.sessionId !== sessionId) return;
+    if (msg.method?.startsWith('Network.')) lastSign = Date.now();
+    if (['Network.loadingFinished', 'Network.loadingFailed'].includes(msg.method)) arrived.add(msg.params.requestId);
     if (msg.method === 'Network.requestWillBeSent') {
+      asked.add(msg.params.requestId);
       reqUrls.set(msg.params.requestId, msg.params.request.url);
     } else if (msg.method === 'Network.responseReceived') {
       const { requestId, response, type } = msg.params;
@@ -187,10 +202,19 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
       return out.result?.value;
     };
 
-    await send('Page.navigate', { url }, sessionId);
-    const deadline = Date.now() + timeoutMs;
+    // Slow is not broken: a file still on its way when the time is up, or one the connection did not bring, says nothing
+    // about the page.
+    const goesOn = () => Date.now() < endsAt && Date.now() - lastSign < timeoutMs;
+    const unfinished = () => {
+      const open = [...asked].filter((id) => !arrived.has(id)).length;
+      if (!unreachable && !open) return null;
+      const why = unreachable ? `${unreachable} of ${asked.size} files could not be fetched` : `${open} of ${asked.size} files were still on their way`;
+      return { status: 'notVerified', reason: `the page was still loading when the check ended: ${why}`, state: info?.state, failedAssets, failedFigures };
+    };
+    lastSign = Date.now();
     let info = null;
-    while (Date.now() < deadline) {
+    await send('Page.navigate', { url }, sessionId);
+    while (goesOn()) {
       await sleep(120);
       if (accessDenied) return { status: "notVerified" };
       if (mainDocStatus === 401 || mainDocStatus === 403) {
@@ -247,6 +271,10 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
     if (mainDocStatus !== null && mainDocStatus >= 400) {
       return { status: 'notReadable', reason: `page returned HTTP ${mainDocStatus}`, failedAssets, failedFigures };
     }
+    if (!info || info.__error || ['', 'loading'].includes(info.state) && info.hasRoot) {
+      const slow = unfinished();
+      if (slow) return slow;
+    }
     if (!info || info.__error) {
       return { status: 'notReadable', reason: 'page did not finish rendering in time', failedAssets, failedFigures };
     }
@@ -257,8 +285,10 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
       return { status: 'notReadable', reason: 'topics.html is missing #topics-root (blank or wrong page)', failedAssets, failedFigures };
     }
     if (failedAssets.length > 0) {
+      if (unreachable) return unfinished();
       return {
         status: 'notReadable',
+        brief: `${failedAssets.length} script or style file(s) did not load`,
         reason: `missing script or stylesheet: ${failedAssets.map((a) => `${a.url} (${a.status || a.error})`).join(', ')}`,
         failedAssets,
         failedFigures,
@@ -267,6 +297,7 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
     if (info.state !== 'ready') {
       return {
         status: 'notReadable',
+        brief: `the page ended in the state "${['loading', 'error', 'empty'].includes(info.state) ? info.state : 'unknown'}"`,
         reason: `topics page ended in state "${info.state || 'unknown'}"`,
         state: info.state,
         failedAssets,
@@ -274,10 +305,7 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
       };
     }
     if (expectText) {
-      const needleTitle = title.slice(0, 40);
-      const needleSummary = summary.slice(0, 40);
-      const textMatched = (needleTitle && info.text.includes(needleTitle)) || (needleSummary && info.text.includes(needleSummary));
-      if ((needleTitle || needleSummary) && !textMatched) {
+      if (headings.length && !headings.some((text) => info.text.includes(text))) {
         return {
           status: 'notReadable',
           reason: 'rendered update page does not show the expected update text',
@@ -300,55 +328,50 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
           failedFigures,
         };
       }
-      const broken = info.imgs.filter((img) => !img.complete || img.naturalWidth === 0);
-      if (broken.length > 0) {
+      const broken = info.imgs.filter((img) => img.complete && img.naturalWidth === 0);
+      const failed = broken.length > 0 || failedFigures.length > 0;
+      if (failed || info.imgs.some((img) => !img.complete)) {
+        const slow = failed && !unreachable ? null : unfinished();
+        if (slow) return slow;
+        const names = [...broken.map((b) => b.src), ...failedFigures.map((f) => f.url)];
         return {
           status: 'notReadable',
-          reason: `key figure failed to load in browser: ${broken.map((b) => b.src).join(', ')}`,
+          brief: `${Math.max(broken.length, failedFigures.length) || 'some'} of ${info.imgs.length} figures on the page did not load`,
+          reason: `key figure failed to load in browser: ${[...new Set(names)].join(', ') || 'no answer'}`,
           state: info.state,
-          imagesLoaded: info.imgs.length - broken.length,
+          imagesLoaded: info.imgs.filter((img) => img.complete && img.naturalWidth > 0).length,
           imagesFailed: broken.length,
           failedAssets,
           failedFigures,
         };
       }
-      if (failedFigures.length > 0) {
-        return {
-          status: 'notReadable',
-          reason: `missing key figure: ${failedFigures.map((f) => f.url).join(', ')}`,
-          state: info.state,
-          failedAssets,
-          failedFigures,
-        };
-      }
-      if (probeFigures.length > 0) {
-        const mountedPaths = info.imgs
-          .filter((img) => img.complete && img.naturalWidth > 0)
-          .map((img) => img.pathname);
-        const mountedSet = new Set(mountedPaths);
-        const unmounted = probeFigures
-          .map((rel) => ({ rel, wantPath: '/' + rel.replace(/^\/+/, '') }))
-          .filter((item) => !mountedSet.has(item.wantPath));
-        const missingInDom = [];
-        for (const item of unmounted) {
-          const ok = await evalJs(`new Promise((resolve) => {
-            const img = new Image();
-            const t = setTimeout(() => resolve(false), ${Math.max(3000, Math.min(timeoutMs, 15000))});
-            img.onload = () => { clearTimeout(t); resolve(img.naturalWidth > 0); };
-            img.onerror = () => { clearTimeout(t); resolve(false); };
-            img.src = ${JSON.stringify(item.wantPath)};
-          })`);
-          if (ok !== true) missingInDom.push(item.rel);
+      // Key figures the page shows only after a choice are loaded together, beside the page.
+      const mounted = new Set(info.imgs.map((img) => img.pathname));
+      const unmounted = probeFigures.map((rel) => '/' + rel.replace(/^\/+/, '')).filter((path) => !mounted.has(path));
+      if (unmounted.length > 0) {
+        lastSign = Date.now();
+        await evalJs(`(window.__spinlabProbe = ${JSON.stringify(unmounted)}.map((src) => { const img = new Image(); img.src = src; return img; })).length`);
+        // 1 loaded, 0 failed, -1 on its way
+        let probed = unmounted.map(() => -1);
+        while (goesOn()) {
+          const now = await evalJs('window.__spinlabProbe.map((img) => (img.complete ? (img.naturalWidth > 0 ? 1 : 0) : -1))');
+          if (Array.isArray(now)) probed = now;
+          if (!probed.includes(-1)) break;
+          await sleep(120);
         }
-        if (missingInDom.length > 0) {
+        const missing = unmounted.filter((_, i) => probed[i] !== 1);
+        if (missing.length > 0) {
+          const slow = probed.includes(0) && !unreachable ? null : unfinished();
+          if (slow) return slow;
           return {
             status: 'notReadable',
-            reason: `expected key figure(s) failed to load in browser: ${missingInDom.join(', ')}`,
+            brief: `${missing.length} of ${probeFigures.length} key figures did not load`,
+            reason: `expected key figure(s) failed to load in browser: ${missing.join(', ')}`,
             state: info.state,
-            imagesLoaded: info.imgs.length + (unmounted.length - missingInDom.length),
-            imagesFailed: missingInDom.length,
+            imagesLoaded: info.imgs.length + (unmounted.length - missing.length),
+            imagesFailed: missing.length,
             failedAssets,
-            failedFigures: missingInDom,
+            failedFigures: missing,
           };
         }
       }
@@ -356,7 +379,7 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
         status: 'readable',
         state: info.state,
         textMatched: true,
-        imagesLoaded: info.imgs.length,
+        imagesLoaded: info.imgs.length + unmounted.length,
         imagesFailed: 0,
         failedAssets: [],
         failedFigures: [],
@@ -404,7 +427,8 @@ try {
   if (access) {
     listeners.add(msg => {
       if (msg.sessionId !== sessionId || msg.method !== 'Fetch.requestPaused') return;
-      fulfillPrivate(msg.params, sessionId).catch(() => {
+      fulfillPrivate(msg.params, sessionId).catch(() => fulfillPrivate(msg.params, sessionId)).catch(() => {
+        unreachable += 1;
         send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId).catch(() => {});
       });
     });
@@ -427,14 +451,17 @@ try {
 
   let status = updateCheck.status;
   let reason = updateCheck.reason || '';
+  // `brief` stands in for a reason that names addresses of the site.
+  let brief = updateCheck.brief || reason;
   if (status === 'readable' && topicCheck && topicCheck.status !== 'readable') {
     status = topicCheck.status;
     reason = `topic page: ${topicCheck.reason || 'not readable'}`;
+    brief = `topic page: ${topicCheck.brief || topicCheck.reason || 'not readable'}`;
   }
   if (accessDenied || /sign-in|access control/i.test(reason)) {
     console.log(JSON.stringify({ status: 'notVerified', accessDenied: true }));
   } else if (access) {
-    console.log(JSON.stringify({ status, reason: reason ? 'Protected page did not pass the rendering check.' : '',
+    console.log(JSON.stringify({ status, reason: brief,
       checks: { updatePage: updateCheck.status, topicPage: topicCheck?.status } }));
   } else {
     console.log(JSON.stringify({ status, reason, checks: { updatePage: updateCheck, topicPage: topicCheck } }));
@@ -446,4 +473,7 @@ try {
 } finally {
   try { ws?.close(); } catch {}
   chrome?.kill('SIGKILL');
+  // The answer is out: files still on their way must not keep the caller waiting.
+  connections.destroy();
+  setTimeout(() => process.exit(0), 500).unref();
 }
