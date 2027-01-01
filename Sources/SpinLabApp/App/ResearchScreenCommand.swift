@@ -15,11 +15,11 @@ struct ResearchScreenRound: Codable {
     var next: [String]
 }
 
-/// `topics screen` and `topics screen-approve` (#1115): a screening task of a Research Topic. SpinLab screens and shows the
-/// result; the agent may change the conditions, with a reason, and look again; once it approves, SpinLab itself publishes
-/// the result it showed last. A type of its own so the agent command line stays small.
+/// `topics screen` and the approval in `topics submit --approve` (#1115): a screening task of a Research Topic. SpinLab screens
+/// and shows the result; the agent may change the conditions, with a reason, and look again; once it approves, SpinLab itself
+/// publishes the result it showed last. A type of its own so the agent command line stays small.
 enum ResearchScreenCommand {
-    static let usage = "--inbox-agent topics screen --topic <id> --task <label> [--where '<conditions>' --reason '<why not the rule>'] | screen-approve --topic <id> --task <label>, each with --library <folder> [--out <file>]"
+    static let usage = "--inbox-agent topics screen --topic <id> --task <label> [--where '<conditions>' --reason '<why not the rule>'] --library <folder> [--out <file>]"
 
     private struct Context {
         var topic: ResearchTopicShow
@@ -31,22 +31,26 @@ enum ResearchScreenCommand {
         var output: URL?
     }
 
-    static func run(action: String, arguments: [String], index: Int, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
-        let own: Set<String> = action == "screen" ? ["--where", "--reason"] : []
-        let words = try StrictArguments.parse(arguments, after: index, values: own.union(["--topic", "--task", "--library", "--out"]), usage: usage)
-        guard let topicID = words["--topic"], let label = words["--task"] else { throw AppError.validation("topics \(action) needs --topic and --task. Usage: \(usage)") }
-        let (root, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics \(action)", words: words, writes: true, environment: environment)
+    static func run(arguments: [String], index: Int, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
+        let words = try StrictArguments.parse(arguments, after: index, values: ["--where", "--reason", "--topic", "--task", "--library", "--out"], usage: usage)
+        guard let topicID = words["--topic"], let label = words["--task"] else { throw AppError.validation("topics screen needs --topic and --task. Usage: \(usage)") }
+        let (root, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics screen", words: words, writes: true, environment: environment)
         let service = ResearchTopicService(rootURL: root, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
         if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
+        return try screen(try context(of: label, topicID: topicID, service: service, environment: environment, output: output), words: words)
+    }
+
+    private static func context(
+        of label: String, topicID: String, service: ResearchTopicService, environment: InboxAgentCommandLine.Environment, output: URL? = nil
+    ) throws -> Context {
         guard let topic = try service.show(topicID: topicID) else { throw AppError.validation("Topic \(topicID) does not exist in this Library") }
-        let plan = try ResearchPlanStore(rootURL: root).read()
+        let plan = try ResearchPlanStore(rootURL: service.rootURL).read()
         let task = try ScreeningTask.named(label, inPlan: plan.markdown)
         try checkTopic(of: task, topic: topic.topic, service: service)
         let store = ScreeningTaskStore(runs: environment.screeningFolder.map { ScreeningStore(folder: $0) } ?? ScreeningStore())
         // Rounds for another wording of the question are not rounds of this one.
         let rounds = try store.load(topicID: topicID, task: task).flatMap { $0.task == task ? $0 : nil }
-        let context = Context(topic: topic, plan: plan, task: task, service: service, store: store, rounds: rounds, output: output)
-        return action == "screen" ? try screen(context, words: words) : try approve(context, environment: environment)
+        return Context(topic: topic, plan: plan, task: task, service: service, store: store, rounds: rounds, output: output)
     }
 
     private static func screen(_ context: Context, words: StrictArguments) throws -> (output: String?, exitCode: Int32) {
@@ -69,7 +73,10 @@ enum ResearchScreenCommand {
         let (root, service) = (context.service.rootURL, context.service.assets)
         let fresh = try ScreeningRun.run(question: conditions, sampleUIDs: [], rootURL: root, service: service)
         guard fresh.state != "nothingToScreen" else { throw AppError.validation("This Library has no 3ω measurement to screen") }
-        let report = try context.store.runs.save(fresh, rootURL: root, service: service)
+        // Sealed as they are drawn, the figures can be published later without drawing them again.
+        let report = try context.store.runs.save(fresh, rootURL: root, service: service) { folder in
+            _ = try ResearchSubmitCommand.seal(folder, parameters: figureParameters, keyURL: context.service.figureSealKeyURL)
+        }
         rounds.add(report, reason: words["--reason"], at: ISO8601DateFormatter().string(from: Date()))
         try context.store.save(rounds)
         let page = context.store.runs.runFolder(report.id).appending(path: "index.html")
@@ -78,55 +85,79 @@ enum ResearchScreenCommand {
             result: ScreeningSummary(report, page: page).withoutRun,
             next: ["Check that the conditions ask the question above and that the numbers of each match agree with it.",
                    "If not, run topics screen again with other conditions and --reason. If a condition is missing, say so and stop.",
-                   "If yes, run topics screen-approve: SpinLab publishes this result with every round."]
+                   "If yes, write the draft of the analysis from these numbers and Datasets and run topics submit --draft <draft.json> --approve \(task.label): SpinLab publishes this result with every round and the analysis at once. Without an analysis: topics submit --approve \(task.label) --topic \(rounds.topicID)."]
         )
         return try answer(ScreeningRun.encode(shown), exitCode: report.state == "partial" ? 1 : 0, output: context.output)
     }
 
-    private static func approve(_ context: Context, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
-        guard var rounds = context.rounds, let last = rounds.rounds.last else {
+    private static let figureParameters = ["views": "default", "with": "none", "offset": "default"]
+
+    /// The result SpinLab showed last for a task, as `topics submit --approve` publishes it.
+    struct Approval {
+        var topicID: String
+        /// nil when it was saved before.
+        var toSave: ResearchScreeningSave?
+        /// Set when it was saved before.
+        var published: String?
+        /// As `ResearchSubmitResult.analysis`.
+        var analysis = "notRun"
+        fileprivate var rounds: ScreeningTaskRounds
+        fileprivate var store: ScreeningTaskStore
+
+        /// The next screening of the task starts a new list.
+        func markPublished(_ updateID: String?) throws {
+            guard toSave != nil, let updateID else { return }
+            var rounds = rounds
+            rounds.publishedUpdateID = updateID
+            try store.save(rounds)
+        }
+    }
+
+    /// Takes no list, no numbers and no text. SpinLab screens once more with the conditions it showed last: when the answer is
+    /// another one now, nothing is approved. `work` is where the figures are drawn when those of the run are not there any more.
+    static func approval(
+        of label: String, topicID: String, service: ResearchTopicService, environment: InboxAgentCommandLine.Environment, work: URL
+    ) throws -> Approval {
+        let context = try context(of: label, topicID: topicID, service: service, environment: environment)
+        guard let rounds = context.rounds, let last = rounds.rounds.last else {
             throw AppError.validation("Nothing was shown for task \(context.task.label) as the plan asks it now. Run topics screen first")
         }
-        func send(_ saved: ResearchSaveResult, _ result: ResearchSubmitResult) throws -> (output: String?, exitCode: Int32) {
-            try ResearchSubmitCommand.send(saved, keptLocal: false, result: result, service: context.service, environment: environment, output: context.output)
-        }
-        // Approved before: nothing is saved twice, and sending is finished when it was not.
         if let done = rounds.publishedUpdateID, context.topic.topic.updateIDs.contains(done) {
-            return try send(.init(state: "alreadyStored", topicID: rounds.topicID, updateID: done, writer: "command"), .init(state: "notSaved", step: "save"))
+            return Approval(topicID: topicID, published: done, rounds: rounds, store: context.store)
         }
-        let (root, service) = (context.service.rootURL, context.service.assets)
-        let now = try ScreeningRun.run(question: last.shown.conditions, sampleUIDs: [], rootURL: root, service: service)
+        let now = try ScreeningRun.run(question: last.shown.conditions, sampleUIDs: [], rootURL: service.rootURL, service: service.assets)
         guard now.id == last.run else {
             throw AppError.validation("The data changed since this result was shown. Nothing was published. Run topics screen again and look at the new result")
         }
-
-        var result = ResearchSubmitResult(state: "notSaved", step: "figures")
-        let work = FileManager.default.temporaryDirectory.appending(path: "spinlab-screen-approve-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: work) }
-        let wanted = Set(now.matches.flatMap(\.groups).filter { $0.verdict == .yes }.flatMap(\.values).map(\.datasetID)).sorted()
-        var drawn: (set: ResearchFigureSet, folder: URL)?
-        if !wanted.isEmpty {
-            let run = try ResearchSubmitCommand.drawFigures(
-                selection: .init(datasetIDs: wanted), request: try ThreeOmegaStandardFigureRun.parseRequest(views: nil, with: nil, offset: nil),
-                parameters: ["views": "default", "with": "none", "offset": "default"], libraryRoot: root, service: context.service,
-                into: work.appending(path: "figures-run", directoryHint: .isDirectory)
-            )
-            drawn = (run.set, run.folder)
-            result.analysis = run.report.state
-        }
-        let screening = rounds.published(now, figures: drawn?.set.figures ?? [], measured: try context.service.screenedDatasets())
-        let saved = try InboxAgentCommandLine.saveResearch(
-            draft: draft(screening, context: context), figures: drawn?.folder, libraryRoot: root, service: context.service, environment: environment
+        let drawn = try figures(of: now, context: context, work: work)
+        let screening = rounds.published(now, figures: drawn.figures, measured: try service.screenedDatasets())
+        return Approval(
+            topicID: topicID, toSave: .init(draft: draft(screening, context: context), figuresFolder: drawn.folder), analysis: drawn.analysis,
+            rounds: rounds, store: context.store
         )
-        if ["saved", "alreadyStored"].contains(saved.state) {
-            rounds.publishedUpdateID = saved.updateID
-            try context.store.save(rounds)
+    }
+
+    /// The figures of the matching groups: those drawn for the run while they carry SpinLab's seal, else drawn again.
+    private static func figures(of report: ScreeningRun.Report, context: Context, work: URL) throws -> (figures: [ResearchFigure], folder: URL?, analysis: String) {
+        let wanted = Set(report.matches.flatMap(\.groups).filter { $0.verdict == .yes }.flatMap(\.values).map(\.datasetID)).sorted()
+        guard !wanted.isEmpty else { return ([], nil, "notRun") }
+        let shown = context.store.runs.figuresFolder(report.id)
+        if let set = ResearchSubmitCommand.intactFigures(in: shown, keyURL: context.service.figureSealKeyURL) {
+            let unread = set.inputs.failed > 0 || set.coverage.contains { [.readFailure, .ambiguous].contains($0.state) }
+            return (set.figures, shown, unread ? "partial" : set.figures.isEmpty ? "nothingToDraw" : "done")
         }
-        return try send(saved, result)
+        let run = try ResearchSubmitCommand.drawFigures(
+            selection: .init(datasetIDs: wanted), request: try ThreeOmegaStandardFigureRun.parseRequest(views: nil, with: nil, offset: nil),
+            parameters: figureParameters, libraryRoot: context.service.rootURL, service: context.service, into: work
+        )
+        return (run.set.figures, run.folder, run.report.state)
     }
 
     /// SpinLab writes every word of it. The synthesis is the one of the update before, so the topic's judgement stays as it is.
+    /// A result the topic already has (a run that was cut off before it could note it) gives the draft of that update again, so
+    /// that the save finds it instead of storing it twice.
     private static func draft(_ screening: ResearchScreening, context: Context) -> ResearchDraft {
+        let stored = context.topic.updates.last { $0.screening == screening }
         let names = screening.matches.map(\.sample)
         let list = names.isEmpty ? "" : ": " + names.prefix(8).joined(separator: ", ") + (names.count > 8 ? " and \(names.count - 8) more" : "")
         let total = names.count + screening.cannotJudge.count + screening.nonMatches
@@ -135,7 +166,8 @@ enum ResearchScreenCommand {
             title: "Screening \(screening.task): \(screening.question)",
             summary: "\(names.count) of \(total) Samples match\(list). \(screening.cannotJudge.count) cannot be judged. An AI checked this result; the researcher has not.",
             author: .init(kind: "spinlab", name: "SpinLab screening, approved by an AI"), claims: [],
-            synthesis: context.topic.updates.last?.synthesis ?? .init(), evidence: [], planRevision: context.plan.revision, screening: screening
+            synthesis: (stored ?? context.topic.updates.last)?.synthesis ?? .init(), evidence: [],
+            planRevision: stored.map(\.planRevision) ?? context.plan.revision, screening: screening
         )
     }
 
@@ -159,7 +191,7 @@ enum ResearchScreenCommand {
                 label: task.label, question: task.question, rule: task.rule, state: state, updateID: newest?.id,
                 usedRule: task.rule == nil ? nil : newest?.screening?.rounds.last.map { task.isRule($0.conditions) },
                 next: state == "current" ? "Work with the matches of update \(newest?.id ?? ""). Do not choose Samples yourself."
-                    : "First run topics screen --topic \(shown.topic.id) --task \(task.label)\(task.rule == nil ? " --where '<conditions>'" : ""), look at the result, then topics screen-approve. Do not choose Samples yourself."
+                    : "First run topics screen --topic \(shown.topic.id) --task \(task.label)\(task.rule == nil ? " --where '<conditions>'" : ""), look at the result, then give --approve \(task.label) to the topics submit of the analysis. Do not choose Samples yourself."
             )
         }
         return tasks.isEmpty ? nil : tasks

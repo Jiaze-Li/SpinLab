@@ -50,6 +50,8 @@ struct ResearchSubmitResult: Codable, Equatable {
     var reason: String?
     var topicID: String?
     var updateID: String?
+    /// The approved screening result that went out with this update (`--approve`).
+    var screeningUpdateID: String? = nil
     var topicLink: String?
     var updateLink: String?
     /// What the calculation of this run came to, apart from `state`, which only says where the update is: `notRun` (nothing
@@ -89,23 +91,30 @@ struct ResearchSubmitResult: Codable, Equatable {
 
 /// The command behind `topics submit`; a type of its own so the agent command line stays small.
 enum ResearchSubmitCommand {
-    /// `topics submit --draft <draft.json> [--dataset|--source|--sample …] [--views …]`: the one entry for a research
-    /// request. It draws the standard figures of the selection and lists the coverage (`analyze figures`), saves the update
-    /// (`topics save`, directly or through the open app) and publishes the topic when an authorization matches
-    /// (`topics publish`). It adds no calculation, store or publish path of its own, so each step is the command of the same
-    /// name, and running it again with the same content finishes what is unfinished and adds nothing twice.
+    /// `topics submit --draft <draft.json> [--approve <label>] [--dataset|--source|--sample …] [--views …]`: the one entry for
+    /// a research request. It draws the standard figures of the selection and lists the coverage (`analyze figures`), saves the
+    /// update (`topics save`, directly or through the open app) and publishes the topic when an authorization matches
+    /// (`topics publish`). `--approve` adds the screening result SpinLab showed last for that task
+    /// (`ResearchScreenCommand.approval`), saved right before the draft and sent with it; with `--topic` and no draft, alone.
+    /// It adds no calculation, store or publish path of its own, so each step is the command of the same name, and running it
+    /// again with the same content finishes what is unfinished and adds nothing twice.
     static func run(arguments: [String], index: Int, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
         let words = try StrictArguments.parse(
-            arguments, after: index, values: ["--draft", "--dataset", "--source", "--sample", "--views", "--with", "--offset", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
+            arguments, after: index, values: ["--draft", "--approve", "--topic", "--dataset", "--source", "--sample", "--views", "--with", "--offset", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
         )
-        guard let draftPath = words["--draft"] else { throw AppError.validation("topics submit needs --draft <draft.json>. Usage: \(InboxAgentCommandLine.topicsUsage)") }
+        func misused(_ why: String) -> AppError { .validation("\(why). Usage: \(InboxAgentCommandLine.topicsUsage)") }
+        guard words["--draft"] != nil || words["--approve"] != nil else { throw misused("topics submit needs --draft <draft.json>, --approve <label> or both") }
+        if words["--draft"] == nil, ["--dataset", "--source", "--sample", "--views", "--with", "--offset"].contains(where: { words[$0] != nil }) {
+            throw misused("Without --draft, topics submit takes only --approve and --topic")
+        }
         func ids(_ name: String) -> [String] {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
         let request = try ThreeOmegaStandardFigureRun.parseRequest(views: words["--views"], with: words["--with"], offset: words["--offset"])
         let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics submit", words: words, writes: true, environment: environment)
-        var draft = try InboxAgentCommandLine.readDraft(draftPath)
+        let given = try words["--draft"].map(InboxAgentCommandLine.readDraft)
+        if let named = words["--topic"], let given, given.topic.id != named { throw misused("--topic is not the topic.id of the draft") }
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
         if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
         try InboxAgentCommandLine.removeEarlierResult(at: output)
@@ -114,6 +123,28 @@ enum ResearchSubmitCommand {
         var figuresFolder: URL?
         let work = FileManager.default.temporaryDirectory.appending(path: "spinlab-research-submit-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: work) }
+
+        // 0. What can be refused without a calculation is refused now. Then the screening result: it is refused when the data
+        // changed since it was shown.
+        if let given {
+            let problems = try service.earlyProblems(of: given)
+            if !problems.isEmpty {
+                return try send(.init(state: "refused", topicID: given.topic.id, problems: problems), keptLocal: false, result: result, service: service, environment: environment, output: output)
+            }
+        }
+        var approval: ResearchScreenCommand.Approval?
+        if let label = words["--approve"] {
+            guard let topicID = given?.topic.id ?? words["--topic"] else { throw misused("--approve needs the topic: topic.id in the draft, or --topic <id> without one") }
+            approval = try ResearchScreenCommand.approval(
+                of: label, topicID: topicID, service: service, environment: environment, work: work.appending(path: "screening-run", directoryHint: .isDirectory)
+            )
+        }
+        guard var draft = given else {
+            guard let approval else { throw misused("topics submit needs --draft <draft.json>, --approve <label> or both") }
+            result.analysis = approval.analysis
+            let saved = try saveAlone(approval, service: service, environment: environment)
+            return try send(saved, keptLocal: false, result: result, service: service, environment: environment, output: output)
+        }
 
         // 1. Figures and coverage. Without a selection the update is judgement only: nothing is analysed for the agent.
         if !selection.isEmpty {
@@ -146,8 +177,27 @@ enum ResearchSubmitCommand {
         }
 
         // 2. Save: directly, or through the app that holds the Library. 3. Send.
-        let saved = try InboxAgentCommandLine.saveResearch(draft: draft, figures: figuresFolder, libraryRoot: libraryRoot, service: service, environment: environment)
+        let saved = try InboxAgentCommandLine.saveResearch(
+            draft: draft, figures: figuresFolder, screening: approval?.toSave, libraryRoot: libraryRoot, service: service, environment: environment
+        )
+        try approval?.markPublished(saved.screeningUpdateID)
+        result.screeningUpdateID = saved.screeningUpdateID ?? approval?.published
         return try send(saved, keptLocal: draft.localOnly == true, result: result, service: service, environment: environment, output: output)
+    }
+
+    /// An approved result without an analysis is an update of its own; approved before, it is not saved twice and only its
+    /// sending is finished.
+    private static func saveAlone(
+        _ approval: ResearchScreenCommand.Approval, service: ResearchTopicService, environment: InboxAgentCommandLine.Environment
+    ) throws -> ResearchSaveResult {
+        guard let screening = approval.toSave else {
+            return .init(state: "alreadyStored", topicID: approval.topicID, updateID: approval.published, writer: "command")
+        }
+        let saved = try InboxAgentCommandLine.saveResearch(
+            draft: screening.draft, figures: screening.figuresFolder, libraryRoot: service.rootURL, service: service, environment: environment
+        )
+        if ["saved", "alreadyStored"].contains(saved.state) { try approval.markPublished(saved.updateID) }
+        return saved
     }
 
     /// The end of every command that saved an update: reports the save and sends the topic when an authorization matches.
@@ -189,7 +239,9 @@ enum ResearchSubmitCommand {
                         syncStore.directory.path,
                         InboxAgentCommandLine.scopeStore(environment).workDirectory.path
                     ] as [String?]).compactMap { $0 },
-                    timeout: max(5, environment.researchPublishVerifySeconds + 15)
+                    // The app pushes, waits for the site and checks the page; its helper may take 300 s for that
+                    // (`processTimeoutSeconds`). Giving up earlier called a publish that was going well unfinished.
+                    timeout: max(5, environment.researchPublishVerifySeconds * 5 + 15)
                 )
             }
         } else if saved.syncHoldReason == ResearchSyncHoldReason.decisionUnrecorded.rawValue {
@@ -271,7 +323,7 @@ enum ResearchSubmitCommand {
                         )
                     case .onlineDataMatches, .pageReadable:
                         if record.syncedUpdateID == updateID {
-                            let readable = record.pageReadableVerified ? "readable" : "notVerified"
+                            let readable = record.pageReadableVerified ? "readable" : record.pageReadableStatus ?? "notVerified"
                             return .init(
                                 state: "pageVerified", topicID: topicID, updateID: updateID,
                                 topicLink: record.topicLink, updateLink: record.updateLink,
@@ -339,10 +391,27 @@ enum ResearchSubmitCommand {
         let report = try ThreeOmegaStandardFigureRun.run(
             selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder
         )
+        return (try seal(folder, parameters: parameters, keyURL: service.figureSealKeyURL), report, folder)
+    }
+
+    static func seal(_ folder: URL, parameters: [String: String], keyURL: URL) throws -> ResearchFigureSet {
         var signedParameters = parameters
         signedParameters["harmonicReport"] = "v1"
-        let set = try sealedFigureSet(in: folder, parameters: signedParameters, keyURL: service.figureSealKeyURL)
-        return (set, report, folder)
+        return try sealedFigureSet(in: folder, parameters: signedParameters, keyURL: keyURL)
+    }
+
+    /// The figure set SpinLab drew into `folder` earlier, when the set and every picture still are what it sealed; nil
+    /// otherwise, so that they are drawn again.
+    static func intactFigures(in folder: URL, keyURL: URL) -> ResearchFigureSet? {
+        func file(_ name: String) -> Data? { try? Data(contentsOf: folder.appending(path: name)) }
+        guard let data = file("figures.json"), let seal = file(ResearchFigureSeal.setSealFileName),
+              let key = try? ResearchFigureSeal.key(at: keyURL, create: false), Data(ResearchFigureSeal.seal(ofSet: data, key: key).utf8) == seal,
+              let set = try? JSONDecoder().decode(ResearchFigureSet.self, from: data) else { return nil }
+        let intact = set.figures.allSatisfy { figure in
+            guard let image = file(figure.image), let values = file(figure.data) else { return false }
+            return ResearchFigureSeal.problem(for: figure, image: image, data: values, key: key, requireSeal: true) == nil
+        }
+        return intact ? set : nil
     }
 
     /// `report.json` of a figures run as the figure set the save step reads: the schema, and every figure with its origin and
@@ -355,7 +424,9 @@ enum ResearchSubmitCommand {
             throw AppError.validation("The key that marks SpinLab's figures could not be made.")
         }
         try ResearchFigureSeal.sign(&set, folder: folder, tool: "topics submit", parameters: parameters, key: key)
-        try ResearchTopicStore.makeEncoder().encode(set).write(to: folder.appending(path: "figures.json"))
+        let data = try ResearchTopicStore.makeEncoder().encode(set)
+        try data.write(to: folder.appending(path: "figures.json"))
+        try Data(ResearchFigureSeal.seal(ofSet: data, key: key).utf8).write(to: folder.appending(path: ResearchFigureSeal.setSealFileName))
         return set
     }
 

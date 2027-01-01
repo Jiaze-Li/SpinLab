@@ -260,7 +260,7 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var localOnly: Bool? = nil
     /// Optional for pre-plan reports and independent work. Never inferred from the latest plan.
     var planRevision: Int? = nil
-    /// Filled by `topics screen-approve` only; a draft file that has one is refused.
+    /// Filled by `topics submit --approve` only; a draft file that has one is refused.
     var screening: ResearchScreening? = nil
 }
 
@@ -303,8 +303,21 @@ extension ResearchTopicSummary {
     }
 }
 
+/// What `topics plan` prints: the Library that was read and its plan.
+struct ResearchPlanAnswer: Encodable {
+    var library: String
+    var revision: Int
+    var markdown: String
+
+    init(library: String, plan: ResearchPlanStore.Snapshot) {
+        (self.library, revision, markdown) = (library, plan.revision, plan.markdown)
+    }
+}
+
 struct ResearchTopicList: Codable, Equatable, Sendable {
     var schema = ResearchContract.listSchema
+    /// The Library that was read; only `topics list` fills it in.
+    var library: String? = nil
     var topics: [ResearchTopicSummary]
 }
 
@@ -320,6 +333,8 @@ struct ResearchDatasetStatus: Codable, Equatable, Sendable {
 
 struct ResearchTopicShow: Codable, Equatable, Sendable {
     var schema = ResearchContract.showSchema
+    /// The Library that was read; only `topics show` fills it in.
+    var library: String? = nil
     var topic: ResearchTopic
     var updates: [ResearchUpdate]
     var datasets: [ResearchDatasetStatus]
@@ -338,6 +353,8 @@ struct ResearchSaveResult: Codable, Equatable, Sendable {
     var state: String
     var topicID: String?
     var updateID: String?
+    /// The screening result saved with this update, which stands right before it.
+    var screeningUpdateID: String? = nil
     var topicCreated = false
     /// `"command"` or `"app"` when written (or answered as already stored) by that process; nil when nothing was written.
     var writer: String?

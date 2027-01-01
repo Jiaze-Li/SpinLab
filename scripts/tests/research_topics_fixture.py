@@ -361,7 +361,7 @@ UPD_S0, UPD_S1, UPD_S2 = "upd_s0_screening", "upd_s1_screening", "upd_s2_screeni
 
 
 def build_screening(out: Path, images: bool = True) -> None:
-    """Adds published results of screening task A to topic A of a built fixture, as `topics screen-approve` stores them: one
+    """Adds published results of screening task A to topic A of a built fixture, as `topics submit --approve` stores them: one
     for an earlier question under the same label, then two for today's. The first of these is out of date; the second took
     three rounds. All numbers are invented."""
     rng = random.Random(1113)

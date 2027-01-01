@@ -74,7 +74,7 @@ enum ResearchPublishScopeCommand {
         } else {
             state = "none"
         }
-        return .init(state: state, scope: record, libraryMatches: matches, pendingRequest: pending)
+        return .init(library: library?.path, state: state, scope: record, libraryMatches: matches, pendingRequest: pending)
     }
 
     private static func confirmIsolated(

@@ -8,6 +8,19 @@ extension ResearchTopicService {
         var unusableDatasets: Set<String> = []
     }
 
+    /// What is wrong with a draft as far as it shows without a figure and a calculation, so that a submission is refused before
+    /// both. The save checks everything again.
+    func earlyProblems(of draft: ResearchDraft) throws -> [String] {
+        var draft = draft
+        for index in draft.evidence.indices { draft.evidence[index].figures = [] }
+        var earlier: [ResearchUpdate] = []
+        if let id = draft.topic.id {
+            guard let topic = try show(topicID: id) else { return ["Topic \(id) does not exist."] }
+            earlier = topic.updates
+        }
+        return Self.claimedComputation(draft) + (try validate(draft: draft, set: nil, earlier: earlier)).problems
+    }
+
     /// Everything a save must check before it writes: schema-level rules, every reference, and the Library facts behind
     /// the evidence (each Dataset exists, belongs to the stated Sample, and is at the stated revision).
     func validate(draft: ResearchDraft, set: ResearchFigureSet?, earlier: [ResearchUpdate]) throws -> Validation {
