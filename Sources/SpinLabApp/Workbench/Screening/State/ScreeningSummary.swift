@@ -10,7 +10,14 @@ struct ScreeningSummary: Codable, Sendable {
             var findings: [String]
             /// One line per angle with R_AHE in ohm of every harmonic; repeats are separated by "/".
             var ohmByAngle: [String]
+            /// The Datasets behind those numbers, so that evidence can name them. Repeats of an angle stand in the order of their numbers.
+            var datasets: [Sweep]
             var figures: [String]
+        }
+        struct Sweep: Codable, Equatable, Sendable {
+            var angle: String
+            var device: String
+            var datasetID: String
         }
         var sample: String
         var sampleUID: String
@@ -58,6 +65,7 @@ struct ScreeningSummary: Codable, Sendable {
                       return .init(
                           at: ScreeningEngine.place(group), findings: group.findings.map { "\($0.condition): \($0.verdict.rawValue), \($0.because)" },
                           ohmByAngle: rows.map { row in "\(row.angle): " + zip(harmonics, row.cells).map { "\($0)ω \($1)" }.joined(separator: ", ") },
+                          datasets: Self.sweeps(group),
                           figures: group.figures.map { folder.appending(path: $0).path }
                       )
                   }, caveats: match.caveats)
@@ -70,6 +78,15 @@ struct ScreeningSummary: Codable, Sendable {
         notes = report.notes
         self.page = page.path
         repeatWith = "--inbox-agent analyze screen --run \(report.id)"
+    }
+
+    /// One line per device and Dataset, in the order of the rows and repeats of `ohmByAngle`.
+    private static func sweeps(_ group: ScreeningSampleResult.Group) -> [Match.Sweep] {
+        var seen: Set<String> = []
+        let values = group.values.filter { seen.insert("\($0.device)|\($0.datasetID)").inserted }
+        return values.enumerated().sorted { ($0.element.angleDeg ?? .infinity, $0.offset) < ($1.element.angleDeg ?? .infinity, $1.offset) }.map { _, value in
+            .init(angle: value.angleDeg.map { String(format: "%g°", $0) } ?? "angle not readable", device: value.device, datasetID: value.datasetID)
+        }
     }
 
     var withoutRun: ScreeningSummary {

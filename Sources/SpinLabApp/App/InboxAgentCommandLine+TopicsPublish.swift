@@ -5,6 +5,8 @@ extension InboxAgentCommandLine {
     /// What `topics publish-scope` prints: `none`, `pendingConfirmation`, `unconfirmed`, `authorized` or `cleared`.
     struct PublishScopeAnswer: Codable, Equatable {
         var schema = "spinlab.research-publish-scope-answer/v1"
+        /// The Library `show` compared the authorization with; nil when there is none.
+        var library: String? = nil
         var state: String
         var scope: ResearchPublishScope?
         var libraryMatches: Bool?

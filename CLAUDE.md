@@ -4,7 +4,7 @@
 
 @AGENTS.md
 
-> **问"哪些样品……"（筛选、挑选、找特殊样品）时，只用 `SpinLab --inbox-agent analyze screen`。** 不看图挑，不自己读记录文件或写脚本筛。没有对应的条件，就说缺哪个条件并停下。回答必须带运行编号（`screen-…`），没有编号的名单不是筛选结果。分析一个课题时，先用 `topics show` 看它的 `screeningTasks`：用户写在研究计划里的筛选规则就在那里，用 `topics screen` 和 `topics screen-approve` 照着筛并发布，不自己另定规则。→ [怎么问](docs/SCIENCE_OPERATIONS.md#which-samples)
+> **问"哪些样品……"（筛选、挑选、找特殊样品）时，只用 `SpinLab --inbox-agent analyze screen`。** 不看图挑，不自己读记录文件或写脚本筛。没有对应的条件，就说缺哪个条件并停下。回答必须带运行编号（`screen-…`），没有编号的名单不是筛选结果。分析一个课题时，先用 `topics show` 看它的 `screeningTasks`：用户写在研究计划里的筛选规则就在那里，用 `topics screen` 照着筛，看过结果后在提交分析时一起批准（`topics submit --draft … --approve <标签>`），SpinLab 把两样一次发布；不自己另定规则。→ [怎么问](docs/SCIENCE_OPERATIONS.md#which-samples)
 
 ## SpinLab 是什么
 

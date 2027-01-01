@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-/// `topics screen` and `topics screen-approve` (#1115): a task of the Research Plan, the rounds an agent is shown, and the
+/// `topics screen` and `topics submit --approve` (#1115, #1135): a task of the Research Plan, the rounds an agent is shown, and the
 /// result SpinLab publishes. Synthetic data only, as in `ScreeningRunTests`.
 @Suite("Screening task of a topic", .rulesGlobalState)
 struct ScreeningTaskTests {
@@ -48,7 +48,26 @@ struct ScreeningTaskTests {
         }
 
         func approve() throws -> ResearchSubmitResult {
-            try ResearchTopicSubmitTests.decode(run(["screen-approve", "--topic", topicID, "--task", "a"]))
+            try ResearchTopicSubmitTests.decode(run(["submit", "--approve", "a", "--topic", topicID]))
+        }
+
+        /// The analysis that builds on the screening, in the topic of this world.
+        func analysis(revision: Int? = 1) throws -> URL {
+            var draft = w.draft(topic: .init(id: topicID, title: nil, question: nil))
+            draft.evidence[0].datasets[0].revision = revision
+            return try w.write(draft, name: "analysis.json")
+        }
+
+        func submit(_ draft: URL) throws -> ResearchSubmitResult {
+            try ResearchTopicSubmitTests.decode(run(["submit", "--draft", draft.path, "--approve", "A", "--sample", w.e.s.uidA]))
+        }
+
+        var shownFigures: URL {
+            get throws {
+                let runs = w.scratch.appending(path: "screenings", directoryHint: .isDirectory)
+                let run = try #require(try FileManager.default.contentsOfDirectory(at: runs, includingPropertiesForKeys: nil).first { $0.lastPathComponent.hasPrefix("screen-") })
+                return run.appending(path: "figures", directoryHint: .isDirectory)
+            }
         }
 
         func show() throws -> ResearchTopicShow { try #require(try service.show(topicID: topicID)) }
@@ -63,6 +82,10 @@ struct ScreeningTaskTests {
         #expect(throws: (any Error).self, "a second round needs its reason") { try w.screen("flat(1w) and varies(3w)") }
         let second = try w.screen("flat(1w) and varies(3w)", reason: "80% is more than any device shows")
         #expect(second.round == 2 && second.result.matches.map(\.sampleUID) == [w.w.e.s.uidA])
+        // Everything evidence has to name is in the answer, so no second reading of the data is needed for it.
+        let sweeps = try #require(second.result.matches.first?.measurements.first?.datasets)
+        #expect(sweeps.map(\.angle) == ["0°", "30°", "60°"] && sweeps.map(\.device) == ["0deg", "30deg", "60deg"])
+        #expect(sweeps.prefix(2).map(\.datasetID) == [w.w.reference, w.w.device])
 
         let before = try w.show()
         let approved = try w.approve()
@@ -166,12 +189,86 @@ struct ScreeningTaskTests {
         #expect(shown.updates.count == 3 && shown.screeningTasks == nil && shown.screeningTasksUnread != nil)
     }
 
+    @Test("One submission stores the approved screening and the analysis after it, or neither; again, it stores nothing twice")
+    func approvedWithTheAnalysis() throws {
+        let w = try World.make(); defer { w.w.cleanup() }
+        _ = try w.screen("flat(1w) and varies(3w)")
+        let shown = try #require(ResearchSubmitCommand.intactFigures(in: try w.shownFigures, keyURL: w.service.figureSealKeyURL))
+
+        // An analysis that cannot be saved takes the screening with it, and says so before anything is calculated.
+        let refused = try w.submit(try w.analysis(revision: 9))
+        #expect(refused.save?.state == "refused" && refused.analysis == "notRun" && refused.figures == nil && refused.screeningUpdateID == nil)
+        #expect(try w.show().updates.count == 1)
+
+        let draft = try w.analysis()
+        let result = try w.submit(draft)
+        #expect(result.state == "localOnly" && result.save?.state == "saved" && result.analysis == "done", "\(result)")
+        let updates = try w.show().updates
+        #expect(updates.count == 3 && updates.map(\.id).suffix(2) == [try #require(result.screeningUpdateID), try #require(result.updateID)])
+        #expect(updates[1].screening != nil && updates[1].claims.isEmpty && updates[1].previousUpdateID == updates[0].id)
+        #expect(updates[2].screening == nil && updates[2].claims.map(\.id) == ["c1"] && updates[2].previousUpdateID == updates[1].id)
+        #expect(try w.service.figureProblems(of: Array(updates.dropFirst())).isEmpty)
+        #expect(!shown.figures.isEmpty && updates[1].figures.map(\.id) == shown.figures.map(\.id), "the figures shown are the ones published")
+
+        #expect(try w.submit(draft).updateID == result.updateID)
+        #expect(try w.show().updates.count == 3)
+        // Cut off before SpinLab could note that the result was published: the topic still knows it.
+        let store = ScreeningTaskStore(runs: ScreeningStore(folder: w.w.scratch.appending(path: "screenings", directoryHint: .isDirectory)))
+        var rounds = try #require(try store.load(topicID: w.topicID, task: .init(label: "A", question: Self.asked)))
+        rounds.publishedUpdateID = nil
+        try store.save(rounds)
+        let again = try w.submit(draft)
+        #expect(again.save?.state == "alreadyStored" && again.updateID == result.updateID && again.screeningUpdateID == result.screeningUpdateID, "\(again)")
+        #expect(try w.show().updates.count == 3)
+    }
+
+    @Test("Figures of a run that are no longer as SpinLab drew them are drawn again, never published")
+    func changedFiguresAreDrawnAgain() throws {
+        let w = try World.make(); defer { w.w.cleanup() }
+        _ = try w.screen("flat(1w) and varies(3w)")
+        let folder = try w.shownFigures
+        let intact = try #require(ResearchSubmitCommand.intactFigures(in: folder, keyURL: w.service.figureSealKeyURL))
+        let picture = folder.appending(path: try #require(intact.figures.first).image)
+        try Data("something else".utf8).write(to: picture)
+        #expect(ResearchSubmitCommand.intactFigures(in: folder, keyURL: w.service.figureSealKeyURL) == nil)
+        #expect(try w.approve().save?.state == "saved")
+        let update = try #require(try w.show().updates.last)
+        #expect(!update.figures.isEmpty && (try w.service.figureProblems(of: [update])).isEmpty)
+    }
+
+    @Test("An open app stores both updates from one request, and the publishing decision covers both")
+    func handedToTheOpenApp() throws {
+        let w = try World.make(); defer { w.w.cleanup() }
+        _ = try w.screen("flat(1w) and varies(3w)")
+        let app = LibraryWriteLease(lockDirectory: w.w.scratch.appending(path: "lease", directoryHint: .isDirectory))
+        #expect(app.acquire(rootURL: w.root) == .writable)
+        defer { app.release() }
+        let requests = w.w.scratch.appending(path: "requests", directoryHint: .isDirectory)
+        let assets = w.w.e.service
+        let open = ResearchTopicSaveQueueTests.PretendApp { running in
+            while !running.isCancelled {
+                _ = ResearchTopicSaveQueue.processNext(requestsDirectory: requests, lease: app, assets: assets, filling: ThreeOmegaResearchEvidence.Filling())
+                Thread.sleep(forTimeInterval: 0.025)
+            }
+        }
+        defer { open.cancel() }
+        let result = try w.submit(try w.analysis())
+        #expect(result.save?.writer == "app" && result.save?.state == "saved", "\(result)")
+        let updates = try w.show().updates
+        #expect(updates.count == 3 && updates.map(\.id).suffix(2) == [try #require(result.screeningUpdateID), try #require(result.updateID)])
+        #expect(!updates[1].figures.isEmpty && !updates[2].figures.isEmpty)
+    }
+
     @Test("Only the plan defines a task, and no draft file can hold a screening result")
     func taskAndDraft() throws {
         let w = try World.make(); defer { w.w.cleanup() }
         #expect(throws: (any Error).self) { try w.screen("flat(1w)", task: "B") }
         #expect(throws: (any Error).self) { try w.run(["screen", "--topic", w.topicID, "--task", "A", "--where", "flat(1w)", "--question", "another"]) }
-        #expect(throws: (any Error).self) { try w.run(["screen-approve", "--topic", w.topicID, "--task", "A", "--sample", w.w.e.s.uidA]) }
+        #expect(throws: (any Error).self) { try w.run(["submit", "--approve", "A", "--topic", w.topicID, "--sample", w.w.e.s.uidA]) }
+        #expect(throws: (any Error).self) { try w.run(["submit", "--approve", "A"]) }
+        do { _ = try w.run(["screen-approve", "--topic", w.topicID, "--task", "A"]); Issue.record("the old command is gone") } catch {
+            #expect(error.localizedDescription.contains("--approve"), "it names what replaced it")
+        }
         var draft = w.w.draft(withEvidence: false)
         draft.screening = ResearchScreening(task: "A", question: Self.asked, conditions: [], comparedWithin: "", rounds: [], matches: [], cannotJudge: [], nonMatches: 0, notes: [], measured: [])
         let file = try w.w.write(draft)

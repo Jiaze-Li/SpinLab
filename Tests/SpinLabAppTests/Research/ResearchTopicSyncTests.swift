@@ -567,6 +567,46 @@ struct ResearchTopicSyncTests {
         #expect(result.syncState == ResearchSyncState.savedHere)
     }
 
+    @Test("A screening result and the analysis saved with it go out in one push; a run cut off before the decision was recorded finishes both")
+    func screeningAndAnalysisGoOutTogether() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+        let first = try s.submit(draftURL: try s.writeDraft(s.f.week1(), name: "d1.json"))
+        let topicID = try #require(first.result.topicID), upd1 = try #require(first.result.updateID)
+        func pushes() throws -> Int {
+            try #require(Int(ResearchTopicPublishTests.runGit(["rev-list", "--count", "main"], in: s.remote).trimmingCharacters(in: .whitespacesAndNewlines)))
+        }
+        let before = try pushes()
+
+        let round = ResearchScreening.Round(conditions: "varies(3w)", reason: nil, at: "2027-01-01T00:00:00Z", matches: [], cannotJudge: 0, nonMatches: 10)
+        let screening = ResearchDraft(
+            topic: .init(id: topicID, title: nil, question: nil), kind: .recomputation, title: "Screening A", summary: "0 of 10 Samples match.",
+            author: .init(kind: "spinlab", name: "SpinLab"), claims: [], synthesis: ResearchTopicService.resolving(s.f.week1().synthesis, to: upd1), evidence: [],
+            screening: ResearchScreening(task: "A", question: "Which differ?", conditions: [], comparedWithin: "", rounds: [round], matches: [], cannotJudge: [], nonMatches: 10, notes: [], measured: [])
+        )
+        func save(_ hook: (() throws -> Void)? = nil) throws -> ResearchSaveResult {
+            var environment = s.environment()
+            environment.afterSaveBeforeSyncHook = hook
+            let service = ResearchTopicService(rootURL: s.f.root, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
+            return try InboxAgentCommandLine.saveResearch(
+                draft: s.f.followUp(topicID: topicID, firstUpdateID: upd1), figures: nil, screening: .init(draft: screening, figuresFolder: nil),
+                libraryRoot: s.f.root, service: service, environment: environment
+            )
+        }
+        #expect(throws: (any Error).self) { try save { throw AppError.state("cut off") } }
+        let saved = try save()
+        #expect(saved.state == "alreadyStored", "\(saved)")
+        let ids = [try #require(saved.screeningUpdateID), try #require(saved.updateID)]
+        let record = try #require(try InboxAgentCommandLine.syncStore(s.environment()).record(for: topicID))
+        #expect(Set(ids).isSubset(of: Set(record.eligibleUpdateIDs)) && record.heldLocalUpdateIDs.isEmpty)
+
+        #expect(try s.publishCLI(topicID: topicID).result.state == "pageVerified")
+        #expect(try pushes() == before + 1)
+        for id in ids {
+            #expect(FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)/updates/\(id)").path), "\(id)")
+        }
+    }
+
     @Test("Point 2 (F-10e15c6d): old failure does not make a successful retry look like savedLocally")
     func oldFailureDoesNotTaintSuccessfulRetry() throws {
         let s = try LocalSite(); defer { s.cleanup() }

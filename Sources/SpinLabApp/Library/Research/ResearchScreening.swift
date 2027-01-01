@@ -66,6 +66,12 @@ struct ResearchScreening: Codable, Equatable, Sendable {
     var rule: String?
 }
 
+/// An approved screening result with its figures, to be saved right before the update that builds on it: both or neither.
+struct ResearchScreeningSave: Sendable {
+    var draft: ResearchDraft
+    var figuresFolder: URL?
+}
+
 /// A screening task the Research Plan gives a topic, for `topics show`: an agent that works on the topic finds here which
 /// question and conditions are the researcher's, and whether their result is there.
 struct ResearchScreeningTask: Codable, Equatable, Sendable {

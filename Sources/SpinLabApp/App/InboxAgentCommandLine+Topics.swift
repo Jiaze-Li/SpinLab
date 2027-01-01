@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | screen-approve --topic <id> --task <label> | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, screen-approve, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--approve <label>] [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | submit --approve <label> --topic <id> | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -11,12 +11,13 @@ extension InboxAgentCommandLine {
     static func topics(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
-        guard ["plan", "list", "show", "save", "submit", "screen", "screen-approve", "publish", "publish-scope"].contains(action) else {
+        if action == "screen-approve" { throw AppError.validation("topics screen-approve is part of topics submit now: give --approve <label> with the draft of the analysis, or with --topic <id> alone, so that both are published at once") }
+        guard ["plan", "list", "show", "save", "submit", "screen", "publish", "publish-scope"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
         if action == "submit" { return try ResearchSubmitCommand.run(arguments: arguments, index: index, environment: environment) }
-        if action.hasPrefix("screen") { return try ResearchScreenCommand.run(action: action, arguments: arguments, index: index, environment: environment) }
+        if action == "screen" { return try ResearchScreenCommand.run(arguments: arguments, index: index, environment: environment) }
         let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic", "--verify-only"]][action] ?? []
         let words = try StrictArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
         if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
@@ -42,12 +43,15 @@ extension InboxAgentCommandLine {
         var exitCode: Int32 = 0
         switch action {
         case "plan":
-            data = try encoder.encode(try ResearchPlanStore(rootURL: libraryRoot).read())
+            data = try encoder.encode(ResearchPlanAnswer(library: libraryRoot.path, plan: try ResearchPlanStore(rootURL: libraryRoot).read()))
         case "list":
-            data = try encoder.encode(try service.list())
+            var list = try service.list()
+            list.library = libraryRoot.path
+            data = try encoder.encode(list)
         case "show":
             let id = words["--topic"] ?? ""
             guard var shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
+            shown.library = libraryRoot.path
             // The topic stays readable when the plan is not; the reason stands in place of its tasks.
             do {
                 let plan = try ResearchPlanStore(rootURL: libraryRoot).read().markdown
@@ -81,7 +85,7 @@ extension InboxAgentCommandLine {
         do { draft = try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: URL(fileURLWithPath: path))) } catch {
             throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(unreadable(error))")
         }
-        guard draft.screening == nil else { throw AppError.validation("A draft cannot hold a screening result. Only topics screen-approve publishes one, and only the result SpinLab showed last") }
+        guard draft.screening == nil else { throw AppError.validation("A draft cannot hold a screening result. Only topics submit --approve publishes one, and only the result SpinLab showed last") }
         return draft
     }
 
@@ -102,7 +106,7 @@ extension InboxAgentCommandLine {
     /// The one save path of `topics save` and `topics submit`. If this process acquires the writable lease it saves
     /// directly; if another SpinLab holds it, it hands the prepared draft and figures to that app and waits for its answer.
     static func saveResearch(
-        draft: ResearchDraft, figures: URL?, libraryRoot: URL, service: ResearchTopicService, environment: Environment
+        draft: ResearchDraft, figures: URL?, screening: ResearchScreeningSave? = nil, libraryRoot: URL, service: ResearchTopicService, environment: Environment
     ) throws -> ResearchSaveResult {
         let leaseState = LibraryOpenGuard.acquire(environment.lease, rootURL: libraryRoot)
         defer { environment.lease.release() }
@@ -114,7 +118,7 @@ extension InboxAgentCommandLine {
                 webRepo: webRepoURL(environment),
                 isolation: environment.isolation
             ) != nil
-            var result = try service.save(draft: draft, figuresFolder: figures, keepLocal: keepLocal, filling: ThreeOmegaResearchEvidence.Filling())
+            var result = try service.save(draft: draft, figuresFolder: figures, screening: screening, keepLocal: keepLocal, filling: ThreeOmegaResearchEvidence.Filling())
             try environment.afterSaveBeforeSyncHook?()
             ResearchSyncDecision.recordAfterSave(
                 into: &result,
@@ -134,7 +138,7 @@ extension InboxAgentCommandLine {
         let requestsDir = environment.topicSaveRequestsDirectory
             ?? ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: environment.isolation)
         var result = try ResearchTopicSaveQueue.submitAndWait(
-            draft: draft, figuresFolder: figures, libraryRoot: libraryRoot, requestsDirectory: requestsDir,
+            draft: draft, figuresFolder: figures, screening: screening, libraryRoot: libraryRoot, requestsDirectory: requestsDir,
             timeout: environment.topicSaveWaitTimeout, processingLimit: environment.topicSaveProcessingLimit
         )
         ResearchSyncDecision.applyAppRecordedDecision(
