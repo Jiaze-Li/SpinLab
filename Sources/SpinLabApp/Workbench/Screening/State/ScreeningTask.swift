@@ -2,21 +2,51 @@ import CryptoKit
 import Foundation
 import SpinLabCore
 
-/// A question the researcher wrote into the Research Plan for screening, on one line: a label and the question in their own
-/// words, such as `筛选 A：一阶各角度近似相同，二阶或三阶随角度变` or `Screening A: …`. Only the plan defines it: no command
-/// takes the question, so an agent can choose the conditions but not what is asked.
+/// A question the researcher wrote into the Research Plan for screening, on one line: a label, the topic it belongs to, the
+/// question in their own words and the conditions that answer it, such as
+/// `筛选 A（SRO 非线性输运）：一阶各角度近似相同，二阶或三阶随角度变。规则：higheronly(2w, 3w)`. Topic and rule may be left out.
+/// Only the plan defines it: no command takes the question or writes the rule.
 struct ScreeningTask: Codable, Equatable, Sendable {
     var label: String
     var question: String
+    /// The topic as the researcher named it; nil when the line names none.
+    var topic: String?
+    /// The researcher's conditions, used whenever an agent names no others.
+    var rule: String?
 
-    static let form = "`筛选 A：…` or `Screening A: …`"
+    static let form = "`筛选 A（topic）：question。规则：conditions` or `Screening A (topic): question. Rule: conditions`"
 
     static func all(inPlan markdown: String) -> [ScreeningTask] {
-        let pattern = #/^[\s#>*\-]*(?:筛选任务|筛选|任务|screening)\s*([\p{L}\p{N}_\-]{1,20})\**\s*[:：]\**\s*(.+?)[\s*]*$/#.ignoresCase()
-        return markdown.split(whereSeparator: \.isNewline).compactMap { line in
-            guard let match = try? pattern.wholeMatch(in: String(line)) else { return nil }
-            return ScreeningTask(label: String(match.1), question: String(match.2))
+        let line = #/^[\s#>*\-]*(?:筛选任务|筛选|任务|screening)\s*([\p{L}\p{N}_\-]{1,20})\**\s*(?:[(（]\s*([^:：]+?)\s*[)）]\s*)?\**\s*[:：]\**\s*(.+?)[\s*]*$/#.ignoresCase()
+        let ruled = #/^(.+?)[\s。．.;；,，]*(?:规则|\brule)\s*[:：]\s*(.+?)[\s`。．.;；]*$/#.ignoresCase()
+        return markdown.split(whereSeparator: \.isNewline).compactMap { text in
+            guard let match = try? line.wholeMatch(in: String(text)) else { return nil }
+            var task = ScreeningTask(label: String(match.1), question: String(match.3), topic: match.2.map { String($0) })
+            if let parts = try? ruled.wholeMatch(in: task.question) {
+                (task.question, task.rule) = (String(parts.1), halfWidth(String(parts.2)))
+            }
+            return task
         }
+    }
+
+    /// Conditions as the engine reads them, also when they were typed with a Chinese keyboard.
+    private static func halfWidth(_ text: String) -> String {
+        let plain: [Character: Character] = ["（": "(", "）": ")", "，": ",", "、": ",", "％": "%", "　": " "]
+        return String(text.filter { $0 != "`" }.map { plain[$0] ?? $0 }).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The topics the line can mean: the one with this id or title, or else every one whose title contains the name.
+    func named(among topics: [(id: String, title: String)]) -> [String] {
+        func words(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace } }
+        guard let topic else { return [] }
+        let exact = topics.filter { $0.id == topic || words($0.title) == words(topic) }
+        return (exact.isEmpty ? topics.filter { words($0.title).contains(words(topic)) } : exact).map(\.id)
+    }
+
+    /// Whether these conditions are the researcher's rule; true when the line has none.
+    func isRule(_ conditions: String) -> Bool {
+        func words(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace } }
+        return rule.map { words($0) == words(conditions) } ?? true
     }
 
     static func named(_ label: String, inPlan markdown: String) throws -> ScreeningTask {
@@ -88,7 +118,7 @@ extension ScreeningTaskRounds {
                       caveats: match.caveats, measurements: match.groups.filter { $0.verdict == .yes }.map { Self.measurement($0, figures: figures.filter { $0.sampleUID == match.sampleUID }) })
             },
             cannotJudge: report.cannotJudge.map { .init(sampleUID: $0.sampleUID, sample: $0.sample, because: $0.because) },
-            nonMatches: report.nonMatches.count, notes: report.notes, measured: measured
+            nonMatches: report.nonMatches.count, notes: report.notes, measured: measured, rule: task.rule
         )
         screening.notes += screening.matches.flatMap { match in
             match.measurements.filter(\.figures.isEmpty).map { "SpinLab could not draw a figure of \(match.sample) at \($0.at); its numbers stand." }

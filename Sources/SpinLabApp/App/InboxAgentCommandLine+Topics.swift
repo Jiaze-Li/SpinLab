@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | screen --topic <id> --task <label> --where '<conditions>' [--reason <why changed>] | screen-approve --topic <id> --task <label> | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, screen-approve, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | screen-approve --topic <id> --task <label> | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, screen-approve, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -47,7 +47,12 @@ extension InboxAgentCommandLine {
             data = try encoder.encode(try service.list())
         case "show":
             let id = words["--topic"] ?? ""
-            guard let shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
+            guard var shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
+            // The topic stays readable when the plan is not; the reason stands in place of its tasks.
+            do {
+                let plan = try ResearchPlanStore(rootURL: libraryRoot).read().markdown
+                shown.screeningTasks = ResearchScreenCommand.tasks(of: shown, plan: plan, topics: try service.list().topics)
+            } catch { shown.screeningTasksUnread = error.localizedDescription }
             data = try encoder.encode(shown)
         case "publish":
             let result = try ResearchTopicSyncCoordinator.publishTopic(

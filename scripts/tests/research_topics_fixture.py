@@ -375,7 +375,7 @@ def build_screening(out: Path, images: bool = True) -> None:
     ohm = {1: 3.0, 2: 0.0011, 3: 0.0021}
 
     def write(update_id: str, previous: str, created: str, samples: list[int], rounds: list[dict], cannot: list[dict],
-              question: str = SCREENING_QUESTION) -> None:
+              question: str = SCREENING_QUESTION, rule: str | None = None) -> None:
         b = UpdateBuilder(TOPIC_A, update_id, previous, created, "recomputation", f"Screening A: {question}",
                           f"{len(samples)} of 20 Samples match: {', '.join(sample(n)['name'] for n in samples)}. {len(cannot)} cannot be judged. "
                           "An AI checked this result; the researcher has not.")
@@ -410,7 +410,7 @@ def build_screening(out: Path, images: bool = True) -> None:
                                   "because": [f"flat(1w, 10%, HFE): yes, 1ω differs by {spread[1]:.1%} between angles"]
                                   + [f"varies({h}w, 30%, HFE): {'yes' if spread[h] >= 0.3 else 'no'}, {h}ω differs by {spread[h]:.1%} between angles" for h in (2, 3)]}]})
         b.u["screening"] = {
-            "task": "A", "question": question, "conditions": ["flat(1w, 10%, HFE)", "varies(2w, 30%, HFE)", "varies(3w, 30%, HFE)"],
+            "task": "A", "question": question, **({"rule": rule} if rule else {}), "conditions": ["flat(1w, 10%, HFE)", "varies(2w, 30%, HFE)", "varies(3w, 30%, HFE)"],
             "comparedWithin": "0.5 K, 2% of the current, 2% of the frequency", "rounds": rounds, "matches": matches, "cannotJudge": cannot,
             "nonMatches": 20 - len(samples) - len(cannot), "measured": [{"id": dataset_id(4, 3, 30), "revision": 1}],
             "notes": ["A difference between angles that were measured once each can also be a difference between devices."]}
@@ -424,12 +424,12 @@ def build_screening(out: Path, images: bool = True) -> None:
     unsure = [{"sampleUID": sample(n)["uid"], "sample": sample(n)["name"], "because": [why]} for n, why in
               ((11, "1ω was measured at one angle only"), (13, "2ω is not recorded at 30°"), (18, "could not be read: one measurement file"))]
     final = "flat(1w, 10%) and (varies(2w, 30%) or varies(3w, 30%))"
-    write(UPD_S0, latest["id"], "2026-12-18T09:00:00Z", [16], [one("varies(3w, 40%)", [16], 3, "2026-12-18T08:50:00Z")], unsure, "三阶随角度变化最大的样品")
+    write(UPD_S0, latest["id"], "2026-12-18T09:00:00Z", [16], [one("varies(3w, 40%)", [16], 3, "2026-12-18T08:50:00Z")], unsure, "三阶随角度变化最大的样品", "varies(3w, 30%)")
     write(UPD_S1, UPD_S0, "2026-12-20T09:00:00Z", [4, 9], [one(final, [4, 9], 3, "2026-12-20T08:50:00Z")], unsure)
     write(UPD_S2, UPD_S1, "2026-12-28T09:00:00Z", [4, 9, 16], [
         one("flat(1w, 10%) and varies(3w, 10%)", [1, 2, 4, 5, 8, 9, 16], 3, "2026-12-28T08:40:00Z"),
         one("flat(1w, 10%) and varies(3w, 30%)", [4, 9, 16], 3, "2026-12-28T08:45:00Z", "10% lets in Samples whose 3ω differs no more than repeated sweeps of one device do."),
-        one(final, [4, 9, 16], 3, "2026-12-28T08:50:00Z", "The question also asks for 2ω; the last round looked at 3ω only.")], unsure)
+        one(final, [4, 9, 16], 3, "2026-12-28T08:50:00Z", "The question also asks for 2ω; the last round looked at 3ω only.")], unsure, rule=final)
     (folder / "topic.json").write_text(json.dumps(topic, indent=1, ensure_ascii=False), encoding="utf-8")
     status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
     status["screenings"] = {UPD_S1: {"updateID": UPD_S1, "state": "changed", "added": 4, "revised": 0, "gone": 0},
