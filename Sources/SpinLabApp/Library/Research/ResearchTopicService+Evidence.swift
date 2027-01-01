@@ -64,7 +64,7 @@ extension ResearchTopicService {
     /// Whether a filled draft says what `stored` says about the same selection. Its text was written for the stored numbers, so
     /// when the data or the calculation moved on it may not be stored again under the new ones without a second look.
     static func repeated(_ draft: ResearchDraft, set: ResearchFigureSet, of stored: ResearchUpdate) -> Repetition {
-        guard draft.title == stored.title, draft.summary == stored.summary,
+        guard draft.title == stored.title, draft.summary == stored.summary, draft.screening == stored.screening,
               draft.claims.map({ resolving($0, to: stored.id) }) == stored.claims,
               resolving(draft.synthesis, to: stored.id) == stored.synthesis,
               draft.evidence.count == stored.evidence.count else { return .no }

@@ -27,7 +27,9 @@ extension ResearchTopicService {
         if draft.summary.trimmingCharacters(in: .whitespaces).isEmpty { problem("summary is empty.") }
         if draft.author.name.trimmingCharacters(in: .whitespaces).isEmpty { problem("author.name is empty.") }
 
-        if draft.claims.isEmpty {
+        if let screening = draft.screening {
+            out.problems += Self.screeningProblems(screening, draft: draft, set: set)
+        } else if draft.claims.isEmpty {
             problem("An update needs at least one claim. If nothing can be decided yet, state that as an uncertain claim with its limit in limits.")
         }
         let synthesis = draft.synthesis

@@ -145,9 +145,19 @@ enum ResearchSubmitCommand {
             }
         }
 
-        // 2. Save: directly, or through the app that holds the Library.
-        result.step = "save"
+        // 2. Save: directly, or through the app that holds the Library. 3. Send.
         let saved = try InboxAgentCommandLine.saveResearch(draft: draft, figures: figuresFolder, libraryRoot: libraryRoot, service: service, environment: environment)
+        return try send(saved, keptLocal: draft.localOnly == true, result: result, service: service, environment: environment, output: output)
+    }
+
+    /// The end of every command that saved an update: reports the save and sends the topic when an authorization matches.
+    static func send(
+        _ saved: ResearchSaveResult, keptLocal: Bool, result started: ResearchSubmitResult, service: ResearchTopicService,
+        environment: InboxAgentCommandLine.Environment, output: URL?
+    ) throws -> (output: String?, exitCode: Int32) {
+        let libraryRoot = service.rootURL
+        var result = started
+        result.step = "save"
         result.save = .init(
             state: saved.state, writer: saved.writer, topicCreated: saved.topicCreated, filesWritten: saved.written.count, problems: saved.problems
         )
@@ -158,7 +168,7 @@ enum ResearchSubmitCommand {
             return try finish(result, output: output)
         }
 
-        // 3. Sync when eligible: if the open app saved it, observe the app's sync; otherwise run the one coordinator here.
+        // Sync when eligible: if the open app saved it, observe the app's sync; otherwise run the one coordinator here.
         result.step = "publish"
         let syncStore = InboxAgentCommandLine.syncStore(environment)
         var published: ResearchPublishResult
@@ -202,7 +212,7 @@ enum ResearchSubmitCommand {
         result.missing = published.missing
         switch result.state {
         case "localOnly":
-            if draft.localOnly == true {
+            if keptLocal {
                 result.next = ["Kept local on this Mac (`localOnly`). A person can release it from SpinLab's Publish page."]
             } else if published.holdReason == .heldBack || published.holdReason == .decisionUnrecorded {
                 result.next = ["Nothing left this Mac. A person can release a held-back update from SpinLab's Publish page."]

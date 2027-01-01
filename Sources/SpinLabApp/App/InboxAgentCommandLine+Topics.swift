@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | screen --topic <id> --task <label> --where '<conditions>' [--reason <why changed>] | screen-approve --topic <id> --task <label> | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, screen-approve, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -11,11 +11,12 @@ extension InboxAgentCommandLine {
     static func topics(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
-        guard ["plan", "list", "show", "save", "submit", "publish", "publish-scope"].contains(action) else {
+        guard ["plan", "list", "show", "save", "submit", "screen", "screen-approve", "publish", "publish-scope"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
         if action == "submit" { return try ResearchSubmitCommand.run(arguments: arguments, index: index, environment: environment) }
+        if action.hasPrefix("screen") { return try ResearchScreenCommand.run(action: action, arguments: arguments, index: index, environment: environment) }
         let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic", "--verify-only"]][action] ?? []
         let words = try StrictArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
         if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
@@ -71,9 +72,12 @@ extension InboxAgentCommandLine {
     }
 
     static func readDraft(_ path: String) throws -> ResearchDraft {
-        do { return try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: URL(fileURLWithPath: path))) } catch {
+        let draft: ResearchDraft
+        do { draft = try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: URL(fileURLWithPath: path))) } catch {
             throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(unreadable(error))")
         }
+        guard draft.screening == nil else { throw AppError.validation("A draft cannot hold a screening result. Only topics screen-approve publishes one, and only the result SpinLab showed last") }
+        return draft
     }
 
     /// Which field of a draft stopped the reading, as `claims[1].state`; the system's own message names none.

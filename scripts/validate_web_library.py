@@ -54,6 +54,7 @@ WEB_TEMPLATE_FILES = [
     "topics.css",
     "topics-core.js",
     "topics-claims.js",
+    "topics-screening.js",
     "topics-figures.js",
     "topics-harmonics.js",
     "topics-harmonics.css",

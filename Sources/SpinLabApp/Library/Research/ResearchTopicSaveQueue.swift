@@ -5,7 +5,8 @@ import SpinLabCore
 struct ResearchSaveRequest: Codable, Equatable, Sendable {
     /// v2: the app that saves computes the evidence numbers itself (#692). An open app from before that would store what the
     /// agent typed, so it must not pick the request up: it skips every other version and the command gets no answer.
-    static let schemaVersion = "spinlab.research-save-request/v2"
+    /// v3: the draft can carry a screening result, which an older app would drop.
+    static let schemaVersion = "spinlab.research-save-request/v3"
     var schema = schemaVersion
     var requestID: String
     var libraryRoot: String

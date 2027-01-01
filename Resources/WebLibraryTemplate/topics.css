@@ -303,3 +303,15 @@ body.rs-body:has(.rs-news-shell) { background: #ffffff; color: var(--text); }
 .rs-plan-open, .rs-plan button { font: inherit; font-weight: 500; background: var(--surface); color: var(--accent); padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .rs-plan [data-save] { background: var(--accent); color: white; }
 .rs-plan button:disabled { opacity: .55; cursor: default; }
+
+/* Screening results: the numbers of each match by angle, with SpinLab's own figures. */
+.rs-screen-match { border-top: 1px solid var(--line); padding: 14px 0; }
+.rs-screen-match h3 { font-size: 18px; margin: 0; }
+.rs-screen-at { overflow-x: auto; }
+.rs-screen-at h4 { font-size: 14px; margin: 12px 0 4px; }
+.rs-screen-values { border-collapse: collapse; font-size: 14px; }
+.rs-screen-values :is(th, td) { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: normal; }
+.rs-screen-values thead th { color: var(--muted); font-size: 13px; }
+.rs-screen-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 10px; }
+.rs-screen-figs img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 6px; background: #ffffff; }
+.rs-rounds { list-style: decimal; }

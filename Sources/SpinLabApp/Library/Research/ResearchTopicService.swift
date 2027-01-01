@@ -40,7 +40,7 @@ struct ResearchTopicService {
     func show(topicID: String) throws -> ResearchTopicShow? {
         guard fileManager.fileExists(atPath: store.topicURL(topicID).path) else { return nil }
         let (topic, updates) = try store.load(topicID)
-        return ResearchTopicShow(topic: topic, updates: updates, datasets: try datasetStatuses(of: updates))
+        return ResearchTopicShow(topic: topic, updates: updates, datasets: try datasetStatuses(of: updates), screenings: try screeningStatuses(of: updates))
     }
 
     /// Whether each Dataset an update used is still at that revision. A Dataset that cannot be found, or whose Sample is
@@ -180,7 +180,8 @@ struct ResearchTopicService {
             synthesis: Self.resolving(draft.synthesis, to: updateID),
             evidence: filled.draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
             figures: prepared.set.figures, coverage: prepared.set.coverage,
-            localOnly: effectiveLocalOnly ? true : nil, planRevision: draft.planRevision
+            localOnly: effectiveLocalOnly ? true : nil, planRevision: draft.planRevision,
+            screening: draft.screening
         )
         var topic: ResearchTopic?
         if existing == nil {

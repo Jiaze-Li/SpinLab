@@ -13,8 +13,7 @@
 
   const crumbs = (items) => `<nav class="rs-nav" aria-label="Where you are"><a href="./topics.html">News</a>${items.filter(([text]) => text !== "News").map(([text, href]) =>
     ` <span aria-hidden="true">›</span> ${href ? `<a href="${esc(href)}">${esc(text)}</a>` : `<span>${esc(text)}</span>`}`).join("")}</nav>`;
-  const draftLine = () => `<p class="rs-draftline"><span class="rs-badge">AI draft · not adopted</span></p>`;
-  const header = (title, items, extra = "") => `<header class="rs-head">${items.some(([, link]) => link) ? crumbs(items) : ""}<h1>${esc(title)}</h1>${extra}${draftLine()}</header>`;
+  const header = (title, items, extra = "", badge = "AI draft · not adopted") => `<header class="rs-head">${items.some(([, link]) => link) ? crumbs(items) : ""}<h1>${esc(title)}</h1>${extra}<p class="rs-draftline"><span class="rs-badge">${esc(badge)}</span></p></header>`;
 
   function setTitle(text) { document.title = `${text} - SpinLab Research`; }
 
@@ -43,11 +42,13 @@
   }
 
   // ---- shared pieces ------------------------------------------------------------------------------
+  // Published screening results stand in a section of their own; the rest of the topic reads as if they were not there.
+  const withoutScreenings = (loaded) => ({ ...loaded, updates: (loaded.updates || []).filter((u) => !u.data?.screening) });
   const topicContext = (loaded) => ({ topicId: loaded.topic.id, updates: loaded.updates, status: loaded.status });
 
   // One rule for "Current judgement" on both the Research list and the topic page.
   function currentJudgement(loaded) {
-    const readable = (loaded.updates || []).filter((u) => u.data);
+    const readable = withoutScreenings(loaded).updates.filter((u) => u.data);
     const latest = readable[readable.length - 1] || null;
     if (!latest) return { readable, latest: null, syn: {}, known: [] };
     const syn = latest.data.synthesis || {};
@@ -85,18 +86,20 @@
   // ---- topic home ---------------------------------------------------------------------------------
   async function renderTopic(topicId) {
     if (!R.safeId(topicId)) { root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox("This topic link is not valid.")}`; return state("error"); }
-    const loaded = await R.loadTopic(topicId);
-    if (loaded.problem) {
-      root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox(loaded.problem)}`;
+    const all = await R.loadTopic(topicId);
+    if (all.problem) {
+      root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox(all.problem)}`;
       return state("error");
     }
+    const screenings = R.screeningSection(all);
+    const loaded = withoutScreenings(all);
     const ctx = topicContext(loaded);
     const { readable, latest, syn, known } = currentJudgement(loaded);
     setTitle(loaded.topic.title);
     const title = header(loaded.topic.title, [["Research", RESEARCH_HREF]],
       `<p class="rs-question">${esc(loaded.topic.question)}</p>`);
     if (!latest) {
-      root.innerHTML = `${title}${updateProblems(loaded)}<p class="rs-empty">This topic has no readable update yet.</p>`;
+      root.innerHTML = `${title}${screenings}${updateProblems(loaded)}<p class="rs-empty">This topic has no readable update yet.</p>`;
       return state(loaded.updates.length ? "error" : "ready");
     }
     const stale = latest !== loaded.updates[loaded.updates.length - 1];
@@ -117,7 +120,7 @@
       .filter((f, i, all) => (f.claim.counterEvidence || []).length && all.findIndex((g) => g.claim === f.claim) === i);
     const conflicts = (syn.conflicts || []).map((c) => `<li class="rs-ref"><div>${chip("conflicting", "Conflict")} <span class="rs-ref-text">${esc(c.text)}</span></div>
       <ul class="rs-refs">${(c.claims || []).map((r) => R.renderRef(ctx, r, latest.id)).join("")}</ul></li>`).join("");
-    root.innerHTML = `${title}
+    root.innerHTML = `${title}${screenings}
       ${statusNotice(loaded)}${updateProblems(loaded)}
       ${stale ? alertBox("The newest update could not be read; this is the synthesis of the newest readable one.") : ""}
       <section aria-labelledby="now-h" data-section="judgement"><h2 id="now-h">Current judgement</h2>
@@ -153,11 +156,14 @@
   // ---- one update ---------------------------------------------------------------------------------
   async function renderUpdate(topicId, updateId) {
     if (!R.safeId(topicId) || !R.safeId(updateId)) { root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox("This update link is not valid.")}`; return state("error"); }
-    const loaded = await R.loadTopic(topicId);
-    if (loaded.problem) {
-      root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox(loaded.problem)}`;
+    const all = await R.loadTopic(topicId);
+    if (all.problem) {
+      root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox(all.problem)}`;
       return state("error");
     }
+    const screened = all.updates.find((u) => u.id === updateId && u.data?.screening);
+    if (screened) return renderScreening(all, screened);
+    const loaded = withoutScreenings(all);
     const ctx = topicContext(loaded);
     const position = loaded.updates.findIndex((u) => u.id === updateId);
     const crumbTopic = [loaded.topic.title, R.href({ topic: topicId })];
@@ -211,6 +217,22 @@
       root.querySelector(".rs-copy")?.insertAdjacentHTML("beforeend", alertBox("Could not load the harmonic report. Standard figures remain available."));
     }
     state("ready");
+  }
+
+  // ---- one published screening result ----------------------------------------------------------------
+  function renderScreening(loaded, update) {
+    const ctx = topicContext(loaded);
+    const draw = () => {
+      setTitle(update.data.screening.question);
+      root.innerHTML = `${header(update.data.screening.question, [["Research", RESEARCH_HREF], [loaded.topic.title, R.href({ topic: ctx.topicId })]],
+        R.screeningMeta(ctx, update), R.screeningBadge(ctx, update))}
+        ${statusNotice(loaded)}${R.screeningReport(ctx, update)}
+        ${(update.data.figures || []).length ? `<section class="rs-plot" aria-labelledby="figures"><h2 id="figures">Figures</h2><div id="rs-figures"></div></section>` : ""}`;
+      root.querySelector("[data-checked]")?.addEventListener("click", () => { R.screeningCheck(ctx, update); draw(); });
+      if ((update.data.figures || []).length) R.mountFigures(root.querySelector("#rs-figures"), ctx, update);
+      state("ready");
+    };
+    draw();
   }
 
   // ---- one Sample: its topics and its updates, separately -------------------------------------------
