@@ -43,7 +43,7 @@ enum ScreeningPage {
         let reasons = matches.isEmpty ? result.because.map { "<p class=\"why\">\(safe($0))</p>" }.joined() : ""
         return """
         <details\(open ? " open" : "")><summary><b>\(safe(result.sample))</b> \(safe(result.substrate)), \(result.angles) angles, \(result.anglesRepeated) of them repeated</summary>
-        \(reasons)
+        \(reasons)\((result.caveats ?? []).map { "<p class=\"counter\">\(safe($0))</p>" }.joined())
         \(matches.map(table).joined(separator: "\n"))
         \(warning)
         \(records)

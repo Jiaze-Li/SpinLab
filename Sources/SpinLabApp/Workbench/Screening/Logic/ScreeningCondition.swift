@@ -10,12 +10,13 @@ protocol ScreeningCondition: Sendable {
     init(name: String, arguments: [String]) throws
     /// The condition with every setting it uses, as it can be written in `--where`.
     var text: String { get }
-    func judge(_ group: ScreeningGroup) -> ScreeningFinding
+    /// `sample` is every group of the same Sample, for what one group alone cannot show.
+    func judge(_ group: ScreeningGroup, of sample: [ScreeningGroup]) -> ScreeningFinding
 }
 
 enum ScreeningConditions {
     /// Every condition there is.
-    static var all: [any ScreeningCondition.Type] { [AngleDependenceCondition.self, ValueLimitCondition.self] }
+    static var all: [any ScreeningCondition.Type] { [AngleDependenceCondition.self, ValueLimitCondition.self, HigherOnlyCondition.self] }
 
     static func usage(_ kinds: [any ScreeningCondition.Type] = all) -> String {
         kinds.flatMap { $0.forms.map(\.usage) }.joined(separator: "; ")
@@ -55,18 +56,18 @@ indirect enum ScreeningQuestion: Sendable {
     }
 
     /// Three-valued: an answer that hangs on a condition that cannot be judged cannot be judged either.
-    func judge(_ group: ScreeningGroup) -> (verdict: ScreeningVerdict, findings: [ScreeningFinding]) {
+    func judge(_ group: ScreeningGroup, of sample: [ScreeningGroup]) -> (verdict: ScreeningVerdict, findings: [ScreeningFinding]) {
         switch self {
         case let .condition(condition):
-            let finding = condition.judge(group)
+            let finding = condition.judge(group, of: sample)
             return (finding.verdict, [finding])
         case let .not(question):
-            let inner = question.judge(group)
+            let inner = question.judge(group, of: sample)
             return (inner.verdict == .yes ? .no : inner.verdict == .no ? .yes : .cannotJudge, inner.findings)
         case let .all(questions):
-            return Self.join(questions.map { $0.judge(group) }, decidedBy: .no, otherwise: .yes)
+            return Self.join(questions.map { $0.judge(group, of: sample) }, decidedBy: .no, otherwise: .yes)
         case let .any(questions):
-            return Self.join(questions.map { $0.judge(group) }, decidedBy: .yes, otherwise: .no)
+            return Self.join(questions.map { $0.judge(group, of: sample) }, decidedBy: .yes, otherwise: .no)
         }
     }
 

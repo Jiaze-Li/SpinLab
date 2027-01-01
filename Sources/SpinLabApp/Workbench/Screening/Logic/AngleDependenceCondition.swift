@@ -39,7 +39,7 @@ struct AngleDependenceCondition: ScreeningCondition {
 
     var text: String { "\(name)(\(harmonic)w, \(String(format: "%g", limitPercent))%, \(method))" }
 
-    func judge(_ group: ScreeningGroup) -> ScreeningFinding {
+    func judge(_ group: ScreeningGroup, of _: [ScreeningGroup]) -> ScreeningFinding {
         let asked = group.values.filter { $0.quantity == "R_AHE" && $0.harmonic == harmonic && $0.method == method && $0.angleDeg != nil }
         var finding = ScreeningFinding(
             condition: text, verdict: .cannotJudge,

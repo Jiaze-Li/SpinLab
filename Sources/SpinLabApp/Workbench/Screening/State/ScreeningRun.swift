@@ -95,9 +95,24 @@ enum ScreeningRun {
             let frequencies = cluster.compactMap(\.frequencyHz)
             return ScreeningGroup(
                 temperatureK: mean(cluster.map(\.temperatureK)), currentRmsA: mean(cluster.map { abs($0.currentRmsA) }),
-                frequencyHz: frequencies.isEmpty ? nil : mean(frequencies), values: values(cluster)
+                frequencyHz: frequencies.isEmpty ? nil : mean(frequencies), values: values(cluster), loops: loops(cluster)
             )
         }.sorted { ($0.temperatureK, $0.currentRmsA, $0.frequencyHz ?? -1) < ($1.temperatureK, $1.currentRmsA, $1.frequencyHz ?? -1) }
+    }
+
+    /// The loops behind `values` that have a WA value, by the same choice of the 1ω sweep.
+    private static func loops(_ cluster: [ThreeOmegaReadOnlyAnalysis.Sweep]) -> [ScreeningLoop] {
+        func loop(_ sweep: ThreeOmegaReadOnlyAnalysis.Sweep, harmonic: Int, wa: Double?, quality: ThreeOmegaLoopExtraction.Quality?) -> ScreeningLoop? {
+            guard let wa, let quality else { return nil }
+            return ScreeningLoop(harmonic: harmonic, device: sweep.device, angleDeg: sweep.deviceAngleDeg, waOhm: wa, quality: quality,
+                                 datasetID: sweep.datasetID, datasetRevision: sweep.datasetRevision)
+        }
+        return Dictionary(grouping: cluster, by: \.datasetID).sorted { $0.key < $1.key }.flatMap { _, sweeps -> [ScreeningLoop] in
+            let ordered = sweeps.sorted { $0.harmonic < $1.harmonic }
+            let control = Set(ordered.map(\.omittedRows)).count == 1 ? ordered.first : nil
+            return [control.flatMap { loop($0, harmonic: 1, wa: $0.rahe1omegaWAOhm, quality: $0.controlQuality) }].compactMap { $0 }
+                + ordered.compactMap { loop($0, harmonic: $0.harmonic, wa: $0.raheWAOhm, quality: $0.quality) }
+        }
     }
 
     /// The 1ω value comes from the same sweep as the higher harmonics, once for each Dataset. Where the harmonics of one Dataset

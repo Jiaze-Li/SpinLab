@@ -26,7 +26,7 @@ struct ValueLimitCondition: ScreeningCondition {
 
     var text: String { "\(name)(\(harmonic)w, \(String(format: "%g", limit)), \(method))" }
 
-    func judge(_ group: ScreeningGroup) -> ScreeningFinding {
+    func judge(_ group: ScreeningGroup, of _: [ScreeningGroup]) -> ScreeningFinding {
         let asked = group.values.filter { $0.quantity == "R_AHE" && $0.harmonic == harmonic && $0.method == method }
         let magnitudes = asked.compactMap(\.value).map { abs($0) }
         var finding = ScreeningFinding(
