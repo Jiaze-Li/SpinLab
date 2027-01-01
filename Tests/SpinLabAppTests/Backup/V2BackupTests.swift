@@ -171,7 +171,7 @@ struct V2BackupTests {
                 finished.signal()
             }
             _ = started.wait(timeout: .now() + 10)
-            // Time enough for the second to remove this unfinished folder, if it did not wait.
+            // The second writer must still be waiting for the first.
             #expect(finished.wait(timeout: .now() + 1) == .timedOut)
         }
         let first = try LibraryV2BackupService(lease: f.lease, fileManager: files)
@@ -195,7 +195,7 @@ struct V2BackupTests {
         }
     }
 
-    @Test("A Library that changes during the copy, or a failure there, leaves no snapshot; an interrupted run is cleaned up by the next")
+    @Test("A Library that changes during the copy, or a failure there, leaves no snapshot; pre-existing partials survive refusal and success")
     func interruptedRuns() throws {
         let f = try F.make(); defer { f.cleanup() }
         let good = try f.createBackup()
@@ -210,14 +210,18 @@ struct V2BackupTests {
         let partial = f.backups.appending(path: LibraryV2BackupService.partialPrefix + "20200101T000000000Z", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
         #expect(f.service.listBackups(in: f.backups).map(\.lastPathComponent) == [good.lastPathComponent])
-        _ = try f.createBackup()
-        #expect(!FileManager.default.fileExists(atPath: partial.path))
-
-        // What an interrupted run left goes before the space is measured, or it could block every later run.
-        try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
+        let project = f.backups.appending(path: ".partial-project")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: false)
+        let sentinels = [partial.appending(path: "old"), project.appending(path: "work"), f.backups.appending(path: ".partial-download")]
+        for file in sentinels { try Data("keep".utf8).write(to: file) }
         let full = f.service
-        full.importantUsageCapacity = { _ in FileManager.default.fileExists(atPath: partial.path) ? 10 : nil }
-        _ = try full.createBackup(rootURL: f.root, backupDirectory: f.backups)
+        full.importantUsageCapacity = { _ in 10 }
+        #expect(throws: V2BackupError.self) { try full.createBackup(rootURL: f.root, backupDirectory: f.backups) }
+        for file in sentinels { #expect((try? Data(contentsOf: file)) == Data("keep".utf8)) }
+        let retry = f.service
+        _ = try retry.sync(rootURL: f.root, backupDirectory: f.backups)
+        #expect(retry.notice.contains(".partial-"))
+        for file in sentinels { #expect((try? Data(contentsOf: file)) == Data("keep".utf8)) }
 
         // One that cannot be removed: its name is never used again, so its files cannot get into a backup.
         final class NothingIsRemoved: FileManager, @unchecked Sendable {
@@ -230,6 +234,43 @@ struct V2BackupTests {
         let next = try stuck.createBackup(rootURL: f.root, backupDirectory: f.backups)
         #expect(next.lastPathComponent == LibraryV2BackupService.snapshotPrefix + "20200101T000000001Z")
         #expect(try !f.service.verifyBackup(at: next).files.contains { $0.path == "records/left.json" })
+    }
+
+    @Test("A shared folder keeps separate histories and skips neither unknown nor damaged backups")
+    func sharedDestination() throws {
+        let a = try F.make(); defer { a.cleanup() }
+        let b = try F.make(); defer { b.cleanup() }
+        let id = try LibraryIdentityService.ensureLibraryId(rootURL: a.root, libraryStore: a.env.s.store)
+        _ = try LibraryIdentityService.ensureLibraryId(rootURL: b.root, libraryStore: b.env.s.store)
+        var settings = LibrarySettings.default
+        settings.backupPath = a.backups.path
+        settings.rootPath = a.root.path
+        let first = try a.createBackup()
+        let date = LibraryV2BackupService.date(of: first)
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == date)
+        settings.rootPath = b.root.path
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
+        let second = try b.service.createBackup(rootURL: b.root, backupDirectory: a.backups)
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == LibraryV2BackupService.date(of: second))
+        settings.rootPath = a.root.path
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == date)
+        #expect(try a.service.sync(rootURL: a.root, backupDirectory: a.backups) == .unchanged)
+        let restored = a.base.appending(path: "restored")
+        try a.service.restore(backupURL: first, to: restored)
+        #expect(try LibraryIdentityService.readLibraryId(rootURL: restored) == id)
+
+        settings.rootPath = b.root.path
+        let file = second.appending(path: V2BackupManifest.fileName)
+        var manifest = try b.service.readManifest(at: second)
+        manifest.libraryId = nil
+        try JSONEncoder().encode(manifest).write(to: file)
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
+        try Data("broken".utf8).write(to: file)
+        #expect(LibraryBackupEntry.lastBackup(settings: settings) == nil)
+        let retry = b.service
+        #expect(try retry.sync(rootURL: b.root, backupDirectory: a.backups) == .created)
+        #expect(retry.notice.contains(second.lastPathComponent))
+        #expect(try Data(contentsOf: file) == Data("broken".utf8))
     }
 
     @Test("Changed backups remain restorable past both the old count and weekly limits")
@@ -360,6 +401,7 @@ struct V2BackupTests {
             librarySettingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")),
             libraryStore: LibraryStore(), librarySampleEditService: LibrarySampleEditService()
         )
+        _ = try LibraryIdentityService.ensureLibraryId(rootURL: f.root, libraryStore: f.env.s.store)
         store.librarySettings.rootPath = f.root.path
         store.librarySettings.backupPath = f.backups.path
         let (first, again) = LibraryWriteLease.$testScoped.withValue(f.lease) {
@@ -376,6 +418,10 @@ struct V2BackupTests {
         try Data("edited".utf8).write(to: f.root.appending(path: "records/note"))
         await LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "changed" } }?.value
         #expect(f.names(in: f.backups).count == 2)
+        let pending = LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "old path" } }
+        store.updateLibraryBackupPath(to: f.base.appending(path: "new"))
+        await pending?.value
+        #expect(store.librarySettings.backupLastSyncedAt == nil && store.libraryBackup.message == nil)
     }
 
     @MainActor
@@ -386,11 +432,12 @@ struct V2BackupTests {
             librarySettingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")),
             libraryStore: LibraryStore(), librarySampleEditService: LibrarySampleEditService()
         )
+        _ = try LibraryIdentityService.ensureLibraryId(rootURL: f.root, libraryStore: f.env.s.store)
         store.librarySettings.rootPath = f.root.path
         var waits: [Duration] = [], runs = 0
         let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
         await store.libraryBackup.keepDaily(
-            lastBackup: { LibraryBackupEntry.lastBackup(settings: store.librarySettings) },
+            settings: { store.librarySettings },
             backUp: {
                 // As when the Backup Path is chosen some time after launch.
                 if waits.count == 5 { store.librarySettings.backupPath = f.backups.path }
@@ -411,6 +458,7 @@ struct V2BackupTests {
         // An unchanged successful check does not advance the last snapshot's date.
         var checks = 0, looks = 0
         await LibraryBackupRun().keepDaily(
+            settings: { store.librarySettings },
             lastBackup: { noon.addingTimeInterval(-86_400) },
             backUp: { checks += 1; return Task {} },
             onOverdue: { _ in Issue.record("no alert after verification") },
@@ -422,6 +470,7 @@ struct V2BackupTests {
         // Three days of hourly looks.
         var last: Date? = noon.addingTimeInterval(-86_400), hours = 0, days: [Int] = []
         await LibraryBackupRun().keepDaily(
+            settings: { store.librarySettings },
             lastBackup: { last },
             backUp: { last = noon.addingTimeInterval(Double(hours) * 3600); days.append(hours); return nil },
             onOverdue: { _ in Issue.record("no alert without a failure") },
@@ -429,6 +478,38 @@ struct V2BackupTests {
             sleep: { _ in hours += 1; if hours > 60 { throw CancellationError() } }
         )
         #expect(days == [1, 12, 36, 60])
+    }
+
+    @MainActor
+    @Test("Equal timestamps do not share daily checks or alerts across roots and destinations")
+    func dailyScope() async throws {
+        let a = try F.make(); defer { a.cleanup() }
+        let b = try F.make(); defer { b.cleanup() }
+        for f in [a, b] { _ = try LibraryIdentityService.ensureLibraryId(rootURL: f.root, libraryStore: f.env.s.store) }
+        var settings = LibrarySettings.default
+        settings.rootPath = a.root.path
+        settings.backupPath = a.backups.path
+        let run = LibraryBackupRun()
+        var looks = 0, checks = 0, alerts = 0
+        await run.keepDaily(
+            settings: { settings },
+            lastBackup: { .distantPast },
+            backUp: {
+                checks += 1
+                if looks >= 5 { run.error = "failed" }
+                return Task {}
+            },
+            onOverdue: { _ in alerts += 1 },
+            sleep: { _ in
+                looks += 1
+                if looks == 3 { settings.rootPath = b.root.path }
+                if looks == 4 { settings.backupPath = b.backups.path }
+                if looks == 5 { settings.rootPath = a.root.path }
+                if looks == 7 { settings.backupPath = a.backups.path }
+                if looks > 7 { throw CancellationError() }
+            }
+        )
+        #expect(checks == 6 && alerts == 2)
     }
 
     @MainActor
@@ -443,6 +524,7 @@ struct V2BackupTests {
         let run = LibraryBackupRun(), launch = Date()
         var hours = 0, runs = 0, alerts: [(hour: Int, text: String)] = [], last: Date? = launch.addingTimeInterval(-36 * 3600)
         await run.keepDaily(
+            settings: { settings },
             lastBackup: { last },
             backUp: {
                 runs += 1
