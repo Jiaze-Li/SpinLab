@@ -320,6 +320,8 @@ def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return "notVerified", f"the site requires sign-in or blocks access (HTTP {error.code})"
+        if error.code == 404:
+            return "notReadable", "topics.html answered HTTP 404 (run a whole-site publish to install the web page templates)"
         return "notReadable", f"topics.html answered HTTP {error.code}"
     except (urllib.error.URLError, OSError, ValueError) as error:
         return "notVerified", "The protected page could not be reached." if access else f"topics.html could not be reached ({redact(str(getattr(error, 'reason', error)))})"
