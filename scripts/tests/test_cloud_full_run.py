@@ -31,24 +31,6 @@ QUEUED = job("queued", None, 0)
 NO_MAC = job("completed", "cancelled", 0)
 
 
-class AreaTests(unittest.TestCase):
-    def needs(self, *paths):
-        with mock.patch.object(mod, "git", lambda *args: "\n".join(paths)):
-            return mod.needs_jacks_mac(HEAD)
-
-    def test_only_afm_code_needs_the_real_files(self):
-        self.assertFalse(self.needs("Sources/SpinLabApp/Library/Rows.swift", "docs/AFM.md", "Tests/SpinLabAppTests/HeatmapTests.swift"))
-        self.assertTrue(self.needs("docs/x.md", "Sources/SpinLabApp/Library/Assets/AFM/IBWReader.swift"))
-
-    def test_every_file_with_a_marked_test_needs_jacks_mac(self):
-        files = subprocess.run(["git", "grep", "-l", r"\.onJacksMac(", "--", "Tests"], cwd=ROOT,
-                               capture_output=True, text=True, check=True).stdout.split()
-        self.assertGreater(len(files), 1)
-        for path in files:
-            if not path.endswith("JacksMacTrait.swift"):
-                self.assertTrue(self.needs(path), path)
-
-
 class NextStepTests(unittest.TestCase):
     def test_steps(self):
         for expected, given in {
@@ -221,13 +203,12 @@ class RunTests(GitHubTestCase):
             self.run_it(github)
         self.assertEqual(github.sent, [])
 
-    def test_afm_code_is_refused_even_after_a_pass_at_github(self):
+    def test_afm_code_uses_github_runs_too(self):
         github = FakeGitHub([job()], existing=1)
-        with self.assertRaisesRegex(ValueError, "NOT VERIFIED until ./scripts/run_full_tests.sh --final"):
-            self.run_it(github, paths="Sources/AFM/Reader.swift")
+        self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 0)
         self.assertEqual(github.sent, [])
         with self.github(github, paths="Sources/AFM/Reader.swift"):
-            self.assertFalse(mod.SecondQueue(HEAD).look(start=False))
+            self.assertTrue(mod.SecondQueue(HEAD).look(start=False))
 
     def test_failure_fails_and_does_not_start_another(self):
         github = FakeGitHub([job(conclusion="failure")])
@@ -343,12 +324,10 @@ class AcceptanceTests(GitHubTestCase):
         self.assertEqual(self.run_it(FakeGitHub([]), needed=()), 1)
         self.assertIn("NOT VERIFIED", self.out.getvalue())
 
-    def test_afm_code_still_needs_the_real_files(self):
-        """The rest runs, but nothing at GitHub stands in for the full run on Jack's Mac."""
-        github = FakeGitHub([job()], suite=mod.RESEARCH, check=[self.check()])
-        self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 1)
-        self.assertEqual([d["inputs[filter]"] for d in github.did("/dispatches")], ["RESEARCH_E2E"])
-        self.assertIn("NOT VERIFIED until ./scripts/run_full_tests.sh --final", self.out.getvalue())
+    def test_afm_code_runs_both_suites_on_github_mac(self):
+        github = FakeGitHub([job()], suite=mod.BOTH, check=[self.check()])
+        self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 0)
+        self.assertEqual([d["inputs[filter]"] for d in github.did("/dispatches")], ["ALL+RESEARCH_E2E"])
 
     def test_the_minimum_check_list_says_what_is_needed(self):
         def needed(paths):
@@ -464,11 +443,11 @@ class SecondQueueTests(GitHubTestCase):
             self.assertFalse(self.polls(mod.SecondQueue(HEAD), 90))
         self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/rerun-failed-jobs")], [1, mod.MAX_ASKS - 1])
 
-    def test_afm_code_and_unpushed_commits_wait_for_this_mac_only(self):
-        for github, paths in ((FakeGitHub([]), "Sources/AFM/Reader.swift"), (FakeGitHub([], branch_head="c" * 40), "a.swift")):
-            with self.github(github, paths=paths):
-                self.assertFalse(self.polls(mod.SecondQueue(HEAD), 10))
-            self.assertEqual(github.sent, [])
+    def test_unpushed_commits_wait_for_this_mac_only(self):
+        github = FakeGitHub([], branch_head="c" * 40)
+        with self.github(github, paths="a.swift"):
+            self.assertFalse(self.polls(mod.SecondQueue(HEAD), 10))
+        self.assertEqual(github.sent, [])
 
     def test_a_github_problem_never_ends_the_wait(self):
         def broken(*_):
@@ -498,8 +477,6 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("--no-app", text)
         self.assertIn("SPINLAB_ON_GITHUB_MAC=1", text)
         self.assertIn(f"\n    name: {mod.JOB}\n", text)
-        trait = (ROOT / "Tests/SpinLabAppTests/Support/JacksMacTrait.swift").read_text()
-        self.assertTrue(re.search(r'\["SPINLAB_ON_GITHUB_MAC"\] == "1", "needs Jack\'s Mac: ', trait))
 
 
 if __name__ == "__main__":

@@ -404,6 +404,7 @@ def build_screening(out: Path, images: bool = True) -> None:
             spread = {h: 1 - min(scales[n][h]) / max(scales[n][h]) for h in (1, 2, 3)}
             matches.append({
                 "sampleUID": s["uid"], "sample": s["name"], "substrate": s["substrate"], "angles": 3, "anglesRepeated": 0,
+                **({"caveats": ["one temperature only"]} if n == 9 else {}),
                 "measurements": [{"at": "30 K, 2 mA, 17 Hz", "columns": [f"R_AHE {h}ω (Ω)" for h in (1, 2, 3)],
                                   "rows": [{"angle": a, "cells": c} for a, c in zip(("0°", "30°", "60°"), cells)], "figures": figures,
                                   "because": [f"flat(1w, 10%, HFE): yes, 1ω differs by {spread[1]:.1%} between angles"]

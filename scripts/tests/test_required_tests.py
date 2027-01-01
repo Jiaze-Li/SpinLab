@@ -111,10 +111,16 @@ class StateTests(RequiredTestsCase):
     def test_the_macs_part_of_python_is_a_test_of_its_own(self):
         phone = "Resources/WebLibraryTemplate/app.js"
         state = self.look(checks(python=True), linux={HEAD: ["success"]}, paths=phone)
-        self.assertEqual((state[mod.PYTHON], state[mod.PYTHON_MAC]), (mod.PASSED, mod.MISSING))
-        for test in (mod.PYTHON_MAC, mod.PYTHON):  # the second is the whole suite, run there without a review
-            state = self.look(checks(python=True), [note(test)], linux={HEAD: ["success"]}, paths=phone)
-            self.assertEqual(state[mod.PYTHON_MAC], mod.PASSED)
+        self.assertEqual((state[mod.PYTHON], state[mod.PYTHON_MAC]), (mod.PASSED, mod.UNNEEDED))
+        mac_file = "scripts/test_files.py"
+        state = self.look(checks(python=True), linux={HEAD: ["success"]}, paths=mac_file)
+        self.assertEqual((state[mod.PYTHON], state[mod.PYTHON_MAC]), (mod.PASSED, mod.UNNEEDED))
+        with mock.patch.object(mod.run_python_tests, "needed_on_mac", lambda _: ["test_example.py"]):
+            state = self.look(checks(python=True), linux={HEAD: ["success"]}, paths=mac_file)
+            self.assertEqual((state[mod.PYTHON], state[mod.PYTHON_MAC]), (mod.PASSED, mod.MISSING))
+            for test in (mod.PYTHON_MAC, mod.PYTHON):  # the second is the whole suite, run there without a review
+                state = self.look(checks(python=True), [note(test)], linux={HEAD: ["success"]}, paths=mac_file)
+                self.assertEqual(state[mod.PYTHON_MAC], mod.PASSED)
         self.assertEqual(self.look(checks(python=True), linux={HEAD: ["success"]})[mod.PYTHON_MAC], mod.UNNEEDED)
 
     def test_targeted_tests_need_a_record_and_check_scripts_do_not(self):
@@ -157,10 +163,10 @@ class RecordTests(RequiredTestsCase):
         self.assertEqual(self.full(note(mod.FULL, who="NONE")), mod.MISSING)
         self.assertEqual(self.full(note(mod.FULL, env="local-linux")), mod.MISSING)
 
-    def test_afm_code_passes_only_on_jacks_mac(self):
+    def test_afm_code_passes_on_github_mac(self):
         afm = {"paths": "Sources/AFM/Reader.swift"}
         green = {HEAD: [("Full Swift run", job())], BOTH_PRS: [("Full Swift run", job())]}
-        self.assertEqual(self.full(note(mod.FULL, BOTH_PRS, "github"), runs=green, **afm), mod.MISSING)
+        self.assertEqual(self.full(note(mod.FULL, BOTH_PRS, "github"), runs=green, **afm), mod.PASSED)
         self.assertEqual(self.full(note(mod.FULL, BOTH_PRS), **afm), mod.PASSED)
 
     def test_the_printed_record_is_the_one_that_is_read(self):

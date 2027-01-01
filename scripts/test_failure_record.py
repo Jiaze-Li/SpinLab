@@ -13,7 +13,7 @@ unusual and what was looked at and was normal. That is evidence, not a verdict: 
 points to the change under test or to a cause that nobody measures yet.
 
 Privacy: the log of a run on Jack's Mac at GitHub is public. There the message of a test that reads his real files
-(those in a file with `.onJacksMac`) is left out, and it stays in the file on his Mac. The home folder is always masked.
+(those in a file referencing `SPINLAB_REAL_AFM_FILES`) is left out, and it stays in the file on his Mac. The home folder is always masked.
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def real_file_tests() -> tuple[set[str], set[str]]:
     files, tests = set(), set()
     for path in (REPO / "Tests").rglob("*.swift"):
         text = path.read_text(encoding="utf-8", errors="replace")
-        if ".onJacksMac(" in text:
+        if "SPINLAB_REAL_AFM_FILES" in text:
             files.add(path.name)
             tests.update(re.findall(r'@Test\(\s*"(.+?)"', text))
             tests.update(f"{function}(" for function in re.findall(r"\bfunc (\w+)", text))

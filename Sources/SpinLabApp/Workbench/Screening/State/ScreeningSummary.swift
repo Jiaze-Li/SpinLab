@@ -18,6 +18,7 @@ struct ScreeningSummary: Codable, Sendable {
         var angles: Int
         var anglesRepeated: Int
         var conditions: [Condition]
+        var caveats: [String]?
     }
 
     struct Other: Codable, Sendable {
@@ -59,7 +60,7 @@ struct ScreeningSummary: Codable, Sendable {
                           ohmByAngle: rows.map { row in "\(row.angle): " + zip(harmonics, row.cells).map { "\($0)ω \($1)" }.joined(separator: ", ") },
                           figures: group.figures.map { folder.appending(path: $0).path }
                       )
-                  })
+                  }, caveats: match.caveats)
         }
         func others(_ results: [ScreeningSampleResult]) -> [Other] {
             results.map { Other(sample: $0.sample, sampleUID: $0.sampleUID, because: $0.because) }

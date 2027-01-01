@@ -31,9 +31,8 @@ After a failed run (state in .build/spinlab-full-run.json, so per worktree):
 SPINLAB_TEST_ALL_CHUNKS=1 ignores the earlier run.
 
 Skipped tests are never silent. The end of the run names each one and why (NOT_RUN), unless the reason is
-a SPINLAB_ setting that turns the test on. On a GitHub Mac (SPINLAB_ON_GITHUB_MAC=1,
-Tests/SpinLabAppTests/Support/JacksMacTrait.swift) only a test marked `.onJacksMac` may be skipped; any other
-fails the run.
+a SPINLAB_ setting that turns the test on. On a GitHub Mac (SPINLAB_ON_GITHUB_MAC=1) no other skipped test is
+allowed; any non-opt-in skip fails the run.
 
 For each failed test the run prints the record of that moment (scripts/test_failure_record.py), after the lines that
 name the failures.
@@ -194,15 +193,15 @@ def skipped_tests(log: str) -> list[list[str]]:
 
 
 def report_skipped(skipped: list[list[str]], on_github: bool) -> int:
-    """Name the tests that did not run. Non-zero when a GitHub Mac skipped one that is not marked for Jack's Mac."""
+    """Name the tests that did not run. Non-zero when a GitHub Mac skipped a test that is not SPINLAB_ opt-in."""
     named = [s for s in skipped if "SPINLAB_" not in s[1]]
     if len(named) < len(skipped):
         print(f"[tests] {len(skipped) - len(named)} opt-in tests skipped: their SPINLAB_ setting is not set", flush=True)
     for name, why in named:
         print(f"[tests] {NOT_RUN}{name} ({why})", flush=True)
-    unmarked = [name for name, why in named if not why.startswith("needs Jack's Mac: ")]
-    if on_github and unmarked:
-        print(f"[tests] ERROR: skipped on a GitHub Mac without `.onJacksMac`: {'; '.join(unmarked)}", flush=True)
+    if on_github and named:
+        unmarked = [name for name, _ in named]
+        print(f"[tests] ERROR: skipped on a GitHub Mac without a SPINLAB_ opt-in gate: {'; '.join(unmarked)}", flush=True)
         return 1
     return 0
 

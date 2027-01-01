@@ -4,8 +4,8 @@ SpinLab is split into three repositories with deliberately different responsibil
 
 | Repository | Primary role | Data ownership | Deployment relationship |
 |---|---|---|---|
-| `SpinLab` (this repository) | Native macOS research app; source of truth for the desktop app and for the Web Library templates and exporter | Local experiment data and workflow state | Primary development repository |
-| `SpinLab-Web-Library` | Publishes selected owner data, and queues phone write-backs for the desktop | Generated static publication snapshot; pending phone operations | `public/` is generated and pushed from `SpinLab`, then deployed by Cloudflare Pages |
+| `SpinLab` (this repository) | Native macOS research app; source of truth for the desktop app, Web Library templates/exporter, and Cloudflare Pages backend (`Resources/WebLibraryBackend/`) | Local experiment data and workflow state | Primary development repository |
+| `SpinLab-Web-Library` | Deployment repo holding `wrangler.toml`, generated static publication snapshot, and phone write-back queue | Deployment config and generated `public/` snapshot; pending phone operations in Cloudflare D1/R2 | `public/` is generated and pushed from `SpinLab`, then deployed by Cloudflare Pages |
 | `SpinLab-Web-Tools` | Browser analysis tools for users' own data | User-supplied data processed in the browser | Independent deployment |
 
 ## SpinLab
@@ -20,7 +20,7 @@ The publication target for selected SpinLab Library data, intended for the owner
 SpinLab Library --export_static_library.py--> SpinLab-Web-Library/public --git push--> Cloudflare Pages
 ```
 
-Its Cloudflare Pages Functions also hold the phone write-back queue: the phone pages submit operations to `POST /api/ops`, and the desktop picks them up from `GET /api/desktop/ops`.
+Its Cloudflare Pages Functions (source in `SpinLab/Resources/WebLibraryBackend/`, deployment config `wrangler.toml` in `SpinLab-Web-Library`) also hold the phone write-back queue: the phone pages submit operations to `POST /api/ops`, and the desktop picks them up from `GET /api/desktop/ops`.
 
 ## SpinLab-Web-Tools
 

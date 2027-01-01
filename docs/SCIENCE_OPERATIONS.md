@@ -11,15 +11,16 @@ How an AI agent (Claude, Codex, AGY or another) answers a research question abou
   --where 'flat(1w) and (varies(2w) or varies(3w))'
 ```
 
-This asks for Samples whose 1ω AHE is about the same at every angle while 2ω or 3ω is not.
+This asks for Samples whose 1ω AHE is about the same at every angle while 2ω or 3ω is not. For the same question with poor loops, noise and missing values already weighed, use `higheronly(2w, 3w)`.
 
 1. **Write the question with the conditions there are:**
    - `flat(1w, 10%)`: R_AHE differs by at most 10% between the angles (10% when no limit is written).
    - `varies(3w, 30%)`: R_AHE differs by at least 30% between the angles (30% when no limit is written).
    - `above(1w, 0.1)`, `below(1w, 0.1)`: R_AHE of some device is larger, smaller than 0.1 Ω in magnitude.
+   - `higheronly(2w, 3w)`: R_AHE of 2ω or 3ω depends on the angle while that of 1ω does not. Both HFE and WA have to say so, and only closed loops clear of noise count. What is too poor to show it is a no; cannot be judged is left for a second angle or a 1ω that was not measured. Its matches carry `caveats` (one temperature only, weak evidence): report them.
    - Join them with `and`, `or`, `not` and parentheses. Add `WA` to use the window average instead of HFE. A wrong word prints this list.
 2. **If a condition is missing** (an n-fold symmetry, the substrate, another measurement type), say which one and stop. Do not stand in for it: no reading of figures, record files, the database, `raw-plots table` or `analyze extract` to make a list, and no script. A new condition is a change of SpinLab.
-3. **Report the run.** Give the run id, the conditions with their limits, the matches with their numbers, the Samples that cannot be judged with the reason, and the `page` to open. Never add, drop or reorder a Sample. A Sample the researcher misses in the list is explained by its line in the run, not by a look at its figures.
+3. **Report the run.** Give the run id, the conditions with their limits, the matches with their numbers, the Samples that cannot be judged with the reason, and the `page` to open. Never add, drop or reorder a Sample. A Sample the researcher misses in the list is explained by its line in the run, not by a look at its figures. Where the researcher judges a Sample differently from its figures, name it apart from the run's list with the reason.
 4. **`--run <id>`** asks a saved run again: `same`, or `changed` with the Datasets and Samples that differ.
 
 ### A Screening Task of a Topic

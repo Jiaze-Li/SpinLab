@@ -5,14 +5,14 @@
 // THE TEMPLATE of a screening result is this file (looks: "Screening results" in topics.css). It only reads, so it can be
 // changed or replaced without touching storage, the engine or the approval. Keep three names, which topics.js calls:
 // `screeningSection(loaded)`, the section of the topic page; `screeningReport(ctx, update)`, the body of a result's page;
-// `screeningMeta` and `screeningBadge`, its head. After a change raise the page version as templates.py says, or the
-// site keeps the old file. To see it: docs/WEB_LIBRARY.md, Checks.
+// `screeningMeta` and `screeningBadge`, its head. A change reaches the site with the next publish
+// of the whole site, not with that of a topic. To see it: docs/WEB_LIBRARY.md, Checks.
 //
 // What it can use. `update.data.screening` (ResearchScreening.swift):
 //   task, question                       the label and the researcher's words
 //   conditions[], comparedWithin         the conditions with their limits, and what counts as measured alike
 //   rounds[]                             conditions, reason, at, matches[] (names), cannotJudge, nonMatches (numbers)
-//   matches[]                            sampleUID, sample, substrate, angles, anglesRepeated, measurements[]:
+//   matches[]                            sampleUID, sample, substrate, angles, anglesRepeated, caveats[], measurements[]:
 //                                        at, because[], columns[], rows[] {angle, cells[]}, figures[] (figure ids)
 //   cannotJudge[] {sampleUID, sample, because[]}, nonMatches (a number), notes[]
 // `update.data`: createdAt, planRevision, samples[] (webSampleID links to the Library), figures[] (image, data, caption,
@@ -100,7 +100,7 @@
             ${r.reason ? `<br>Changed because: ${esc(r.reason)}` : ""}${list(r.matches).length ? `<br><span class="rs-muted">${list(r.matches).map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ol></details></section>
       <section aria-labelledby="match-h" data-section="matches"><h2 id="match-h">Matches (${list(s.matches).length})</h2>
         ${list(s.matches).map((m) => `<article class="rs-screen-match" data-sample="${esc(m.sampleUID)}"><h3>${R.sampleChip(samples.find((x) => x.uid === m.sampleUID) || { uid: m.sampleUID, name: m.sample })}</h3>
-          <p class="rs-card-meta">${esc(m.substrate)} · ${count(Number(m.angles) || 0, "angle")}, ${Number(m.anglesRepeated) || 0} measured more than once</p>
+          <p class="rs-card-meta">${esc(m.substrate)} · ${count(Number(m.angles) || 0, "angle")}, ${Number(m.anglesRepeated) || 0} measured more than once${list(m.caveats).map((c) => ` · ${esc(c)}`).join("")}</p>
           ${list(m.measurements).map((x) => measurement(ctx, update, x)).join("")}</article>`).join("") || `<p class="rs-empty">No Sample matches.</p>`}</section>
       <section aria-labelledby="unsure-h" data-section="cannot-judge"><h2 id="unsure-h">Cannot be judged (${list(s.cannotJudge).length})</h2>
         ${list(s.cannotJudge).length ? `<ul class="rs-limits">${s.cannotJudge.map((o) => `<li><strong>${esc(o.sample)}</strong>: ${list(o.because).map(esc).join("; ")}</li>`).join("")}</ul>` : `<p class="rs-muted">None.</p>`}

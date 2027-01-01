@@ -8,9 +8,8 @@ on the same commit it goes on with the run that exists, so a session that was cu
 - Without Swift: run().
 - On Jack's Mac, while another task holds it: SecondQueue. The run waits for a GitHub Mac as well, and
   whichever comes first does it. The other one is given up.
-- A few tests read real AFM files that only Jack's Mac has (Tests/SpinLabAppTests/Support/JacksMacTrait.swift). A
-  change to AFM code therefore passes only with a full run started there; run() refuses it. Any other change does
-  not need them, and a GitHub Mac names them as not run.
+- Real-file AFM tests are opt-in (`SPINLAB_REAL_AFM_FILES=1`) and covered by synthetic tests on every Mac, so
+  run() and acceptance() can run full Swift suites on GitHub Macs for every area including AFM.
 
     python3 scripts/cloud_full_run.py acceptance
 
@@ -53,12 +52,8 @@ SWIFT = Suite("Full Swift run", "ALL")
 RESEARCH = Suite("Research end-to-end", "RESEARCH_E2E")
 BOTH = Suite("Full Swift run and research end-to-end", "ALL+RESEARCH_E2E")  # at the same time on one Mac
 JOB = "Cloud Test"  # the job that builds and runs Swift tests
-# What the `.onJacksMac` tests check.
-MAC_AREAS = re.compile(r"^(Sources|Tests)/.*(AFM|IBW)")
 CHECK_WORKFLOW = "actions/workflows/controls-contract-guard.yml"
 CHECK_JOB = "Controls Contract checks (GitHub Mac)"
-AFM_REFUSAL = ("This changes AFM code, whose tests read real files that only Jack's Mac has, so a GitHub Mac cannot "
-               "pass it. NOT VERIFIED until ./scripts/run_full_tests.sh --final has passed for this commit on his Mac.")
 POLL = 10
 ASK_AGAIN = 60  # a Mac comes within seconds of a look or not at that look
 MAX_ASKS = 40  # about an hour; GitHub allows 50 attempts of a run
@@ -70,10 +65,6 @@ def git(*args: str) -> str:
 
 def changed_files(head: str, base: str | None = None) -> list[str]:
     return git("diff", "--name-only", "--no-renames", base or git("merge-base", "origin/main", head), head).splitlines()
-
-
-def needs_jacks_mac(head: str, base: str | None = None) -> bool:
-    return any(map(MAC_AREAS.search, changed_files(head, base)))
 
 
 def next_step(job: dict | None) -> str:
@@ -106,9 +97,8 @@ def runs_of(head: str) -> list[dict]:
 
 
 def full_runs(head: str, suite: Suite = SWIFT) -> list[dict]:
-    """The runs of this commit at GitHub that count, newest first: no full Swift run for AFM code. A run of both
-    suites counts for each."""
-    return [] if suite is not RESEARCH and needs_jacks_mac(head) else suite_runs(head, suite)
+    """The runs of this commit at GitHub that count, newest first. A run of both suites counts for each."""
+    return suite_runs(head, suite)
 
 
 def suite_runs(head: str, suite: Suite) -> list[dict]:
@@ -200,8 +190,6 @@ def every_check_passed(lines: list[str]) -> bool:
 
 def run(head: str, suite: Suite = SWIFT) -> int:
     """The whole run for a session that cannot do it itself."""
-    if suite is SWIFT and needs_jacks_mac(head):
-        raise ValueError(AFM_REFUSAL)
     known = full_runs(head, suite)
     return follow(head, known[0] if known else start(head, suite), suite)
 
@@ -293,10 +281,6 @@ def minimum_checks(head: str, base: str | None = None) -> list:
 def acceptance(head: str, needed: list[Suite]) -> int:
     """Everything this commit needs from GitHub's Macs."""
     status, runs = 0, []
-    if SWIFT in needed and needs_jacks_mac(head):
-        status = 1
-        print(f"[tests] {AFM_REFUSAL}", flush=True)
-        needed = [suite for suite in needed if suite is not SWIFT]
     if len(needed) == 2 and not any(full_runs(head, suite) for suite in needed):
         needed = [BOTH]
     checks = ci_mac.api(f"{CHECK_WORKFLOW}/runs?event=pull_request&head_sha={head}&per_page=100")["workflow_runs"]
@@ -366,7 +350,7 @@ class SecondQueue:
                     return True
                 if start and not self.started:
                     self.started = True
-                    self.branch = None if needs_jacks_mac(self.head) else pushed_branch(self.head)
+                    self.branch = pushed_branch(self.head)
                     if self.branch:
                         if self.current is None:
                             dispatch(self.branch)

@@ -116,11 +116,10 @@ def at_github(test: str, commit: str) -> list[Result]:
 
 def look(test: str, base: str, head: str, notes: list[dict]) -> Result:
     """The state of one required test."""
-    only_his_mac = test == FULL and cloud.needs_jacks_mac(head, base)
     found = []
     for kind in (test, *COVERED_BY.get(test, ())):
-        # GitHub's pass does not count for AFM code, nor its Linux part of the Python suite for the Mac's part.
-        github_counts = not only_his_mac and not (kind == PYTHON and test == PYTHON_MAC)
+        # GitHub's Linux part of the Python suite does not count for the Mac's part.
+        github_counts = not (kind == PYTHON and test == PYTHON_MAC)
         if github_counts:
             found += at_github(kind, head)
         for note in (n for n in notes if n["test"] == kind):
@@ -141,8 +140,6 @@ def look(test: str, base: str, head: str, notes: list[dict]) -> Result:
             failed = next((r for r in found if r.state == FAILED), None)
             also = f"；另有一次失败，要先归类：{failed.detail}" if state == PASSED and failed else ""
             return Result(test, state, hit.detail + also)
-    if only_his_mac:
-        return Result(test, MISSING, "改了 AFM 代码，只认 Jack 的 Mac 上的全量，没有它的记录")
     if test == PYTHON:
         return Result(test, NOT_RUN, "GitHub 没有这个提交的结果")
     return Result(test, MISSING, "没有 GitHub 结果，也没有本机或联合验收的记录")

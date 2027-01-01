@@ -85,7 +85,7 @@ extension ScreeningTaskRounds {
             task: task.label, question: task.question, conditions: report.conditions, comparedWithin: report.comparedWithin, rounds: rounds.map(\.shown),
             matches: report.matches.map { match in
                 .init(sampleUID: match.sampleUID, sample: match.sample, substrate: match.substrate, angles: match.angles, anglesRepeated: match.anglesRepeated,
-                      measurements: match.groups.filter { $0.verdict == .yes }.map { Self.measurement($0, figures: figures.filter { $0.sampleUID == match.sampleUID }) })
+                      caveats: match.caveats, measurements: match.groups.filter { $0.verdict == .yes }.map { Self.measurement($0, figures: figures.filter { $0.sampleUID == match.sampleUID }) })
             },
             cannotJudge: report.cannotJudge.map { .init(sampleUID: $0.sampleUID, sample: $0.sample, because: $0.because) },
             nonMatches: report.nonMatches.count, notes: report.notes, measured: measured

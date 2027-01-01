@@ -35,6 +35,20 @@ struct ResearchTopicSyncTests {
             try ResearchTopicPublishTests.runGit(["clone", "-q", remote.path, web.path], in: root)
             try ResearchTopicPublishTests.runGit(["checkout", "-q", "-B", "main"], in: web)
             try Data("hello".utf8).write(to: web.appending(path: "index.html"))
+            let repoRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            let seedExport = Process()
+            seedExport.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            seedExport.arguments = [
+                "python3",
+                repoRoot.appending(path: "scripts/export_static_library.py").path,
+                "--output-dir", web.appending(path: "public").path,
+                "--template-dir", repoRoot.appending(path: "Resources/WebLibraryTemplate").path,
+            ]
+            try seedExport.run()
+            seedExport.waitUntilExit()
+            guard seedExport.terminationStatus == 0 else {
+                throw AppError.validation("Failed to seed web templates for LocalSite (exit \(seedExport.terminationStatus)).")
+            }
             try ResearchTopicPublishTests.runGit(["add", "-A"], in: web)
             try ResearchTopicPublishTests.runGit(["commit", "-q", "-m", "Seed"], in: web)
             try ResearchTopicPublishTests.runGit(["push", "-q", "-u", "origin", "main"], in: web)

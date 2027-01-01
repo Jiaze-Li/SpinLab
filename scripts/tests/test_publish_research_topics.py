@@ -511,15 +511,15 @@ def test_the_whole_publish_works_before_after_and_alongside_a_topic_publish(worl
 
 
 def test_the_whole_publish_leaves_staged_research_files_alone(world: World) -> None:
+    """Whole-site publish works in the shared private clone and ignores staged research files in the checkout."""
     library = _library_with(world, 1)
     (world.web / "public" / "research").mkdir(exist_ok=True)
     (world.web / "public" / "research" / "mine.json").write_text("{}", encoding="utf-8")
     git("add", "public/research/mine.json", cwd=world.web)
-    refused = _whole_publish(world, library)
-    assert refused.returncode == 1 and "staged" in refused.stdout + refused.stderr
-    git("reset", "-q", "public/research/mine.json", cwd=world.web)
-    assert _whole_publish(world, library).returncode == 0
+    published = _whole_publish(world, library)
+    assert published.returncode == 0, published.stdout + published.stderr
     assert "public/research/mine.json" not in world.remote_files()
+    assert "public/research/mine.json" in git("diff", "--cached", "--name-only", cwd=world.web).split()
 
 
 # --- the returned links in real headless Chrome --------------------------------------------------------------------
@@ -612,48 +612,27 @@ def _stage_with_real_png(world: World, topic: str, update_id: str, featured: boo
     return stage
 
 
-def test_standalone_page_upgrade_missing_and_legacy_touches_only_page_files(world: World) -> None:
-    """Acceptances 2 & 3: missing or legacy topics.html is upgraded alone without touching data/index/phone write-back or existing sw.js/_headers."""
-    from web_library_export.templates import RESEARCH_PAGE_FILES  # noqa: E402
-
-    # Remove topics.html and topics.js; plant sentinel files in index.html, data/, phone write-back, sw.js and _headers.
+def test_topic_publish_never_touches_page_templates_outside_research(world: World) -> None:
+    """Topic publishing only writes public/research/index.json and public/research/<topic>/."""
     (world.web / "public" / "topics.html").unlink()
     (world.web / "public" / "topics.js").unlink()
     index_before = (world.web / "public" / "index.html").read_text(encoding="utf-8")
-    sw_before = (world.web / "public" / "sw.js").read_text(encoding="utf-8")
-    headers_before = (world.web / "public" / "_headers").read_text(encoding="utf-8")
     (world.web / "public" / "data" / "sentinel.json").write_text('{"keep":true}', encoding="utf-8")
-    (world.web / "functions" / "api").mkdir(parents=True, exist_ok=True)
-    (world.web / "functions" / "api" / "ops.js").write_text("// phone write-back", encoding="utf-8")
     _commit_and_push_web(world, "Simulate site missing research pages")
-
-    before_data = world.remote_text("public/data/sentinel.json")
-    before_ops = world.remote_text("functions/api/ops.js")
     before_head = world.remote_head()
 
     result = world.publish(B, world.stage(B))
     assert result["state"] == "pageVerified", result
-    assert result["pageUpgrade"]["state"] == "upgraded", result["pageUpgrade"]
-    assert "public/topics.html" in result["pageUpgrade"]["changedFiles"]
-    assert "public/topics.js" in result["pageUpgrade"]["changedFiles"]
-    assert "public/sw.js" not in result["pageUpgrade"]["changedFiles"]
-    assert "public/_headers" not in result["pageUpgrade"]["changedFiles"]
-    assert "public/topics.html" not in result["pageFilesBefore"]
-    assert "public/topics.html" in result["pageFilesAfter"]
+    assert "pageUpgrade" not in result
     changed = git("diff", "--name-only", before_head, world.remote_head(), cwd=world.remote).split()
-    allowed = {f"public/{name}" for name in RESEARCH_PAGE_FILES}
-    for path in changed:
-        assert path in allowed or path == "public/research/index.json" or path.startswith(f"public/research/{B}/"), path
+    assert changed and all(
+        path == "public/research/index.json" or path.startswith(f"public/research/{B}/")
+        for path in changed
+    ), changed
+    assert "public/topics.html" not in world.remote_files()
+    assert "public/topics.js" not in world.remote_files()
     assert world.remote_text("public/index.html") == index_before
-    assert world.remote_text("public/sw.js") == sw_before
-    assert world.remote_text("public/_headers") == headers_before
-    assert world.remote_text("public/data/sentinel.json") == before_data
-    assert world.remote_text("functions/api/ops.js") == before_ops
-    assert result["checkedWhere"]["realPhone"] == "notVerified"
-    if page_check.find_chrome() and shutil.which("node"):
-        assert result["checkedWhere"]["isolatedSite"] == "checked"
-    else:
-        assert result["checkedWhere"]["isolatedSite"] == "notRun"
+    assert world.remote_text("public/data/sentinel.json") == '{"keep":true}'
 
 
 def test_page_check_finds_node_with_the_path_of_an_app_opened_from_the_dock(tmp_path, monkeypatch) -> None:
@@ -682,63 +661,6 @@ def test_page_check_finds_node_with_the_path_of_an_app_opened_from_the_dock(tmp_
     status, _, _, ran_chrome = publish.verify_page_readable("http://127.0.0.1:1", "top_a", "upd_a", b"{}", 0, 1)
     assert (status, ran_chrome) == ("readable", True)
     assert install(on_path) == publish.find_node()
-
-
-def test_research_page_version_and_template_digest_stay_in_sync() -> None:
-    """Guard against changing research web page templates without updating RESEARCH_PAGE_VERSION / digest."""
-    from web_library_export.templates import (  # noqa: E402
-        RESEARCH_PAGE_FILES,
-        RESEARCH_PAGE_TEMPLATE_DIGEST,
-        RESEARCH_PAGE_VERSION,
-        parse_research_page_version,
-        web_library_template_dir,
-    )
-
-    template_dir = web_library_template_dir()
-    meta_version = parse_research_page_version((template_dir / "topics.html").read_text(encoding="utf-8"))
-    assert meta_version == RESEARCH_PAGE_VERSION, (
-        f"Resources/WebLibraryTemplate/topics.html declares spinlab-research-page-version={meta_version}, "
-        f"but scripts/web_library_export/templates.py has RESEARCH_PAGE_VERSION={RESEARCH_PAGE_VERSION}. "
-        "Keep both equal."
-    )
-    digest = hashlib.sha256()
-    for name in sorted(RESEARCH_PAGE_FILES):
-        digest.update(name.encode("utf-8") + b"\0")
-        digest.update((template_dir / name).read_bytes() + b"\0")
-    actual = digest.hexdigest()
-    assert actual == RESEARCH_PAGE_TEMPLATE_DIGEST, (
-        f"Research page template files changed (digest {actual} != recorded {RESEARCH_PAGE_TEMPLATE_DIGEST}). "
-        "If the change is breaking or adds a required capability, raise RESEARCH_PAGE_VERSION in "
-        "scripts/web_library_export/templates.py AND <meta name='spinlab-research-page-version'> in "
-        "Resources/WebLibraryTemplate/topics.html, then update RESEARCH_PAGE_TEMPLATE_DIGEST. "
-        "If non-breaking, verify compatibility and update RESEARCH_PAGE_TEMPLATE_DIGEST."
-    )
-
-
-def test_page_upgrade_preserves_existing_sw_js_and_headers_and_writes_missing(world: World) -> None:
-    """Existing sw.js and _headers are never overwritten by a topic publish; missing ones are created."""
-    old_sw = '// pre-topic sw\nconst CACHE_NAME = "spinlab-shell-old";\n'
-    old_headers = "/*\n  X-Old: 1\n"
-    (world.web / "public" / "topics.html").unlink()
-    (world.web / "public" / "sw.js").write_text(old_sw, encoding="utf-8")
-    (world.web / "public" / "_headers").write_text(old_headers, encoding="utf-8")
-    _commit_and_push_web(world, "Pre-topic sw.js and _headers")
-    res = world.publish(B, world.stage(B))
-    assert res["pageUpgrade"]["state"] == "upgraded"
-    assert world.remote_text("public/sw.js") == old_sw
-    assert world.remote_text("public/_headers") == old_headers
-    assert "public/sw.js" not in res["changedFiles"]
-    assert "public/_headers" not in res["changedFiles"]
-
-    # When sw.js and _headers are absent entirely, they are created.
-    git("pull", "-q", "--ff-only", "origin", "main", cwd=world.web)
-    (world.web / "public" / "sw.js").unlink()
-    (world.web / "public" / "_headers").unlink()
-    _commit_and_push_web(world, "Remove sw.js and _headers")
-    res_missing = world.publish(A, world.stage(A, upto=1))
-    assert res_missing["pageUpgrade"]["state"] == "upgraded"
-    assert "public/sw.js" in res_missing["changedFiles"]
-    assert "public/_headers" in res_missing["changedFiles"]
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: no headless browser or node")
@@ -839,49 +761,6 @@ def test_a_chrome_that_does_not_start_is_not_verified_and_says_why(tmp_path, mon
     status, reason = _check_page_with_chrome(tmp_path, monkeypatch, "echo 'no usable display' >&2\nexit 7\n")
     assert status == "notVerified"
     assert "did not start" in reason and "code 7" in reason and "no usable display" in reason
-
-
-def test_topic_publish_upgrades_existing_v1_navigation(world: World) -> None:
-    from web_library_export.templates import RESEARCH_PAGE_VERSION
-
-    page = world.web / "public" / "topics.html"
-    page.write_text(page.read_text().replace(f'page-version" content="{RESEARCH_PAGE_VERSION}"',
-                                             'page-version" content="1"'))
-    (page.parent / "site-nav.js").write_text("// old navigation")
-    _commit_and_push_web(world, "Complete v1 site")
-    before = world.remote_text("public/data/library.json")
-    result = world.publish(B, world.stage(B))
-    assert result["pageUpgrade"]["state"] == "upgraded"
-    assert result["pageUpgrade"]["siteVersion"] == 1
-    assert "view=library" in world.remote_text("public/site-nav.js")
-    assert world.remote_text("public/data/library.json") == before
-
-
-def test_no_downgrade_when_site_has_newer_pages(world: World) -> None:
-    """Acceptance 3: an older SpinLab never replaces pages whose version meta is higher."""
-    from web_library_export.templates import RESEARCH_PAGE_VERSION
-
-    newer_html = (world.web / "public" / "topics.html").read_text(encoding="utf-8").replace(
-        f'content="{RESEARCH_PAGE_VERSION}"', 'content="99"', 1
-    )
-    assert 'content="99"' in newer_html
-    (world.web / "public" / "topics.html").write_text(newer_html, encoding="utf-8")
-    _commit_and_push_web(world, "Simulate newer research pages")
-    result = world.publish(B, world.stage(B))
-    assert result["pageUpgrade"]["state"] == "skippedNewer", result["pageUpgrade"]
-    assert result["pageUpgrade"]["siteVersion"] == 99
-    assert result["pageUpgrade"]["changedFiles"] == []
-    assert world.remote_text("public/topics.html") == newer_html
-
-
-def test_skip_page_upgrade_states_outside_scope_gap(world: World) -> None:
-    """Acceptance 2: when page upgrade is disallowed, missing pages are not written and the gap is stated."""
-    (world.web / "public" / "topics.html").unlink()
-    _commit_and_push_web(world, "Remove topics.html")
-    result = world.publish(B, world.stage(B), extra_args=["--skip-page-upgrade"], verify=1.0)
-    assert result["pageUpgrade"]["state"] == "outsideScope", result["pageUpgrade"]
-    assert "public/topics.html" not in world.remote_files()
-    assert result["pageReadable"] == "notReadable"
 
 
 def test_page_readability_cases_sign_in_cache_blank_missing_script_missing_figure_zero_figure_slow_and_repeat(world: World) -> None:

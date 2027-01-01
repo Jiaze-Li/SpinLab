@@ -95,7 +95,11 @@ struct ScreeningTaskTests {
         #expect(try w.show().updates.count == after.updates.count)
 
         // New data: the stored result says so, and a result shown before the data changed cannot be approved.
-        #expect(try w.screen("flat(1w) and varies(3w)").round == 1, "a new list after publishing")
+        let usable = try w.screen("higheronly(2w, 3w)")
+        #expect(usable.round == 1, "a new list after publishing")
+        #expect(usable.result.matches.first?.caveats == ["one temperature only"], "\(usable.result.matches)")
+        let weighed = try ScreeningRun.run(question: "higheronly(2w, 3w)", sampleUIDs: [], rootURL: w.root, service: w.w.e.service)
+        #expect(rounds.published(weighed, figures: [], measured: []).matches.first?.caveats == ["one temperature only"])
         _ = try T().add(w.w.e, device: "90deg", csv: T.csv(salt: 9))
         #expect(throws: (any Error).self) { try w.approve() }
         let later = try w.show()

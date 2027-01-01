@@ -16,6 +16,8 @@ template_dir="${SPINLAB_WEB_TEMPLATE_DIR:-}"
 schema_path="${SPINLAB_NEW_SAMPLE_SCHEMA_PATH:-}"
 harness_path="${SPINLAB_PAGE_CHECK_HARNESS_PATH:-}"
 rules_book_dir="${SPINLAB_RULES_BOOK_DIR:-}"
+work_dir="${SPINLAB_PUBLISH_WORK_DIR:-$HOME/Library/Application Support/SpinLab/research-publish/work}"
+stage_dir=""
 # Fingerprint of a held set of removals that a person agreed to publish (printed in the HELD line).
 allow_removals=""
 skip_data_export=0
@@ -45,6 +47,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --rules-book-dir)
             rules_book_dir="${2:-}"
+            shift 2
+            ;;
+        --work-dir)
+            work_dir="${2:-}"
+            shift 2
+            ;;
+        --stage-dir)
+            stage_dir="${2:-}"
             shift 2
             ;;
         --allow-removals)
@@ -115,12 +125,15 @@ if [[ ! -d "$web_repo/.git" ]]; then
     exit 1
 fi
 
-if git -C "$web_repo" rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
-    log "Conflict: an unfinished merge is waiting in $web_repo; resolve it there and publish again."
-    exit 1
+cleanup_stage=""
+if [[ -n "$stage_dir" ]]; then
+    export_output_dir="$stage_dir"
+else
+    export_output_dir="$(mktemp -d "${TMPDIR:-/tmp}/spinlab-web-stage.XXXXXXXX")"
+    cleanup_stage="$export_output_dir"
+    trap 'if [[ -n "$cleanup_stage" ]]; then rm -rf "$cleanup_stage"; fi' EXIT
 fi
-
-export_output_dir="$web_repo/public"
+mkdir -p "$export_output_dir"
 
 if [[ $skip_data_export -eq 0 ]]; then
     if [[ -z "$spinlab_bin" ]]; then
@@ -147,6 +160,15 @@ if [[ $skip_data_export -eq 0 ]]; then
     fi
     log "Exporting static library data with SpinLab..."
     "$spinlab_bin" "${swift_export_args[@]}"
+elif [[ -n "$cleanup_stage" && -d "$web_repo/public" ]]; then
+    # Backward-compatible standalone/test callers that pre-seeded <web_repo>/public without --stage-dir:
+    # copy into the temporary stage without modifying <web_repo>.
+    for entry in "$web_repo/public"/* "$web_repo/public"/.[!.]* "$web_repo/public"/..?*; do
+        [[ -e "$entry" ]] || continue
+        name="$(basename "$entry")"
+        [[ "$name" == "research" ]] && continue
+        cp -R "$entry" "$export_output_dir/$name"
+    done
 fi
 
 log "Copying Web Library templates..."
@@ -177,60 +199,8 @@ elif [[ $page_check_status -ne 0 ]]; then
     exit "$page_check_status"
 fi
 
-log "Checking web snapshot changes..."
-change_check_status=0
-python3 "$publish_root/scripts/check_web_library_changes.py" \
-    --repo-dir "$web_repo" --allow-removals "$allow_removals" || change_check_status=$?
-case $change_check_status in
-    0) exit 0 ;;
-    10) ;;
-    5)
-        log "Held: content that is on the web page would disappear; nothing was committed or pushed."
-        exit 5
-        ;;
-    *) exit "$change_check_status" ;;
-esac
-
-cd "$web_repo"
-
-if ! git diff --cached --quiet -- . ':(exclude)public'; then
-    log "Conflict: unrelated staged changes exist in $web_repo; nothing was published."
-    exit 1
-fi
-
-if ! git diff --cached --quiet -- public/research; then
-    log "Conflict: files under public/research are staged in $web_repo; research topics are published on their own."
-    exit 1
-fi
-
-log "Publishing changes from public/ (research topics are published separately and stay out of this commit)..."
-git add -- public ':(exclude)public/research'
-# Nothing is staged when an earlier publish committed this snapshot and could not push it.
-if ! git diff --cached --quiet; then
-    git commit -m "Update SpinLab web snapshot"
-fi
-
-# Research topics are pushed by their own scoped publish, which works in a private clone, so the remote may have moved
-# since this checkout last fetched. Take its new commits in (never a forced push) and push again, a few times at most.
-# Giving up here is not silent: SpinLab reads a failure after "Publishing changes" as an update that was not sent, shows
-# it on the Publish page, tries again and notifies when it lasts a day (WebPublishHold, kind publish).
-attempt=1
-until git push; do
-    if [[ $attempt -ge 3 ]]; then
-        log "Push was rejected $attempt times; the snapshot is committed here and will be pushed by the next publish."
-        exit 1
-    fi
-    attempt=$((attempt + 1))
-    log "The remote has new commits (for example a research topic); merging them in and pushing again..."
-    if ! git fetch; then
-        log "The remote cannot be reached; the snapshot is committed here and will be pushed by the next publish."
-        exit 1
-    fi
-    if ! git merge --no-edit '@{upstream}'; then
-        log "Conflict: could not merge the remote's new commits; nothing was forced. Resolve it in $web_repo and publish again."
-        exit 1
-    fi
-done
-
-log "Cloudflare Pages will redeploy automatically."
-log "Site: https://spinlab-web-library.pages.dev"
+python3 "$publish_root/scripts/web_library_export/publish_transport.py" publish-site \
+    --web-repo "$web_repo" \
+    --stage-dir "$export_output_dir" \
+    --work-dir "$work_dir" \
+    --allow-removals "$allow_removals"

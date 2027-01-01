@@ -30,8 +30,10 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 | Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or a GitHub Mac ([Full run on a GitHub Mac](#full-run-on-a-github-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS job of `Controls Contract` (see [GitHub's Macs only](#githubs-macs-only)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | The same macOS job, daily and by hand only | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); the machine guard test that needs a macOS sandbox. Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the others when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
-| Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite`) | Every test of `scripts/tests` that does not need a Mac, with Chrome and Node, on the pull request merged with main: once with GitHub's Python and once with the version of Jack's Mac. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
-| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. A session without Swift stops too and names the tests that still have to run on Jack's Mac. When the change calls for none, that pass is the result and no Mac is needed. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
+| Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite-linux`) | Every test of `scripts/tests` that does not need a Mac (including `scripts/tests/test_web_library_backend.py` and `scripts/tests/test_mobile_photo_cloud.py`), with Chrome and Node, on the pull request merged with main: once with GitHub's Python and once with the version of Jack's Mac. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
+| Mobile E2E on GitHub, Mac (`.github/workflows/python-suite.yml`, job `mobile-e2e`) | The three Swift+Chrome mobile end-to-end tests in `MOBILE_E2E` of `scripts/run_python_tests.py`, run against `Resources/WebLibraryBackend/`. Triggered when a changed file matches `PHONE`, and gated together with `python-suite-linux` under the `python-suite` check. |
+| Python suite on GitHub, Mac (`mac-python`, `.github/workflows/python-suite.yml`) | The tests in `MAC_PYTHON` of `scripts/run_python_tests.py` (`test_test_files.py`, `test_web_library_publish_guards.py::test_publish_script_pushes_to_local_remote_then_reports_no_changes`). They also run on GitHub Linux; `mac-python` runs them on GitHub's Mac when a changed file matches, gated under `python-suite`. |
+| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | Currently empty (`MAC_ONLY` is empty). It first asks for GitHub's result for the same commit and stops without a pass; when the change calls for none, that pass is the result and no Mac is needed. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling and the machine guard. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
@@ -77,13 +79,11 @@ public and its jobs run the code of a branch, so no personal computer may be reg
   The commands of `scripts/cloud_full_run.py` therefore cancel a job that has none after a minute and ask again in the
   same run, up to `MAX_ASKS` times (about an hour), for the required check too. Without such a command a check that GitHub
   gave up is red with no step run: use "Re-run failed jobs". A push to main that got none is covered by the next daily run, which starts without an old build.
-- **What GitHub cannot run** is run on Jack's Mac by a session there, and never counts as passed elsewhere:
+- **What GitHub cannot run.** Ordinary pull requests run all Swift and Python tests on GitHub. The only manual checks on Jack's Mac are the opt-in real-AFM file verification when changing AFM code, and the three native GUI acceptance flows (publish authorization or release, adopting a result, or a deletion that cannot be restored):
 
 | Tests | Why | Command on Jack's Mac |
 |---|---|---|
-| `.onJacksMac` Swift tests | they read copies of his real AFM files | `./scripts/run_full_tests.sh --final` |
-| `MAC_ONLY` in `scripts/run_python_tests.py` | they need files of the private web repository | `python3 scripts/run_python_tests.py --final` |
-| `ALSO_ON_MAC` there | also run on GitHub's Linux; macOS differs | the same command |
+| Opt-in real-AFM tests (`AFMRealFileSmokeTests`, `AFMRealDataAcceptanceTests`) | they read copies of his real AFM files (synthetic behavior is already covered by `AFMSyntheticDataAcceptanceTests`) | `SPINLAB_REAL_AFM_FILES=1 swift test --filter "AFMReal(FileSmoke|DataAcceptance)Tests"` |
 
 ### Chrome in the page tests
 
@@ -113,14 +113,7 @@ run of that commit, or reports its result.
 - **In a session without Swift, or in a sandbox on Jack's Mac.** GitHub's Mac. In such a sandbox Chrome does not start and
   folder bookmarks are refused, so a full run there fails whatever the code. When none comes free ([Waiting for a Mac](#githubs-macs-only)), the
   command ends without a pass.
-- **Tests that need Jack's Mac.** Those that read his real AFM files carry `.onJacksMac("why")`
-  (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). For a change to AFM code (`MAC_AREAS` in
-  `scripts/cloud_full_run.py`) no run at GitHub counts: elsewhere the command refuses and says that the full run on
-  his Mac is still missing. For any other change they are not required: a GitHub Mac names them as not run, and every
-  full run on his Mac includes them. Any other skipped test fails the run at GitHub, unless its reason names the
-  `SPINLAB_` setting that turns it on.
-- **A new `.onJacksMac` test** is a last resort: first try a synthetic input. Its file and the code it checks
-  must match `MAC_AREAS`.
+- **Real-file AFM tests.** Behavior previously covered only by real AFM files is now verified on every run using synthetic `.ibw` scans (`AFMSyntheticDataAcceptanceTests`). The real-file suites (`AFMRealFileSmokeTests` and `AFMRealDataAcceptanceTests`) are opt-in via `SPINLAB_REAL_AFM_FILES=1` for manual verification when changing AFM code. Any skipped test on a GitHub Mac whose reason does not name a `SPINLAB_` opt-in setting fails the run.
 
 ### Research end-to-end test on a GitHub Mac
 
@@ -352,10 +345,12 @@ maintenance cost, not a target test count or line count.
   permission to waive it. Keep test inputs isolated from real user data
   except for authorized read-only real-data acceptance.
   The data-dependent cases in the AFM real-data suites
-  (`AFMRealDataAcceptanceTests` and `AFMRealFileSmokeTests`) are optional by
-  default: when local input data is missing they should show as skipped, not
-  as passed or failed. Cases in those suites that need no local data must
-  always run. When the task requires real-data acceptance, missing inputs or
+  (`AFMRealDataAcceptanceTests` and `AFMRealFileSmokeTests`) are manual opt-in
+  checks gated on `SPINLAB_REAL_AFM_FILES=1`: when the env var is unset or local
+  input data is missing they show as skipped, not as passed or failed. Synthetic
+  equivalents always run in `AFMSyntheticDataAcceptanceTests`. Cases in those
+  suites that need no local data must always run. When a task requires
+  real-data acceptance, run with `SPINLAB_REAL_AFM_FILES=1`; missing inputs or
   a skipped required scenario block that acceptance. Incorrect results with
   available data must still fail. A test that still records a failure for
   missing input has failed: report it as a failure with its cause, and do not
@@ -449,34 +444,14 @@ change takes the strictest row. Stricter task or project acceptance still applie
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.
-- The suite is split in `scripts/run_python_tests.py`. GitHub runs every test that is not in its
-  `MAC_ONLY` or `ELSEWHERE` list. `MAC_ONLY` and `ALSO_ON_MAC` name, with a reason, the tests that Jack's Mac
-  runs, and the changed files that call for each. `ELSEWHERE` names the tests that a GitHub Mac runs in another
-  job. A new test runs on GitHub unless it is added to a list with a reason. In both parts a skipped test, or
-  a listed name that no longer exists, fails the run, so no test can drop out unnoticed. `--final` passes only
-  when GitHub's part passed for the same commit, and it can run anywhere when no changed file calls for the Mac.
-- Keep private function code out of public PR jobs. In the Mac's part,
-  `scripts/tests/test_mobile_photo_cloud.py` needs Node with `node:sqlite`
-  and the `SpinLab-Web-Library` checkout with photo staging next to the main checkout (a Git worktree
-  uses the one of its main checkout). Verify its
-  result explicitly for photo changes.
+- The suite is split in `scripts/run_python_tests.py`. GitHub Linux (`python-suite-linux`) runs every test that is not in `MAC_ONLY`, `MOBILE_E2E` or `ELSEWHERE`, including `scripts/tests/test_web_library_backend.py` and `scripts/tests/test_mobile_photo_cloud.py` (using Node with `node:sqlite` and `Resources/WebLibraryBackend/`). GitHub Mac (`mobile-e2e`) runs the three Swift+Chrome mobile E2E tests when a changed file matches `PHONE`, and GitHub Mac (`mac-python`) runs the two macOS-specific Python tests in `MAC_PYTHON` when a changed file matches. All three jobs are gated under the `python-suite` check in `.github/workflows/python-suite.yml`. `MAC_ONLY` is currently empty, and `ELSEWHERE` names the tests that a GitHub Mac runs in another job. A new test runs on GitHub Linux unless it is added to a list with a reason. In every part a skipped test, or a listed name that no longer exists, fails the run, so no test can drop out unnoticed. `--final` passes only when GitHub's part passed for the same commit, and it can run anywhere when no changed file calls for the Mac.
 - For mobile writeback changes, these three browser-based end-to-end tests
-  must actually execute and pass:
+  must actually execute and pass (run on GitHub Mac via `.github/workflows/python-suite.yml`, against `Resources/WebLibraryBackend/`):
   - `scripts/tests/test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection`
   - `scripts/tests/test_mobile_result_e2e.py::test_mobile_phase2_result_chrome_e2e`
   - `scripts/tests/test_mobile_note_e2e.py::test_mobile_phase3_note_chrome_e2e`
 
-  They need a headless browser and the sibling `SpinLab-Web-Library` checkout;
-  record that checkout's commit and local changes with the result, since it is
-  part of what was tested. `scripts/run_python_tests.py --final` builds first by itself.
-  Before a direct pytest, ensure the Swift test build is
-  current: reuse a successful full `swift test` or other successful test
-  build from the same checkout and build configuration for the same HEAD and
-  effective inputs, otherwise run
-  `swift build --build-tests` first. Their harnesses run Swift tests under
-  short timeouts that a fresh build can exceed. A skip or unavailable
-  prerequisite in these scenarios blocks
-  closeout; a green aggregate pytest result alone is insufficient.
+  They need headless Chrome and a current Swift test build (`--mobile-e2e` in `python-suite.yml` runs `swift build --build-tests` first; locally, `scripts/run_python_tests.py --mobile-e2e` builds first unless `SPINLAB_SKIP_BUILD=1`). A skip or unavailable prerequisite in these scenarios blocks closeout; a green aggregate pytest result alone is insufficient.
 - A test that exercises the installed `/Applications/SpinLab.app` is evidence
   about that installed build, not about the HEAD being verified unless the app
   was built from it.

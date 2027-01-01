@@ -23,6 +23,8 @@ struct ResearchScreening: Codable, Equatable, Sendable {
         /// The most angles compared under one condition, and how many of them were measured more than once.
         var angles: Int
         var anglesRepeated: Int
+        /// What to keep in mind about the match, as the run says it; nil when there is nothing.
+        var caveats: [String]?
         var measurements: [Measurement]
     }
 

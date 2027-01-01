@@ -864,6 +864,7 @@ try {
     assert.deepEqual([found.rows, found.rounds, found.badge], [3, 3, 'AI checked · not yet by you']);
     assert.match(found.page, /Changed because: 10% lets in Samples/);
     assert.match(found.page, /PN13-a: 2ω is not recorded at 30°/);
+    assert.equal(await run(`[...document.querySelectorAll('.rs-screen-match')].filter((x) => x.innerText.includes('one temperature only')).length`), 1, 'a caveat stands at its match only');
     await quality('screening result');
     await allImages();
     await shotOf('12b-screening-result', '#topics-root');

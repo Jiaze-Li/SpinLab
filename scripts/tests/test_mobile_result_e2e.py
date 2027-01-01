@@ -9,15 +9,14 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_web_library_page as page_check
-from web_library_repo import web_library_repo
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB_REPO = web_library_repo(ROOT)
+BACKEND_DIR = ROOT / "Resources" / "WebLibraryBackend"
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")
-@pytest.mark.skipif(not WEB_REPO.exists(), reason="NOT RUN: SpinLab-Web-Library sibling repo not found")
 def test_mobile_phase2_result_chrome_e2e(tmp_path: Path) -> None:
+    assert BACKEND_DIR.is_dir(), f"Missing backend directory: {BACKEND_DIR}"
     lib = tmp_path / "synth-v2-result-lib"
     (lib / "index").mkdir(parents=True)
     (lib / "_spinlab").mkdir(parents=True)
@@ -126,7 +125,7 @@ def test_mobile_phase2_result_chrome_e2e(tmp_path: Path) -> None:
             "node",
             str(Path(__file__).resolve().parent / "mobile_result_e2e_harness.mjs"),
             str(public_dir),
-            str(WEB_REPO),
+            str(BACKEND_DIR),
             chrome,
             str(lib),
             str(ROOT),

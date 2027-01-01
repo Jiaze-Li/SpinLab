@@ -19,7 +19,7 @@ struct ScreeningConditionTests {
     }
 
     func ask(_ question: String, _ values: [ScreeningValue]) throws -> ScreeningVerdict {
-        try ScreeningQuestion.parse(question).judge(group(values)).verdict
+        try ScreeningQuestion.parse(question).judge(group(values), of: [group(values)]).verdict
     }
 
     func sample(_ groups: [ScreeningGroup], unread: [String] = []) -> E.Sample {
@@ -125,7 +125,7 @@ struct ScreeningConditionTests {
             angle = Double(arguments.last ?? "") ?? 0
         }
         var text: String { "largestat(\(harmonic)w, \(angle))" }
-        func judge(_ group: ScreeningGroup) -> ScreeningFinding {
+        func judge(_ group: ScreeningGroup, of _: [ScreeningGroup]) -> ScreeningFinding {
             let largest = group.values.filter { $0.harmonic == harmonic }.max { abs($0.value ?? 0) < abs($1.value ?? 0) }
             return ScreeningFinding(condition: text, verdict: largest?.angleDeg == angle ? .yes : .no, because: "")
         }

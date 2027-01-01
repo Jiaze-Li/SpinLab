@@ -21,6 +21,9 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
     var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
     /// Runs `WebLibrarySnapshotExporter` in Swift before calling the publish script (disabled only by shell-plumbing tests using fake paths).
     var exportSnapshot = true
+    /// Shared private-clone and lock directory used by both whole-site and research-topic publishing.
+    /// When nil, uses `ResearchPublishScopeStore.defaultDirectory(isolation:).appending(path: "work")`.
+    var workDirectory: URL? = nil
 
     /// The Rules Book an isolated launch publishes with. Without one of its own it names a folder that does not
     /// exist, so the export stops with a reason; the script's default is the user's real Rules Book.
@@ -97,7 +100,24 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         }()
         let harnessURL = publishRootURL.appending(path: "scripts/tests/web_library_compare_harness.js")
 
+        let resolvedWorkDir = workDirectory
+            ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation).appending(path: "work", directoryHint: .isDirectory)
+        var stageDir: URL? = nil
+        var stageCleanupDir: URL? = nil
+        defer {
+            if let stageCleanupDir {
+                try? FileManager.default.removeItem(at: stageCleanupDir)
+            }
+        }
+
         if exportSnapshot {
+            let root = FileManager.default.temporaryDirectory
+                .appending(path: "spinlab-web-stage-\(UUID().uuidString)", directoryHint: .isDirectory)
+            let stagedPublic = root.appending(path: "public", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: stagedPublic, withIntermediateDirectories: true)
+            stageCleanupDir = root
+            stageDir = stagedPublic
+
             let rulesBookDir: URL? = if let isolation {
                 await Self.isolatedRulesBookURL(isolation)
             } else {
@@ -106,7 +126,7 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
             do {
                 let result = try WebLibrarySnapshotExporter.export(
                     libraryRoot: libraryRootURL,
-                    outputDir: webRepoURL.appending(path: "public"),
+                    outputDir: stagedPublic,
                     rulesBookDir: rulesBookDir,
                     schemaURL: schemaURL,
                     log: { line in onOutput(.stdout, line) }
@@ -125,8 +145,10 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
             "--template-dir", templateDirURL.path,
             "--schema-path", schemaURL.path,
             "--harness-path", harnessURL.path,
+            "--work-dir", resolvedWorkDir.path,
             "--skip-data-export",
-        ] + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
+        ] + (stageDir.map { ["--stage-dir", $0.path] } ?? [])
+          + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
         var environment = BundledScript.environment
         environment["SPINLAB_PUBLISH_ROOT"] = publishRootURL.path
         environment["SPINLAB_LIBRARY_ROOT"] = libraryRootURL.path
@@ -134,6 +156,7 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         environment["SPINLAB_WEB_TEMPLATE_DIR"] = templateDirURL.path
         environment["SPINLAB_NEW_SAMPLE_SCHEMA_PATH"] = schemaURL.path
         environment["SPINLAB_PAGE_CHECK_HARNESS_PATH"] = harnessURL.path
+        environment["SPINLAB_PUBLISH_WORK_DIR"] = resolvedWorkDir.path
         if let isolation {
             environment["SPINLAB_RULES_BOOK_DIR"] = await Self.isolatedRulesBookURL(isolation).path
         }

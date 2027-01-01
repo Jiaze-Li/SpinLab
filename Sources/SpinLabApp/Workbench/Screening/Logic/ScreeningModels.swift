@@ -9,6 +9,20 @@ struct ScreeningGroup: Sendable {
     /// nil when the measurement did not record it: its sweeps are then not confirmed to share one.
     var frequencyHz: Double?
     var values: [ScreeningValue]
+    /// The same sweeps with what tells a usable loop from an unusable one; only loops that have a WA value.
+    var loops: [ScreeningLoop] = []
+}
+
+/// One sweep of one harmonic with its two values and its quality, all in ohm.
+struct ScreeningLoop: Codable, Equatable, Sendable {
+    var harmonic: Int
+    var device: String
+    var angleDeg: Double?
+    var waOhm: Double
+    /// `quality.hfe` is the HFE value, also where only noise keeps the loop from counting as saturated.
+    var quality: ThreeOmegaLoopExtraction.Quality
+    var datasetID: String
+    var datasetRevision: Int
 }
 
 /// One extracted value of one sweep, or the reason there is none.
@@ -40,6 +54,10 @@ struct ScreeningFinding: Codable, Equatable, Sendable {
     /// True when too little was measured under this condition to ask at all (one angle only). Such a group does not keep a
     /// Sample from being judged by its other groups.
     var nothingToCompare = false
+    /// For a `yes` of a condition that weighs the error: the difference it rests on, in units of its error.
+    var differenceInErrors: Double?
+    /// The loops such a condition judged, with their quality.
+    var loops: [ScreeningLoop]?
 }
 
 /// One Sample's answer, with every number it rests on.
@@ -65,4 +83,6 @@ struct ScreeningSampleResult: Codable, Equatable, Sendable {
     var angles: Int
     var anglesRepeated: Int
     var groups: [Group]
+    /// What to keep in mind about a match; nil when there is nothing, or when no condition weighs the error.
+    var caveats: [String]?
 }

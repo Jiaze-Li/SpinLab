@@ -18,7 +18,7 @@ enum ScreeningEngine {
     /// with a group that cannot be judged or a file that could not be read it is `cannotJudge`.
     static func judge(_ sample: Sample, question: ScreeningQuestion) -> ScreeningSampleResult {
         let groups = sample.groups.map { group -> ScreeningSampleResult.Group in
-            let answer = question.judge(group)
+            let answer = question.judge(group, of: sample.groups)
             return .init(temperatureK: group.temperatureK, currentRmsA: group.currentRmsA, frequencyHz: group.frequencyHz,
                          verdict: answer.verdict, findings: answer.findings, values: group.values)
         }
@@ -39,8 +39,21 @@ enum ScreeningEngine {
         let support = (deciding.isEmpty ? tested : deciding).map(angles).max { $0 < $1 } ?? (0, 0)
         return ScreeningSampleResult(
             sampleUID: sample.uid, sample: sample.name, batchID: sample.batchID, substrate: sample.substrate, verdict: verdict,
-            because: because, angles: support.0, anglesRepeated: support.1, groups: groups
+            because: because, angles: support.0, anglesRepeated: support.1, groups: groups,
+            caveats: verdict == .yes ? caveats(deciding) : nil
         )
+    }
+
+    /// A difference below this many errors is weak evidence.
+    private static let weakBelowErrors = 3.0
+
+    private static func caveats(_ matches: [ScreeningSampleResult.Group]) -> [String]? {
+        let sizes = matches.flatMap(\.findings).compactMap(\.differenceInErrors)
+        guard let largest = sizes.max() else { return nil }
+        var out: [String] = []
+        if Set(matches.map { $0.temperatureK.rounded() }).count == 1 { out.append("one temperature only") }
+        if largest < weakBelowErrors { out.append(String(format: "weak evidence: the difference is %.1f times its error", largest)) }
+        return out.isEmpty ? nil : out
     }
 
     /// The better supported first: more angles, then more of them repeated, then by name.
