@@ -20,8 +20,6 @@ struct InboxAgentApplyResult: Codable, Equatable {
     var library: LibrarySummary
     var measurements: [Measurement]
     var otherFiles: [ArchivedFile]
-    /// What happened to the input files (nil in a result written before input cleaning existed).
-    var cleanup: Cleanup? = nil
     /// What happened to the files the plan discards (empty measurements, stray logs); nil when it discards none.
     var discard: Discard? = nil
     var notes: [String]
@@ -80,23 +78,16 @@ struct InboxAgentApplyResult: Codable, Equatable {
         var archivedAs: String? = nil
     }
 
-    /// Deleting verified input files (`--clean-input`). A file is moved only when the archive holds the
-    /// same bytes at its planned path and, if it was to be stored, its Source is in the Library.
-    struct Cleanup: Codable, Equatable {
-        var requested: Bool
-        var deleted = 0
-        /// Files the one-step run (#601) moved to the Trash instead of deleting them.
+    /// A relay cleanup moves only inputs still verified against the personal archive and Library.
+    struct Cleanup {
         var movedToTrash = 0
         var kept = 0
         var failed = 0
         var files: [Entry]
-        /// Input folders this run removed because its deletions left them empty (or holding only `.DS_Store`),
-        /// relative to the input folder ("." is the input folder itself), deepest first.
-        var removedFolders: [String] = []
 
-        struct Entry: Codable, Equatable {
+        struct Entry {
             var path: String
-            /// "deleted", "movedToTrash", "kept" (with the reason) or "failed" (could not be removed; run again).
+            /// "movedToTrash", "kept" (with the reason) or "failed" (could not be removed; run again).
             var outcome: String
             var reason: String?
         }
@@ -109,8 +100,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
         var kept = 0
         var failed = 0
         var files: [Entry]
-        /// Input folders removed because the discard emptied them, when no input cleaning ran (otherwise
-        /// `cleanup.removedFolders` lists them).
+        /// Input folders removed because moving discarded files emptied them.
         var removedFolders: [String] = []
 
         struct Entry: Codable, Equatable {

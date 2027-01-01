@@ -254,12 +254,13 @@ struct V628WorkflowDeclaredInputsTests {
         let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: sampleUID)
         let sample = try #require(store.decodeSample(from: sampleDir.appending(path: "sample.json")))
 
-        let sourceDir = root.appending(path: "_input")
+        let sourceDir = try makeTestInputFolder("dropped")
+        defer { try? FileManager.default.removeItem(at: sourceDir) }
         try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
         let file = sourceDir.appending(path: "PN80_45deg_MR_10K.dat")
         try Data("dummy data".utf8).write(to: file)
 
-        let pending = SpinLabDomain.PendingImport(
+        var pending = SpinLabDomain.PendingImport(
             fileName: file.lastPathComponent,
             sourceFilePath: file.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints(
@@ -268,6 +269,17 @@ struct V628WorkflowDeclaredInputsTests {
                 typedConditions: ["device": .text("45deg")]
             )
         )
+        try Data("log".utf8).write(to: sourceDir.appending(path: "run.log"))
+        let planner = InboxPageDiscardPlanner()
+        _ = planner.plan(folders: [file], supportedExtensions: ["dat"], ignoredExtensions: [], archiveRoots: [:]) { _, _ in
+            Issue.record("A single file cannot select its neighbours")
+        }
+        _ = planner.plan(folders: [sourceDir], supportedExtensions: ["dat"], ignoredExtensions: [], archiveRoots: [:]) { path, files in
+            #expect(path == file.resolvingSymlinksInPath().path)
+            pending.archiveCompanions = files
+        }
+        #expect(pending.archiveCompanions == ["run.log"])
+        try Data("private".utf8).write(to: sourceDir.appending(path: "later.txt"))
         let draft = PendingImportConfirmationDraft(
             batchName: "PN80",
             sampleName: "PN80",
@@ -306,11 +318,25 @@ struct V628WorkflowDeclaredInputsTests {
             applyService: InboxArchiveApplyService(makeAssetService: { _ in s.service }),
             draftFor: { _ in draft }
         )
-        #expect(outcome.addedDevices == ["45deg"])
-        let summary = InboxApplySummaryFormatter.summary(
-            appliedCount: outcome.appliedIDs.count,
-            addedDevices: outcome.addedDevices
+        #expect(outcome.appliedIDs.isEmpty, "The Inbox must keep the item pending without a personal archive")
+        #expect(outcome.addedDevices.isEmpty)
+        #expect(try Data(contentsOf: file) == Data("dummy data".utf8))
+        let archive = try makeTestInputFolder("manual-archive")
+        defer { try? FileManager.default.removeItem(at: archive) }
+        try FileManager.default.createDirectory(at: archive.appending(path: "MR"), withIntermediateDirectories: true)
+        let stored = await coordinator.apply(
+            scope: .selected(pending.id), context: context, libraryStore: store,
+            applyService: InboxArchiveApplyService(makeAssetService: { _ in s.service }),
+            draftFor: { _ in draft }, workflowDefinitions: [WorkflowDefinition(id: "MR", displayName: "MR", conditionFields: [])],
+            archiveRoots: ["pn": archive, "OTHER": sourceDir]
         )
+        #expect(stored.addedDevices == ["45deg"], "\(stored)")
+        let copy = archive.appending(path: "MR/PN501 001/45deg/PN80_45deg_MR_10K.dat")
+        #expect(try Data(contentsOf: copy) == Data(contentsOf: file))
+        let destination = copy.deletingLastPathComponent()
+        #expect(try Data(contentsOf: destination.appending(path: "run.log")) == Data("log".utf8))
+        #expect(!FileManager.default.fileExists(atPath: destination.appending(path: "later.txt").path))
+        let summary = InboxApplySummaryFormatter.summary(appliedCount: stored.appliedIDs.count, addedDevices: stored.addedDevices)
         #expect(summary.contains("new device 45deg"))
     }
 }

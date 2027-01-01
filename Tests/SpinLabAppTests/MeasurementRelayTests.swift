@@ -89,6 +89,104 @@ struct MeasurementRelayTests {
     private static let name = "20260115_first"
     private static let file = "PN501_001_0deg_3w_FT_5K.csv"
 
+    @Test("A cancelled foreground scan cannot process a settled folder after the window task ends")
+    func cancelledScan() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            let run = Task { @MainActor in
+                withUnsafeCurrentTask { $0?.cancel() }
+                _ = await world.run(at: Self.noon.addingTimeInterval(180))
+            }
+            await run.value
+            #expect(try world.storedCount() == 0)
+            #expect(world.trashed.all.isEmpty)
+            #expect(try world.batch(Self.name)?.state == "settling")
+            _ = await world.run(at: Self.noon.addingTimeInterval(240))
+            #expect(try world.storedCount() == 1)
+        }
+    }
+
+    @Test("An open app can process a batch without giving up its Library session to the background process")
+    func openApp() async throws {
+        try await Self.withWorld { world in
+            let lease = world.relay.lease
+            let root = world.scenario.root
+            _ = LibraryOpenGuard.acquire(lease, rootURL: root, as: .app)
+            defer { lease.release() }
+            let session = try #require(lease.sessionID)
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            _ = await world.run(at: Self.noon.addingTimeInterval(180))
+            #expect(try world.batch(Self.name)?.checked == "cleaned")
+            #expect(try world.storedCount() == 1)
+            #expect(lease.holdsWritableLease(for: root))
+            #expect(lease.sessionID == session)
+        }
+    }
+
+    @Test("The first archive scan leaves history alone. Only a new measurement is stored and drawn, once across restarts")
+    func incrementalArchive() async throws {
+        try await Self.withWorld { world in
+            let folder = world.archive.appending(path: "3w")
+            let old = folder.appending(path: "PN501_001_30deg_3w_FT_5K.csv")
+            try Data((Self.sweep + "\n").utf8).write(to: old)
+            _ = await world.run(at: Self.noon)
+            _ = await world.run(at: Self.noon.addingTimeInterval(180))
+            #expect(try world.storedCount() == 0)
+            let added = folder.appending(path: Self.file)
+            try Data(Self.sweep.utf8).write(to: added)
+            let originals = try Self.snapshot(world.archive)
+            _ = await world.run(at: Self.noon.addingTimeInterval(240))
+            #expect(try world.storedCount() == 0)
+            let lines = await world.run(at: Self.noon.addingTimeInterval(420))
+            #expect(try world.storedCount() == 1, "\(lines)")
+            #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 1)
+            _ = await world.run(at: Self.noon.addingTimeInterval(900))
+            #expect(try world.storedCount() == 1)
+            #expect(try Self.snapshot(world.archive) == originals)
+            #expect(world.trashed.all.isEmpty)
+            let second = folder.appending(path: "second")
+            try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+            let alias = second.appending(path: "PN502_001_0deg_3w_FT_5K.csv")
+            let stub = second.appending(path: ".instrument.log.icloud")
+            try Data().write(to: stub)
+            try FileManager.default.copyItem(at: added, to: alias)
+            _ = await world.run(at: Self.noon.addingTimeInterval(960))
+            let repeated = await world.run(at: Self.noon.addingTimeInterval(1200))
+            #expect(try world.storedCount() == 1, "A second archive path cannot change ownership: \(repeated)")
+            func tracked() throws -> MeasurementRelay.Batch? {
+                let inventory = try #require(try world.relay.store.load().archives?.values.first)
+                return inventory["3w/second/" + alias.lastPathComponent]?.pending
+            }
+            #expect(try tracked()?.state == "waiting", "Duplicate bytes cannot hide a cloud-only companion")
+            try FileManager.default.removeItem(at: stub)
+            try Data("ready".utf8).write(to: second.appending(path: "instrument.log"))
+            _ = await world.run(at: Self.noon.addingTimeInterval(2000))
+            #expect(try world.storedCount() == 1)
+            #expect(try tracked()?.checked == "plots")
+            let loose = world.archive.appending(path: "unassigned/instrument.unknown")
+            try FileManager.default.createDirectory(at: loose.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("unknown".utf8).write(to: loose)
+            _ = await world.run(at: Self.noon.addingTimeInterval(2100))
+            let status = await world.run(at: Self.noon.addingTimeInterval(2300))
+            let inventory = try #require(try world.relay.store.load().archives?.values.first)
+            #expect(inventory["3w/" + old.lastPathComponent]?.pending == nil)
+            #expect(inventory["3w/" + Self.file]?.pending?.state == "done")
+            #expect(inventory["3w/second/instrument.log"]?.pending?.checked == "companion")
+            #expect(inventory["unassigned/instrument.unknown"]?.pending?.state == "stopped")
+            #expect(status.contains { $0.contains("instrument.unknown") })
+            // A stopped entry must still be due after a restart, even when its bytes never changed.
+            try FileManager.default.copyItem(at: added, to: loose.deletingLastPathComponent().appending(path: Self.file))
+            _ = await world.run(at: Self.noon.addingTimeInterval(2500))
+            _ = await world.run(at: Self.noon.addingTimeInterval(3000))
+            let retried = try #require(try world.relay.store.load().archives?.values.first)
+            #expect(retried["unassigned/instrument.unknown"]?.pending?.checked == "companion")
+            #expect(retried["unassigned/" + Self.file]?.pending?.state == "done")
+            #expect(try world.storedCount() == 1)
+        }
+    }
+
     @Test("A folder that settled is archived, stored, drawn and moved to the Trash; undated folders stay; a second look does nothing")
     func movesOn() async throws {
         try await Self.withWorld { world in
@@ -233,6 +331,32 @@ struct MeasurementRelayTests {
         }
     }
 
+    @Test("After verified archiving, Library ingest no longer needs to reopen the download")
+    func ingestFromArchive() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let folder = world.watch.appending(path: Self.name)
+            let saved = world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)")
+            var relay = world.relay
+            relay.makeService = {
+                var service = InboxAgentCommandLine.serviceLikeTheApp()
+                service.scanner.probe.state = { url in
+                    if FileManager.default.fileExists(atPath: saved.path),
+                       InboxAgentArchivePlanner.isInside(url, of: folder) { return .unreadable }
+                    return InboxAgentFileProbe.liveState(url)
+                }
+                return service
+            }
+            let batch = relay.move(folder, signature: "stable", libraryRoot: world.scenario.root,
+                                   archiveRoots: ["PN": world.archive], now: Self.noon)
+            #expect(try Data(contentsOf: saved) == Data(Self.sweep.utf8))
+            #expect(batch.stored == 1, "\(batch.problems)")
+            let records = try RawPlotStore(rootURL: world.scenario.root).records()
+            #expect(records.count == 1)
+            #expect(batch.plots > 0 && batch.plots == records.first?.plots.count)
+        }
+    }
+
     @Test("The archive is read back: a copy whose bytes changed after it was written counts as missing")
     func archiveReadBack() async throws {
         try await Self.withWorld { world in
@@ -245,7 +369,7 @@ struct MeasurementRelayTests {
             let applier = InboxAgentApplyService(previewService: relay.makeService(), workflowDefinitions: relay.workflowDefinitions(), lease: relay.lease)
             let plan = applier.previewService.preview(request)
             #expect(applier.filesMissingFromArchive(plan, request: request).count == 1, "nothing is archived yet")
-            #expect(applier.apply(.init(preview: request, confirmedPlan: plan, keepInput: true, storesInLibrary: false)).state == "done")
+            #expect(applier.apply(.init(preview: request, confirmedPlan: plan, keepInput: true)).state == "done")
             #expect(applier.filesMissingFromArchive(plan, request: request).isEmpty)
             try Data("damaged".utf8).write(to: world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)"))
             #expect(applier.filesMissingFromArchive(plan, request: request).count == 1)

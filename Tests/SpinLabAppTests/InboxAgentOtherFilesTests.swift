@@ -117,25 +117,21 @@ struct InboxAgentOtherFilesTests {
             #expect(plan.unplacedFiles.isEmpty)
             #expect(plan.inputCleanup.count == 6 && plan.inputCleanup.allSatisfy { $0.action == "clean" })
 
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            let (result, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
             #expect(result.state == "done")
             #expect(Self.read("\(Self.dest)/batch.notes", in: f.archive) == "batch log")
             #expect(Self.read("\(Self.dest)/measure.notes", in: f.archive) == "measurement log")
             #expect(Self.read("\(Self.dest)/\(Self.ts)/details/run.log", in: f.archive) == "log")
             #expect((try FileManager.default.contentsOfDirectory(atPath: f.archive.path)).sorted() == ["3w"])
-            #expect(result.cleanup?.deleted == 6)
+            #expect(cleanup.movedToTrash == 6)
 
             // #576 (Jack 2026-12-17): the emptied input tree, .DS_Store-only folders included, is gone up to the input root.
             #expect(!Self.exists(".", in: f.input))
-            #expect(Set(result.cleanup?.removedFolders ?? []) == [
-                "BATCH/PN999_run/\(Self.ts)/details", "BATCH/PN999_run/\(Self.ts)", "BATCH/PN999_run", "BATCH", ".",
-            ])
-
-            // Running the same plan again finds nothing to do, reports done and changes nothing.
+            // The input has gone to the Trash. Its old plan is stale and cannot write again.
             let archiveAfter = Self.tree(f.archive)
-            let again = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(again.state == "done")
-            #expect(again.archive.added == 0 && again.cleanup?.deleted == 0)
+            let again = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan))
+            #expect(again.state == "stale")
+            #expect(again.archive.added == 0 && again.library.stored == 0)
             #expect(Self.tree(f.archive) == archiveAfter)
         }
     }
@@ -158,19 +154,18 @@ struct InboxAgentOtherFilesTests {
             #expect(entry.action == "keep")
             #expect(entry.reason?.contains("different archive folders") == true)
 
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            let (result, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
             #expect(Self.read("BATCH/batch.notes", in: f.input) == "batch log")
             #expect(result.otherFiles.first { $0.path == "BATCH/batch.notes" }?.outcome == "notPlaced")
             #expect(!Self.exists("BATCH", in: f.archive) && !Self.exists("batch.notes", in: f.archive))
-            // Every file: "clean" in the preview is "deleted" in the run, "keep" is "kept".
-            let outcomes = Dictionary(uniqueKeysWithValues: (result.cleanup?.files ?? []).map { ($0.path, $0.outcome) })
+            // Every file: "clean" in the preview is "movedToTrash" in the run, "keep" is "kept".
+            let outcomes = Dictionary(uniqueKeysWithValues: cleanup.files.map { ($0.path, $0.outcome) })
             #expect(outcomes.count == plan.inputCleanup.count)
             for planned in plan.inputCleanup {
-                #expect(outcomes[planned.path] == (planned.action == "clean" ? "deleted" : "kept"), "\(planned.path)")
+                #expect(outcomes[planned.path] == (planned.action == "clean" ? "movedToTrash" : "kept"), "\(planned.path)")
             }
             // The device folders were emptied and removed; the batch folder still holds the log and stays.
             #expect(!Self.exists("BATCH/r0", in: f.input) && !Self.exists("BATCH/r90", in: f.input))
-            #expect(Set(result.cleanup?.removedFolders ?? []) == ["BATCH/r0", "BATCH/r90"])
         }
     }
 
@@ -185,11 +180,10 @@ struct InboxAgentOtherFilesTests {
             try Self.write("mine", "BATCH/keep/.private", in: f.input)
             let service = Self.makeService()
             let plan = service.preview(f.request)
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(result.cleanup?.deleted == 6)
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
+            #expect(cleanup.movedToTrash == 6)
             #expect(Self.read("BATCH/keep/.private", in: f.input) == "mine")
             #expect(!Self.exists("BATCH/PN999_run", in: f.input))
-            #expect(Set(result.cleanup?.removedFolders ?? []) == ["BATCH/PN999_run/\(Self.ts)/details", "BATCH/PN999_run/\(Self.ts)", "BATCH/PN999_run"])
         }
     }
 
@@ -206,12 +200,11 @@ struct InboxAgentOtherFilesTests {
             try FileManager.default.createDirectory(at: f.input.appending(path: ".Spotlight-V100", directoryHint: .isDirectory), withIntermediateDirectories: true)
             let service = Self.makeService()
             let plan = service.preview(f.request)
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(result.cleanup?.deleted == 6)
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
+            #expect(cleanup.movedToTrash == 6)
             #expect(Self.exists("BATCH/PN999_run/\(Self.ts)/.Trashes", in: f.input))
             #expect(Self.exists(".Spotlight-V100", in: f.input))
             #expect(!Self.exists("BATCH/PN999_run/\(Self.ts)/details", in: f.input))
-            #expect(Set(result.cleanup?.removedFolders ?? []) == ["BATCH/PN999_run/\(Self.ts)/details"])
         }
     }
 
@@ -231,7 +224,7 @@ struct InboxAgentOtherFilesTests {
             #expect(plan.otherFiles.first { $0.path == "3w/PN999 110/notes.notes" }?.archivePath == "3w/PN999 110/notes.notes")
             #expect(plan.inputCleanup.first { $0.path == "3w/PN999 110/notes.notes" }?.action == "clean")
 
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            let (result, _) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
             #expect(result.state == "done")
             #expect(Self.read("3w/PN999 110/notes.notes", in: f.archive) == "notes")
             #expect(!Self.exists("3w/PN999 110/notes.notes", in: f.input))
@@ -252,7 +245,7 @@ struct InboxAgentOtherFilesTests {
             #expect(plan.unplacedFiles == ["3w/PN999 001/notes.notes"], "\(plan.otherFiles.map(\.path)) \(plan.measurements.compactMap(\.personalArchive.destination))")
             let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.notes" })
             #expect(entry.action == "keep" && entry.reason?.contains("different archive folders") == true)
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            let (result, _) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
             #expect(Self.read("3w/PN999 001/notes.notes", in: f.input) == "notes")
             #expect(!Self.exists("3w/PN999 001", in: f.archive))
             #expect(result.otherFiles.first { $0.path == "3w/PN999 001/notes.notes" }?.outcome == "notPlaced")
@@ -276,16 +269,25 @@ struct InboxAgentOtherFilesTests {
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
+            var selected = f.request
+            selected.inputRoot = f.input.appending(path: "BATCH")
+            selected.archiveRoot = selected.inputRoot
+            try Self.write("t,v\n1,2\n", Self.csv, in: selected.inputRoot)
+            selected.archiveInput = Self.csv
+            let one = service.preview(selected)
+            #expect(one.unreadable.isEmpty)
+            #expect(one.measurements.count == 1)
+            try FileManager.default.removeItem(at: selected.inputRoot.appending(path: Self.csv))
             #expect(plan.unreadable == ["BATCH/locked"])
             #expect(plan.counts.unreadable >= 1)
             #expect(plan.inputCleanup.first { $0.path == "BATCH/locked" }?.action == "keep")
             #expect(plan.notes.contains { $0.contains("could not be read") })
 
-            let result = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(result.cleanup?.deleted == 1)
-            #expect(result.cleanup?.files.first { $0.path == "BATCH/locked" }?.outcome == "kept")
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
+            #expect(cleanup.movedToTrash == 1)
+            #expect(cleanup.files.first { $0.path == "BATCH/locked" }?.outcome == "kept")
             #expect(Self.exists("BATCH/locked", in: f.input))
-            #expect(Set(result.cleanup?.removedFolders ?? []) == ["BATCH/run"])
+            #expect(!Self.exists("BATCH/run", in: f.input))
         }
     }
 
@@ -300,25 +302,23 @@ struct InboxAgentOtherFilesTests {
             let service = Self.makeService()
             let plan = service.preview(f.request)
             let next = try #require(plan.inputCleanup.filter { $0.action == "clean" }.dropFirst().first)
-            var applier = Self.makeApplier(service)
             var first = true
-            applier.removeInputFile = { url in
-                try FileManager.default.removeItem(at: url)
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request) { url, destination in
+                try FileManager.default.moveItem(at: url, to: destination)
                 if first {
                     first = false
                     try Self.write("changed", next.path, in: f.input)
                 }
             }
-            let result = applier.apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            let kept = try #require(result.cleanup?.files.first { $0.path == next.path })
+            let kept = try #require(cleanup.files.first { $0.path == next.path })
             #expect(kept.outcome == "kept")
             #expect(kept.reason == "The input file changed or cannot be read.")
             #expect(try Data(contentsOf: f.input.appending(path: next.path)) == Data("changed".utf8))
         }
     }
 
-    @Test("a delete that fails on the second file: partial, says preview again, and the old plan is stale")
-    func partialCleanupSaysPreviewAgain() throws {
+    @Test("a failed second Trash move leaves one input, makes the old plan stale and allows a fresh retry")
+    func partialCleanupRetry() throws {
         try withSeededRulesBook { _, _ in
             let f = try Self.folders()
             defer { f.remove() }
@@ -326,28 +326,26 @@ struct InboxAgentOtherFilesTests {
             let service = Self.makeService()
             let plan = service.preview(f.request)
 
-            var applier = Self.makeApplier(service)
             var calls = 0
-            applier.removeInputFile = { url in
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request) { url, destination in
                 calls += 1
-                if calls == 2 { throw AppError.state("injected delete failure") }
-                try FileManager.default.removeItem(at: url)
+                if calls == 2 { throw AppError.state("injected Trash failure") }
+                try FileManager.default.moveItem(at: url, to: destination)
             }
-            let result = applier.apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
-            #expect(result.state == "partial")
-            #expect(result.cleanup?.failed == 1 && result.cleanup?.deleted == 5)
-            #expect(result.detail?.contains("preview again") == true)
-            #expect(result.notes.contains { $0.contains("Preview the input folder again") })
-            #expect(!result.notes.contains { $0.contains("Run the same plan again") })
+            #expect(cleanup.failed == 1 && cleanup.movedToTrash == 5)
+            let failed = try #require(cleanup.files.first { $0.outcome == "failed" })
+            #expect(failed.reason == "injected Trash failure")
+            #expect(Self.exists(failed.path, in: f.input))
 
             let archiveBefore = Self.tree(f.archive), libraryBefore = Self.tree(f.library), inputBefore = Self.tree(f.input)
-            let rerun = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            let rerun = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: plan))
             #expect(rerun.state == "stale")
             #expect(Self.tree(f.archive) == archiveBefore && Self.tree(f.library) == libraryBefore && Self.tree(f.input) == inputBefore)
 
             // The new plan finishes it without a second archive copy or Source.
             let fresh = service.preview(f.request)
-            let finished = Self.makeApplier(service).apply(.init(preview: f.request, confirmedPlan: fresh, cleanInput: true))
+            let (finished, retry) = try Self.makeApplier(service).applyAndTrashInFixture(fresh, request: f.request)
+            #expect(retry.movedToTrash == 1 && retry.failed == 0)
             #expect(finished.state == "done")
             #expect(finished.archive.added == 0)
             #expect(!Self.exists(".", in: f.input))

@@ -315,7 +315,7 @@ struct InboxAgentApplyTests {
         }
     }
 
-    @Test("a same-name file with other bytes is left alone; once the researcher keeps both, the run is finished")
+    @Test("a same-name file with other bytes is left alone; keeping both cannot authorize storing unarchived bytes")
     func archiveConflictKeepsBoth() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
@@ -340,13 +340,15 @@ struct InboxAgentApplyTests {
             let plan = service.preview(request)
             let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
 
-            #expect(result.state == "done")
+            #expect(result.state == "partial")
             let main = try #require(result.measurements.first { $0.analysisInput.hasPrefix("run1/") })
             #expect(main.archive.state == "doneSkippingConflicts")
-            #expect(main.library.source == "stored")
+            #expect(main.library.source == "failed")
+            #expect(result.library.stored == 0)
+            #expect(Self.read(main.analysisInput, in: input) == "t,v\n1,2\n")
             #expect(Self.read("3w/PN501 001/0deg/run1/PN501_001_0deg_3w_FT_5K.csv", in: archive) == "older version")
             #expect(Self.read("3w/PN501 001/0deg/run1/details/PN501_001_0deg_3w_FT_5K.log", in: archive) == "log")
-            #expect(!result.notes.contains { $0.contains("Run the same plan again") })
+            #expect(main.library.sourceIDs.isEmpty)
         }
     }
 

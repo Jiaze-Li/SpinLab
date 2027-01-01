@@ -32,8 +32,6 @@ struct InboxAgentCommandWordsTests {
             environment.topicSaveRequestsDirectory = base.appending(path: "requests", directoryHint: .isDirectory)
             environment.researchPublishDirectory = base.appending(path: "publish", directoryHint: .isDirectory)
             environment.publishRootURL = base
-            environment.trialStore = InboxAgentTrialStore(url: base.appending(path: InboxAgentTrialStore.fileName))
-            environment.trashInputFile = { _ in Issue.record("a refused command moved an input file") }
             var settings = environment.settingsStore.load()
             settings.rootPath = chosen.path
             try environment.settingsStore.save(settings)
@@ -74,16 +72,16 @@ struct InboxAgentCommandWordsTests {
 
     /// Every command that writes, complete but for `--library`.
     static let writes = [
-        "apply --plan J --input F", "run --input F", "plot --result J", "raw-plots draw --all",
+        "apply --plan J --input F", "plot --result J", "raw-plots draw --all",
         "relay on --watch F", "relay off", "relay run --folder 20260102_run",
-        "archive-folders set --prefix PN --folder F", "archive-folders remove --prefix PN", "trial reset",
+        "archive-folders set --prefix PN --folder F", "archive-folders remove --prefix PN",
         "topics save --draft J", "topics submit --draft J", "topics publish --topic t1",
         "topics publish-scope set --remote F --branch main --site https://example.org --audience me --topics all",
         "topics publish-scope clear", "topics publish-scope confirm-isolated",
         "growths convert --plan J", "new-samples create --plan J",
     ]
     static let reads = [
-        "preview --input F", "samples", "raw-plots list", "relay status", "archive-folders list", "trial status", "analyze list",
+        "preview --input F", "samples", "raw-plots list", "relay status", "archive-folders list", "analyze list",
         "topics list", "topics publish-scope show", "growths check --plan J", "new-samples check --plan J",
     ]
 
@@ -95,6 +93,25 @@ struct InboxAgentCommandWordsTests {
             check(line, world.refusal(line))
             #expect(try world.files() == before, "\(line)")
         }
+    }
+
+    @Test("retired top-level run and trial commands cannot start imports or change records")
+    func retiredImportCommands() throws {
+        try everyRefusal(["run --input F --library C", "trial status", "trial reset --library C"]) { line, refusal in
+            #expect(refusal.hasPrefix("Use --inbox-agent "), "\(line): \(refusal)")
+        }
+    }
+
+    @Test("apply refuses the direct-deletion option before executing a valid plan")
+    func refuseDirectDeletion() throws {
+        let world = try World(); defer { world.remove() }
+        let preview = try #require(try world.run("preview --input F --library C").output)
+        try Data(preview.utf8).write(to: world.file)
+        let apply = "apply --plan J --input F --library C"
+        let before = try world.files()
+        #expect(world.refusal("\(apply) --clean-input").contains("Unknown option --clean-input"))
+        #expect(try world.files() == before)
+        #expect(try world.run(apply).exitCode == 0)
     }
 
     @Test("a command that writes does not fall back to the chosen Library")
@@ -136,7 +153,7 @@ struct InboxAgentCommandWordsTests {
     }
 
     @Test("a change of SpinLab's own records must name the Library SpinLab uses", arguments: [
-        "archive-folders set --prefix PN --folder F", "archive-folders remove --prefix PN", "trial reset", "relay on --watch F", "relay off",
+        "archive-folders set --prefix PN --folder F", "archive-folders remove --prefix PN", "relay on --watch F", "relay off",
     ])
     func ownRecordsNameTheChosenLibrary(_ line: String) throws {
         let world = try World(); defer { world.remove() }
@@ -150,7 +167,7 @@ struct InboxAgentCommandWordsTests {
     func readsUseTheChosenLibrary() throws {
         let world = try World(); defer { world.remove() }
         let before = try world.files()
-        for line in ["samples", "raw-plots list", "relay status", "archive-folders list", "trial status", "topics list", "topics publish-scope show"] {
+        for line in ["samples", "raw-plots list", "relay status", "archive-folders list", "topics list", "topics publish-scope show"] {
             #expect(try world.run(line).exitCode == 0, "\(line)")
         }
         #expect(try world.files() == before)

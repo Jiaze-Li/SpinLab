@@ -29,7 +29,7 @@ struct InboxAgentPreview: Codable, Equatable {
     /// Folders and entries under the input folder that could not be read. Their content is unknown: it is not planned,
     /// not cleaned, and the folders above them are never removed.
     var unreadable: [String] = []
-    /// What a run with `--clean-input` would do with every input file: delete it after checking, or keep it.
+    /// Each input file is marked for verified relay cleanup, confirmed discard or retention.
     var inputCleanup: [CleanupEntry] = []
     var questions: [Question]
     /// Answer IDs that matched no question of this preview.

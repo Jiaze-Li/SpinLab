@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-/// #563: flat input is placed in the personal archive by rule, and verified input files are deleted. Synthetic folders and test Libraries only.
+/// #563: flat input is placed in the personal archive by rule, and verified input files go to the Trash. Synthetic folders and test Libraries only.
 @Suite("InboxAgent flat archive", .serialized, .rulesGlobalState, .isolatedWriteLease)
 struct InboxAgentFlatArchiveTests {
     private static func tempFolder(_ tag: String) throws -> URL {
@@ -112,7 +112,7 @@ struct InboxAgentFlatArchiveTests {
         }
     }
 
-    @Test("a confirmed run archives by rule, deletes only verified input, leaves the rest, and a rerun is quiet")
+    @Test("a confirmed run archives by rule, trashes only verified input, leaves the rest, and a rerun is quiet")
     func cleanVerifiedInput() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
@@ -130,33 +130,32 @@ struct InboxAgentFlatArchiveTests {
             #expect(plan.measurements.first { $0.analysisInput == Self.main }?.personalArchive.plan == "copySkippingConflicts")
             let archiveBefore = try Self.tree(archive)
 
-            // Without --clean-input nothing is deleted.
+            // Applying a plan does not clean the verified input.
             let plain = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
-            #expect(plain.cleanup?.requested == false)
             #expect(Self.exists(Self.other, in: input) && Self.exists(Self.main, in: input))
             #expect(Self.read("3w/PN501 001/0deg/\(Self.main)", in: archive) == "theirs")
             #expect(Self.read("3w/PN501 001/30deg/\(Self.other)", in: archive) == "t,v\n3,4\n")
             #expect(plain.archive.added == 0)
             #expect(try Self.tree(archive) == archiveBefore)
 
-            let done = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true))
-            #expect(done.cleanup?.deleted == 1)
+            let (done, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: request)
+            #expect(cleanup.movedToTrash == 1)
             // Verified (archive bytes match, Source stored): gone. Conflict, waiting and loose files: still there.
             #expect(!Self.exists(Self.other, in: input))
             #expect(Self.exists(Self.main, in: input) && Self.exists(Self.unknownSample, in: input) && Self.exists("notes.pdf", in: input))
-            #expect(done.cleanup?.files.first { $0.path == Self.main }?.outcome == "kept")
+            #expect(cleanup.files.first { $0.path == Self.main }?.outcome == "kept")
             #expect(done.measurements.first { $0.analysisInput == Self.other }?.library.source == "stored")
             #expect(try Self.tree(archive) == archiveBefore)
             #expect(done.otherFiles.first { $0.path == "notes.pdf" }?.outcome == "notPlaced")
 
-            // A fresh preview of what is left; its run deletes nothing more and stores nothing twice.
-            let again = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: service.preview(request), cleanInput: true))
-            #expect(again.cleanup?.deleted == 0)
+            // A fresh preview of what is left; its run trashes nothing more and stores nothing twice.
+            let (_, again) = try Self.makeApplier(service).applyAndTrashInFixture(service.preview(request), request: request)
+            #expect(again.movedToTrash == 0)
             #expect(try Self.tree(archive) == archiveBefore)
         }
     }
 
-    @Test("input fully cleaned by an earlier run: running the same plan again changes nothing and reports done")
+    @Test("after all files go to the Trash the old plan is stale and cannot write again")
     func rerunAfterFullCleanIsIdempotent() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
@@ -167,21 +166,19 @@ struct InboxAgentFlatArchiveTests {
             try Self.write("t,v\n3,4\n", Self.other, in: input)
             let service = Self.makeService()
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
-            let plan = service.preview(request)
-            try? FileManager.default.createDirectory(at: archive.appending(path: "3w"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: archive.appending(path: "3w"), withIntermediateDirectories: true)
 
-            let plan2 = service.preview(request)
-            let first = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan2, cleanInput: true))
+            let plan = service.preview(request)
+            let (first, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: request)
             #expect(first.state == "done")
-            #expect(first.cleanup?.deleted == 2)
+            #expect(cleanup.movedToTrash == 2)
             #expect(try Self.tree(input).isEmpty)
             #expect(Self.read("3w/PN501 001/0deg/\(Self.main)", in: archive) == "t,v\n1,2\n")
-            _ = plan
 
             let archiveAfter = try Self.tree(archive)
-            let second = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan2, cleanInput: true))
-            #expect(second.state == "done")
-            #expect(second.archive.added == 0 && second.cleanup?.deleted == 0)
+            let second = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan))
+            #expect(second.state == "stale")
+            #expect(second.archive.added == 0 && second.library.stored == 0)
             #expect(try Self.tree(archive) == archiveAfter)
         }
     }
@@ -201,20 +198,20 @@ struct InboxAgentFlatArchiveTests {
             let plan = service.preview(request)
 
             // No Library: the measurement cannot be stored, so its input stays even though the archive copy is checked.
-            let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true))
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: request)
             #expect(Self.exists(Self.main, in: input))
-            #expect(result.cleanup?.files.first { $0.path == Self.main }?.outcome == "kept")
+            #expect(cleanup.files.first { $0.path == Self.main }?.outcome == "kept")
 
             // The input folder inside the archive: those files are the archive.
             let inside = InboxAgentPreviewService.Request(inputRoot: archive.appending(path: "3w"), libraryRoot: nil, archiveRoot: archive, answers: nil, rulesBook: "seeded")
-            let archived = Self.makeApplier(service).apply(.init(preview: inside, confirmedPlan: service.preview(inside), cleanInput: true))
+            let (_, archived) = try Self.makeApplier(service).applyAndTrashInFixture(service.preview(inside), request: inside)
             #expect(Self.read("3w/x.csv", in: archive) == "a")
-            #expect(archived.cleanup?.requested == false || archived.cleanup?.deleted == 0)
+            #expect(archived.movedToTrash == 0)
         }
     }
 
-    @Test("an emptied input does not read as done when the archive no longer holds the confirmed files")
-    func emptyInputWithMissingArchiveIsStale() throws {
+    @Test("the relay keeps the input if the archived copy disappears before cleanup")
+    func missingArchiveBlocksTrash() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
             let archive = try Self.tempFolder("archive")
@@ -225,11 +222,15 @@ struct InboxAgentFlatArchiveTests {
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             try FileManager.default.createDirectory(at: archive.appending(path: "3w"), withIntermediateDirectories: true)
             let plan = service.preview(request)
-            #expect(Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true)).cleanup?.deleted == 1)
-
+            var applier = Self.makeApplier(service)
+            applier.trashInputFile = { _ in Issue.record("unverified input reached the Trash") }
+            let applied = applier.apply(.init(preview: request, confirmedPlan: plan, keepInput: true))
+            try #require(applied.state == "done" && applied.library.stored == 1)
             try FileManager.default.removeItem(at: archive.appending(path: "3w/PN501 001"))
-            let again = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true))
-            #expect(again.state == "stale")
+            let cleanup = applier.trashVerifiedInput(plan, request: request, result: applied)
+            #expect(cleanup.kept == 1 && cleanup.movedToTrash == 0)
+            #expect(cleanup.files.first?.reason?.contains("archive") == true)
+            #expect(Self.read(Self.main, in: input) == "t,v\n1,2\n")
         }
     }
 

@@ -16,9 +16,7 @@ extension SpinLabAppState {
     }
 
     func performApplyAllPendingImports() {
-        guard !applyProgressState.isRunning else {
-            return
-        }
+        guard !applyProgressState.isRunning else { return }
         runApply(scope: .all)
     }
 
@@ -69,6 +67,7 @@ extension SpinLabAppState {
                 },
                 routingDrafts: inboxFeatureStore.routingDrafts(for: pendingImportsForScope),
                 workflowDefinitions: workflowDefinitions,
+                archiveRoots: ArchiveRootSettings.urls(libraryFeatureStore.librarySettings),
                 onProgress: { [weak self] update in
                     self?.applyProgressState = .init(
                         isRunning: true, totalCount: update.totalCount, processedCount: update.processedCount,

@@ -38,7 +38,8 @@ enum InboxAgentAutoGate {
         } else if let detail = preview.library.detail {
             add("library", "batch", detail)
         }
-        if preview.archive.state != "given" {
+        let inPlace = keepsInput && preview.archive.state == "inputIsArchive"
+        if preview.archive.state != "given" && !inPlace {
             add("archive", "batch", "The personal archive is \(preview.archive.state), so the batch cannot be archived and moved out of the input folder.")
         }
         for m in measurements {
@@ -65,7 +66,7 @@ enum InboxAgentAutoGate {
             if m.library.plan != "newSource", !isStored {
                 add("library", subject, "Its Library plan is \(m.library.plan)" + (m.library.detail.map { ": \($0)" } ?? "."))
             }
-            if !["copy", "alreadyArchived"].contains(m.personalArchive.plan) {
+            if !["copy", "alreadyArchived"].contains(m.personalArchive.plan) && !(inPlace && m.personalArchive.plan == "inputIsArchive") {
                 add("archive", subject, "Its archive plan is \(m.personalArchive.plan)" + (m.personalArchive.detail.map { ": \($0)" } ?? "."))
             }
         }
