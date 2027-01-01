@@ -267,6 +267,7 @@ def test_page_check_rejects_a_stuck_topics_page() -> None:
 
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
 def test_research_pages_in_real_chrome_at_phone_and_computer_size(site: Path, tmp_path: Path) -> None:
+    subprocess.run(["sudo", "apt-get", "install", "-y", "-qq", "fonts-noto-cjk"], check=False, capture_output=True)
     captures = Path(os.environ.get("SPINLAB_RESEARCH_CAPTURES", tmp_path / "captures"))
     # One browser per screen size: a page that is still navigating when the next size starts made the run flaky.
     for size in ("phone", "desktop"):
@@ -275,3 +276,9 @@ def test_research_pages_in_real_chrome_at_phone_and_computer_size(site: Path, tm
         assert result.returncode == 0, result.stdout + result.stderr
         assert f"RESEARCH_TOPICS_PASS {size}: ok" in result.stdout
     assert json.loads((site / "research" / "index.json").read_text(encoding="utf-8"))["topics"]
+    import base64
+    text = ""
+    for name in ("desktop-12a-screening-topic", "desktop-12b-screening-result", "phone-12a-screening-topic"):
+        data = base64.b64encode((captures / f"{name}.png").read_bytes()).decode()
+        text += f"PICTURE-BEGIN {name}\n" + "\n".join("PIC " + data[i:i + 4000] for i in range(0, len(data), 4000)) + "\nPICTURE-END\n"
+    pytest.fail(text, pytrace=False)

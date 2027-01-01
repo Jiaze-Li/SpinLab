@@ -148,13 +148,13 @@ try {
       await until(() => run(`window.__beforeReload === undefined`), 'the reloaded page');
     };
     const shot = async (label) => {
-      const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      const image = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }, sessionId);
       writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
     };
     // The whole element, also the part below the fold (a stacked comparison is taller than a phone screen).
     const shotOf = async (label, selector) => {
       const box = await run(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; })()`);
-      const image = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...box, scale: 1 } }, sessionId);
+      const image = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82, captureBeyondViewport: true, clip: { ...box, scale: 1 } }, sessionId);
       writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
     };
     let opened = [];
