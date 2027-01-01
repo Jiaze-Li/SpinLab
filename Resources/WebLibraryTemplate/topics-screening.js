@@ -9,7 +9,7 @@
 // of the whole site, not with that of a topic. To see it: docs/WEB_LIBRARY.md, Checks.
 //
 // What it can use. `update.data.screening` (ResearchScreening.swift):
-//   task, question                       the label and the researcher's words
+//   task, question, rule                 the label, the researcher's words and, when the plan gives them, their conditions
 //   conditions[], comparedWithin         the conditions with their limits, and what counts as measured alike
 //   rounds[]                             conditions, reason, at, matches[] (names), cannotJudge, nonMatches (numbers)
 //   matches[]                            sampleUID, sample, substrate, angles, anglesRepeated, caveats[], measurements[]:
@@ -43,6 +43,13 @@
     return `May be out of date: the measurements changed since (${what}).`;
   };
 
+  // Empty when the result was found with the researcher's own conditions, or when the plan gave none.
+  const departs = (s) => {
+    const words = (text) => String(text || "").toLowerCase().replace(/\s+/g, "");
+    const used = list(s.rounds)[list(s.rounds).length - 1]?.conditions;
+    return s.rule && words(s.rule) !== words(used) ? `Not screened with your rule ${s.rule}. The AI used ${used}.` : "";
+  };
+
   // The first section of a topic: one card per task with its newest result; older ones stay below it. A task is its label and
   // its question: when the researcher asks something else under the same label, the old answers keep a card of their own.
   R.screeningSection = (loaded) => {
@@ -63,7 +70,7 @@
           <h3><a href="${link(newest)}">${esc(s.question)}</a></h3>
           <p>${counts(s)}</p>${names ? `<p>${names}</p>` : ""}
           <p class="rs-draftline"><span class="rs-badge">${esc(R.screeningBadge(ctx, newest))}</span></p>
-          ${old ? `<p class="rs-note rs-note-warn">${esc(old)}</p>` : ""}
+          ${[departs(s), old].filter(Boolean).map((note) => `<p class="rs-note rs-note-warn">${esc(note)}</p>`).join("")}
           ${older.length ? `<details class="rs-details"><summary>Earlier results (${older.length})</summary><ul class="rs-limits">${older.map((u) =>
             `<li><a href="${link(u)}">${esc(R.date(u.data.createdAt))}</a> · ${counts(u.data.screening)}</li>`).join("")}</ul></details>` : ""}</li>`;
       }).join("")}</ul></section>`;
@@ -89,7 +96,7 @@
     const old = stale(ctx, update);
     const last = list(s.rounds)[list(s.rounds).length - 1] || {};
     return `<p class="rs-summary">${counts(s)}</p>
-      ${old ? `<p class="rs-note rs-note-warn">${esc(old)}</p>` : ""}
+      ${[departs(s), old].filter(Boolean).map((note) => `<p class="rs-note rs-note-warn">${esc(note)}</p>`).join("")}
       <p><button type="button" class="rs-plan-open" data-checked aria-pressed="${isChecked(ctx, update)}">${isChecked(ctx, update) ? "Undo: not checked by me" : "I have checked this result"}</button>
         <span class="rs-note">Kept in this browser only.</span></p>
       <section aria-labelledby="how-h" data-section="conditions"><h2 id="how-h">How it was screened</h2>

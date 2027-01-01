@@ -8,6 +8,8 @@ struct ResearchScreenRound: Codable {
     var task: String
     /// The researcher's words, from the Research Plan.
     var question: String
+    /// The researcher's conditions, from the Research Plan; nil when it gives none.
+    var rule: String?
     var round: Int
     var result: ScreeningSummary
     var next: [String]
@@ -17,7 +19,7 @@ struct ResearchScreenRound: Codable {
 /// result; the agent may change the conditions, with a reason, and look again; once it approves, SpinLab itself publishes
 /// the result it showed last. A type of its own so the agent command line stays small.
 enum ResearchScreenCommand {
-    static let usage = "--inbox-agent topics screen --topic <id> --task <label> --where '<conditions>' [--reason '<why changed>'] | screen-approve --topic <id> --task <label>, each with --library <folder> [--out <file>]"
+    static let usage = "--inbox-agent topics screen --topic <id> --task <label> [--where '<conditions>' --reason '<why not the rule>'] | screen-approve --topic <id> --task <label>, each with --library <folder> [--out <file>]"
 
     private struct Context {
         var topic: ResearchTopicShow
@@ -39,6 +41,7 @@ enum ResearchScreenCommand {
         guard let topic = try service.show(topicID: topicID) else { throw AppError.validation("Topic \(topicID) does not exist in this Library") }
         let plan = try ResearchPlanStore(rootURL: root).read()
         let task = try ScreeningTask.named(label, inPlan: plan.markdown)
+        try checkTopic(of: task, topic: topic.topic, service: service)
         let store = ScreeningTaskStore(runs: environment.screeningFolder.map { ScreeningStore(folder: $0) } ?? ScreeningStore())
         // Rounds for another wording of the question are not rounds of this one.
         let rounds = try store.load(topicID: topicID, task: task).flatMap { $0.task == task ? $0 : nil }
@@ -48,21 +51,30 @@ enum ResearchScreenCommand {
 
     private static func screen(_ context: Context, words: StrictArguments) throws -> (output: String?, exitCode: Int32) {
         var rounds = context.rounds.flatMap { $0.publishedUpdateID == nil ? $0 : nil } ?? ScreeningTaskRounds(topicID: context.topic.topic.id, task: context.task)
-        guard let conditions = words["--where"] else {
-            throw AppError.validation("topics screen needs --where. Conditions: \(ScreeningConditions.usage()). Usage: \(usage)")
+        let task = context.task
+        guard let conditions = words["--where"] ?? task.rule else {
+            throw AppError.validation("The Research Plan gives task \(task.label) no rule, so topics screen needs --where. Conditions: \(ScreeningConditions.usage()). Usage: \(usage)")
         }
-        guard rounds.rounds.isEmpty || words["--reason"] != nil else {
-            throw AppError.validation("This is round \(rounds.rounds.count + 1) of task \(context.task.label): say with --reason why the conditions are changed; it is published with the result")
+        if words["--where"] == nil {
+            do { _ = try ScreeningQuestion.parse(conditions) } catch {
+                throw AppError.validation("The rule of task \(task.label) in the Research Plan cannot be read: \(conditions). Only the researcher can correct it; tell them and stop. (\(error.localizedDescription))")
+            }
+        }
+        // The researcher's rule needs no reason. Anything else says why it is not the rule, or why it changed.
+        let usesRule = task.rule != nil && task.isRule(conditions)
+        guard usesRule || words["--reason"] != nil || (task.rule == nil && rounds.rounds.isEmpty) else {
+            throw AppError.validation(task.rule.map { "The researcher's rule for task \(task.label) is \($0). Leave --where out to use it, or say with --reason why other conditions are needed; it is published with the result" }
+                ?? "This is round \(rounds.rounds.count + 1) of task \(task.label): say with --reason why the conditions are changed; it is published with the result")
         }
         let (root, service) = (context.service.rootURL, context.service.assets)
         let fresh = try ScreeningRun.run(question: conditions, sampleUIDs: [], rootURL: root, service: service)
         guard fresh.state != "nothingToScreen" else { throw AppError.validation("This Library has no 3ω measurement to screen") }
         let report = try context.store.runs.save(fresh, rootURL: root, service: service)
-        rounds.add(report, reason: rounds.rounds.isEmpty ? nil : words["--reason"], at: ISO8601DateFormatter().string(from: Date()))
+        rounds.add(report, reason: words["--reason"], at: ISO8601DateFormatter().string(from: Date()))
         try context.store.save(rounds)
         let page = context.store.runs.runFolder(report.id).appending(path: "index.html")
         let shown = ResearchScreenRound(
-            topicID: rounds.topicID, task: context.task.label, question: context.task.question, round: rounds.rounds.count,
+            topicID: rounds.topicID, task: task.label, question: task.question, rule: task.rule, round: rounds.rounds.count,
             result: ScreeningSummary(report, page: page).withoutRun,
             next: ["Check that the conditions ask the question above and that the numbers of each match agree with it.",
                    "If not, run topics screen again with other conditions and --reason. If a condition is missing, say so and stop.",
@@ -125,6 +137,32 @@ enum ResearchScreenCommand {
             author: .init(kind: "spinlab", name: "SpinLab screening, approved by an AI"), claims: [],
             synthesis: context.topic.updates.last?.synthesis ?? .init(), evidence: [], planRevision: context.plan.revision, screening: screening
         )
+    }
+
+    /// A task that names its topic is published there and nowhere else.
+    private static func checkTopic(of task: ScreeningTask, topic: ResearchTopic, service: ResearchTopicService) throws {
+        guard let name = task.topic else { return }
+        let named = task.named(among: try service.list().topics.map { ($0.id, $0.title) })
+        guard named == [topic.id] else {
+            let found = named.isEmpty ? "no topic has that name" : "that is " + named.joined(separator: " or ")
+            throw AppError.validation("Task \(task.label) belongs to the topic \"\(name)\" of the Research Plan, and \(found). Use that topic; where the name fits none or several, tell the researcher and stop")
+        }
+    }
+
+    /// The tasks the plan gives this topic, each with the state of its newest result.
+    static func tasks(of shown: ResearchTopicShow, plan: String, topics: [ResearchTopicSummary]) -> [ResearchScreeningTask]? {
+        let tasks = ScreeningTask.all(inPlan: plan).filter { $0.named(among: topics.map { ($0.id, $0.title) }) == [shown.topic.id] }.map { task -> ResearchScreeningTask in
+            let newest = shown.updates.last { $0.screening.map { $0.task.lowercased() == task.label.lowercased() && $0.question == task.question } ?? false }
+            let data = shown.screenings?.first { $0.updateID == newest?.id }?.state
+            let state = newest == nil ? "notScreened" : newest?.screening?.rule != task.rule ? "ruleChanged" : data ?? "current"
+            return ResearchScreeningTask(
+                label: task.label, question: task.question, rule: task.rule, state: state, updateID: newest?.id,
+                usedRule: task.rule == nil ? nil : newest?.screening?.rounds.last.map { task.isRule($0.conditions) },
+                next: state == "current" ? "Work with the matches of update \(newest?.id ?? ""). Do not choose Samples yourself."
+                    : "First run topics screen --topic \(shown.topic.id) --task \(task.label)\(task.rule == nil ? " --where '<conditions>'" : ""), look at the result, then topics screen-approve. Do not choose Samples yourself."
+            )
+        }
+        return tasks.isEmpty ? nil : tasks
     }
 
     private static func answer(_ data: Data, exitCode: Int32, output: URL?) throws -> (output: String?, exitCode: Int32) {

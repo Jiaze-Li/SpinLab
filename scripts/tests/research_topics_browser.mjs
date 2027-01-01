@@ -853,6 +853,8 @@ try {
     assert.doesNotMatch(card, /out of date/, 'the newest result is current');
     assert.match(card, /Earlier results \(1\)/);
     assert.match(await text('[data-section="screening"] .rs-card:nth-child(2)'), /三阶随角度变化最大的样品[^]*1 Sample matches/, 'an earlier question under the same label keeps its own card');
+    assert.match(await text('[data-section="screening"] .rs-card:nth-child(2)'), /Not screened with your rule varies\(3w, 30%\)\. The AI used varies\(3w, 40%\)\./);
+    assert.doesNotMatch(card, /Not screened with your rule/, 'the newest result used the rule');
     await quality('screening section');
     await shot('12a-screening-topic');
     await open(`?topic=${A}&update=upd_s2_screening`, '/screening');

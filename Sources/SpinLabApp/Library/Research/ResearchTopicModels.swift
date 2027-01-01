@@ -325,6 +325,8 @@ struct ResearchTopicShow: Codable, Equatable, Sendable {
     var datasets: [ResearchDatasetStatus]
     /// One line for each update that is a screening result; nil when there is none.
     var screenings: [ResearchScreeningStatus]? = nil
+    /// The screening tasks the Research Plan gives this topic; only `topics show` fills it in.
+    var screeningTasks: [ResearchScreeningTask]? = nil
 }
 
 struct ResearchSaveResult: Codable, Equatable, Sendable {

@@ -62,6 +62,22 @@ struct ResearchScreening: Codable, Equatable, Sendable {
     var notes: [String]
     /// What the Library held to look at (`screenedDatasets`): when that list is another one now, the result may be out of date.
     var measured: [ResearchDatasetRef]
+    /// The researcher's conditions for this task as the plan gave them; nil when it gave none. The last round shows what was used.
+    var rule: String?
+}
+
+/// A screening task the Research Plan gives a topic, for `topics show`: an agent that works on the topic finds here which
+/// question and conditions are the researcher's, and whether their result is there.
+struct ResearchScreeningTask: Codable, Equatable, Sendable {
+    var label: String
+    var question: String
+    var rule: String?
+    /// `notScreened`, `current`, `changed` (the measurements changed since) or `ruleChanged` (the plan has another rule now).
+    var state: String
+    /// The newest result of this question, and whether it was found with the rule.
+    var updateID: String?
+    var usedRule: Bool?
+    var next: String
 }
 
 /// Whether the Library still holds what a published screening looked at.
