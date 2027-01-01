@@ -248,23 +248,19 @@ def main() -> int:
     parser.add_argument("--skip-build", action="store_true", help="use the product and test builds that exist")
     parser.add_argument("--world", type=Path, help="only build the Library in this new folder")
     args = parser.parse_args()
-    from test_machine_guard import machine_slot
-    with machine_slot("research-e2e-handoff") as result:
-        if args.world:
-            test_files.enter()
-            args.world.mkdir(parents=True)
-            build(e2e.World(args.out.resolve(), args.skip_build, use_app=False, folder=args.world))
-            result["exit"] = 0
-            return 0
-        out = args.out.resolve()
-        shutil.rmtree(out, ignore_errors=True)
-        out.mkdir(parents=True)
+    if args.world:
         test_files.enter()
-        run(e2e.World(out, args.skip_build, use_app=False))
-        failed = [c for c in e2e.CHECKS if not c[1]]
-        print(f"\n{len(e2e.CHECKS) - len(failed)}/{len(e2e.CHECKS)} checks passed; evidence in {out}", flush=True)
-        result["exit"] = 1 if failed else 0
-        return result["exit"]
+        args.world.mkdir(parents=True)
+        build(e2e.World(args.out.resolve(), args.skip_build, use_app=False, folder=args.world))
+        return 0
+    out = args.out.resolve()
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    test_files.enter()
+    run(e2e.World(out, args.skip_build, use_app=False))
+    failed = [c for c in e2e.CHECKS if not c[1]]
+    print(f"\n{len(e2e.CHECKS) - len(failed)}/{len(e2e.CHECKS)} checks passed; evidence in {out}", flush=True)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

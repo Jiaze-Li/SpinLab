@@ -120,7 +120,7 @@ jobs:
         env:
           INPUT_FILTER: ${{ inputs.filter }}
         run: |
-          export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3 SPINLAB_ON_GITHUB_MAC=1
+          export SPINLAB_TEST_WORKERS=3 SPINLAB_ON_GITHUB_MAC=1
           # A dispatched run, the full run before a merge included, tests what its input says. Only a push reads the file.
           filter="$INPUT_FILTER"
           if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi

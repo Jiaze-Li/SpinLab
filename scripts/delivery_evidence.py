@@ -157,7 +157,8 @@ def require_ready_review(head: str, gh_json: Callable = _gh_json) -> int:
 
     Raises RecordsError with what to do next: ReviewPending when a review is possible and has not
     passed, plain RecordsError when there is no result to read. Full suites ask this before they start
-    (scripts/test_machine_guard.py), so a review finding cannot make a full run worthless.
+    (scripts/run_full_tests.sh, scripts/run_python_tests.py, scripts/cloud_full_run.py), so a review
+    finding cannot make a full run worthless.
     """
     try:
         pulls = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/pulls")
@@ -241,6 +242,67 @@ def section(records: list[dict] | None, error: str | None = None) -> str:
 
 {body}
 """
+
+
+def candidate() -> str:
+    """Check the local snapshot. Fetching and changing branches belong to the caller."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    head = git("rev-parse", "--verify", "HEAD")
+    if git("status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("Uncommitted changes. Finish the candidate before --final.")
+    base = git("rev-parse", "--verify", "origin/main")
+    if git("merge-base", base, head) != base:
+        # A newer main alone is harmless. Only stop for an actual conflict.
+        probe = subprocess.run(["git", "merge-tree", "--write-tree", base, head], capture_output=True)
+        if probe.returncode == 1:
+            raise ValueError("Resolve conflicts with origin/main before --final.")
+        if probe.returncode:
+            raise ValueError("Cannot check the merge with origin/main: " + probe.stderr.decode(errors="replace"))
+    return head
+
+
+def clean_head() -> str | None:
+    """HEAD when the checkout holds exactly that commit, else None."""
+    try:
+        return candidate()
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        return None
+
+
+def require_review(head: str, reason: str | None = None) -> None:
+    """A full run is the last step: it starts only after the review of this commit passed.
+
+    ``reason`` replaces a result that does not exist, never one that asks for changes.
+    """
+    try:
+        number = require_ready_review(head)
+    except ReviewPending as error:
+        raise ValueError(f"{error}. The full suite runs once, after the review passed.") from error
+    except RecordsError as error:
+        if reason:
+            print(f"[tests] WITHOUT REVIEW ({error}), record this in the PR: {reason}", flush=True)
+            return
+        raise ValueError(f"{error}. The full suite runs once, after the review passed. If there can be "
+                         "no review result, use --final --without-review '<why>'.") from error
+    print(f"[tests] review of #{number} is READY", flush=True)
+
+
+def require_github_python(head: str) -> None:
+    """The Mac runs only its own Python tests, so GitHub must have passed the others for this commit."""
+    try:
+        require_linux_python(head)
+    except RecordsError as error:
+        raise ValueError(f"{error}. If GitHub cannot run it, use --final --without-review '<why>', "
+                         "which runs the whole suite here.") from error
+    print("[tests] GitHub's part of the Python suite passed", flush=True)
+
+
+def print_record(test: str, head: str, status: int, env: str | None = None) -> None:
+    """The line for the acceptance map (scripts/required_tests.py). GitHub knows nothing of a run on this machine."""
+    print("[tests] put this line into the acceptance map, also in that of every other pull request this commit contains:\n"
+          + test_record(test, head, status == 0, env), flush=True)
 
 
 def main(argv: list[str]) -> int:

@@ -27,14 +27,14 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 | Where | What runs |
 |---|---|
-| Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or a GitHub Mac ([Full run on a GitHub Mac](#full-run-on-a-github-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
+| Full run (`./scripts/run_full_tests.sh --final`), on a GitHub Mac ([Full run on a GitHub Mac](#full-run-on-a-github-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS job of `Controls Contract` (see [GitHub's Macs only](#githubs-macs-only)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
-| The same macOS job, daily and by hand only | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); the machine guard test that needs a macOS sandbox. Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the others when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
+| The same macOS job, daily and by hand only | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the watchdog test when its script changes. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite-linux`) | Every test of `scripts/tests` that does not need a Mac (including `scripts/tests/test_web_library_backend.py` and `scripts/tests/test_mobile_photo_cloud.py`), with Chrome and Node, on the pull request merged with main: once with GitHub's Python and once with the version of Jack's Mac. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
 | Mobile E2E on GitHub, Mac (`.github/workflows/python-suite.yml`, job `mobile-e2e`) | The three Swift+Chrome mobile end-to-end tests in `MOBILE_E2E` of `scripts/run_python_tests.py`, run against `Resources/WebLibraryBackend/`. Triggered when a changed file matches `PHONE`, and gated together with `python-suite-linux` under the `python-suite` check. |
 | Python suite on GitHub, Mac (`mac-python`, `.github/workflows/python-suite.yml`) | The tests in `MAC_PYTHON` of `scripts/run_python_tests.py` (`test_test_files.py`, `test_web_library_publish_guards.py::test_publish_script_pushes_to_local_remote_then_reports_no_changes`). They also run on GitHub Linux; `mac-python` runs them on GitHub's Mac when a changed file matches, gated under `python-suite`. |
 | Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | Currently empty (`MAC_ONLY` is empty). It first asks for GitHub's result for the same commit and stops without a pass; when the change calls for none, that pass is the result and no Mac is needed. |
-| GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling and the machine guard. |
+| GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence and parallel test scheduling. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
 full run on it: one build and one test run instead of one per pull request. Each PR's review must have
@@ -102,18 +102,12 @@ part of the Python suite stays a command of its own.
 
 ### Full run on a GitHub Mac
 
-`./scripts/run_full_tests.sh --final` can run the same suite on a GitHub Mac (`scripts/cloud_full_run.py`): it
+`./scripts/run_full_tests.sh --final` runs the full Swift suite on a GitHub Mac (`scripts/cloud_full_run.py`): it
 dispatches Cloud Test with `ALL` on the pull request's branch, for exactly the pushed HEAD, and waits. Its
-pass is merge evidence like a local full run. If the command is cut off, start it again: it goes on with the
+pass is merge evidence. If the command is cut off, start it again: it goes on with the
 run of that commit, or reports its result.
 
-- **On Jack's Mac.** When the Mac is free the run starts there at once. While another task holds it, or a game
-  runs, the command waits in GitHub's queue as well. The first Mac that is free does the run, and the other
-  place is given up. Without GitHub it only waits for the Mac.
-- **In a session without Swift, or in a sandbox on Jack's Mac.** GitHub's Mac. In such a sandbox Chrome does not start and
-  folder bookmarks are refused, so a full run there fails whatever the code. When none comes free ([Waiting for a Mac](#githubs-macs-only)), the
-  command ends without a pass.
-- **Real-file AFM tests.** Behavior previously covered only by real AFM files is now verified on every run using synthetic `.ibw` scans (`AFMSyntheticDataAcceptanceTests`). The real-file suites (`AFMRealFileSmokeTests` and `AFMRealDataAcceptanceTests`) are opt-in via `SPINLAB_REAL_AFM_FILES=1` for manual verification when changing AFM code. Any skipped test on a GitHub Mac whose reason does not name a `SPINLAB_` opt-in setting fails the run.
+- **Real-file AFM tests.** See [What GitHub cannot run](#githubs-macs-only) and [Test Suite Lifecycle](#test-suite-lifecycle). Any skipped test on a GitHub Mac whose reason does not name a `SPINLAB_` opt-in setting fails the run.
 
 ### Research end-to-end test on a GitHub Mac
 
@@ -141,41 +135,6 @@ merge evidence; the full run before a merge goes through `--final`, which first 
 A push of Swift changes to a `claude/**` branch starts its build alone, without tests, on a GitHub Mac
 (`.github/workflows/cloud-compile.yml`), so a compile error shows on the commit while the pull
 request is still a Draft. Pushes from Jack's Mac are left out: those sessions compile there.
-
-### Shared machine lock
-
-The suite commands, generated Swift builds and filtered tests, and `python3 scripts/research_e2e.py`
-share `scripts/test_machine_guard.py`. For a standalone compile use
-`python3 scripts/test_machine_guard.py -- swift build`. Direct Swift commands outside these
-entry points do not take the lock.
-
-After pytest selection, `scripts/tests/conftest.py` takes the same lock once if any selected test
-belongs to its list of heavy browser files. A mixed selection waits as one unit. Collection alone
-and selections of only small tests do not wait. A child of a guarded run inherits its slot so
-the full Python suite keeps its parallel workers.
-
-- **One heavy task per Mac account**: an `fcntl.flock` lock (`~/.cache/spinlab/full-test-run.lock`,
-  override `SPINLAB_TEST_LOCK_FILE`) serializes concurrent runs across worktrees. The waiter
-  prints who holds the lock (PID, worktree, branch, phase); the OS releases the lock automatically
-  when the holder exits or dies, so stale metadata never blocks.
-- **SwiftPM's own lock on `.build`**: `swift build` and `swift test` in one worktree wait for each other,
-  and `swift test` keeps the lock until its tests end. The groups of a full run therefore start the test
-  programs directly (`test_programs` in `scripts/run_tests_in_parallel.py`), or one `swift test` at a time when
-  this Xcode lacks them. In `scripts/swift_test_watchdog.py` a wait for this lock counts as neither idle nor
-  running time while the process holding it uses the CPU. If that process hangs, the run ends with
-  `swiftpm_lock_holder_idle` and names it.
-- **Game Mode wait**: before starting, the guard checks whether `gamepolicyd` reports
-  `Game mode status is now on.` within the last 120 minutes with its last reported game PID still
-  alive (not exited). While active it waits and rechecks every 15 s (`SPINLAB_GAME_MODE_POLL_SEC`);
-  if detection fails it prints a warning and continues (fail-open). Once a run has started it is not
-  killed or paused mid-run; the end line reports the final Game Mode state and load average so
-  mid-run game launches are immediately visible.
-- **Foreground priority**: child commands launched by the guard run under `nice -n 10` (`SPINLAB_TEST_NICE`, `0` disables)
-  without pinning them to efficiency cores. In-process pytest and research checks keep their priority.
-- **Machine context**: start and end lines identify the task and local or CI origin, HEAD, load average, Game Mode state, wait times,
-  nice level, elapsed time and exit code.
-- **Explicit bypass**: set `SPINLAB_SKIP_MACHINE_GUARD=1` (e.g., CI or explicit override) to skip
-  the lock and Game Mode wait while still printing start/end machine context.
 
 ## Failure Classification Before Editing
 
@@ -434,7 +393,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 ### Python and standalone checks
 
 - The scripts must work with the Python version of Jack's Mac, which is older than GitHub's. On every pull request
-  Docs Guard compiles all scripts with that version and runs the tests of the test runner and the machine guard
+  Docs Guard compiles all scripts with that version and runs the tests of the test runner
   with it. The workflows `docs-guard.yml` and `python-suite.yml` name the version: change both when his Mac's
   Python changes.
 - Changes affecting Web Library behavior, mobile writeback (phone note, result
@@ -520,26 +479,26 @@ They do not limit writes outside the temporary tree or cumulative rewrites of on
 
 
 Every test process works in one private temporary folder, `spinlab-tests.<random>`, that is deleted
-when the process ends, whether it passed, failed, crashed or was killed. No test has to clean up
-after itself, and no test can opt out:
+when the owning process exits normally:
 
 | Tests | Where they enter the folder |
 |---|---|
 | Swift, however they are started | `Tests/TestFilesBoundary`, when the test bundle loads |
 | Python, with pytest or unittest | `scripts/tests/__init__.py` |
 | Script tests (`scripts/test_*.sh`) that make temporary files | their first lines, through `scripts/test_files.py` |
-| Every run through `scripts/test_machine_guard.py` (all full runs) | the guard, so what the tools around the tests leave is deleted too |
+| Local `run_full_tests.sh` (`--filter` / `--diagnostic`) | wrapped in `scripts/test_files.py` |
 | Research end-to-end test | `scripts/research_e2e.py` (not with `--keep`), `scripts/research_e2e_handoff.py` |
 
 - **No folder, no tests.** If the folder cannot be set up, or macOS does not use it, the process stops
   before the first test. `TMPDIR` alone is not enough: Apple's own functions ignore it and follow
   `DIRHELPER_USER_DIR_SUFFIX`, which Apple does not document. Apple's `mktemp` follows neither, so
   every shell script gives it a path under `${TMPDIR:-/tmp}`.
-- **The deletion is isolated.** `scripts/test_files_reaper.sh` is a process of its own. It gets only the
-  folders of the one test process that started it, waits for that process to end, and deletes them. It
-  reads no app state and never looks for other folders; it refuses any path that is not a real folder
-  with that name, and does not follow links. `scripts/tests/test_test_files.py` proves this with
-  neighbouring files, another running test and links.
+- **The deletion is in-process and isolated.** `scripts/test_files.py` registers an `atexit` cleanup
+  handler, and `Tests/TestFilesBoundary/TestFilesBoundary.c` removes its folder in a destructor using
+  `nftw` with `FTW_PHYS`. Both delete only the folder created by that process, verify it is a real
+  directory owned by the current user, and never follow symlinks. Child processes sharing
+  `SPINLAB_TEST_FILES` do not delete the parent's folder. `scripts/tests/test_test_files.py` proves
+  this with neighbouring files, another running test and links.
 - **Default app paths** of a test process (`AppInternalPaths.scratchDirectory`) are in that folder, so a
   test never reads or writes the real `Application Support/SpinLab`.
 - **Failed parallel Swift logs** stay in `.build/spinlab-test-logs` for final verification and

@@ -33,11 +33,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", ".."))
 VERIFY_REPLAY = os.path.join(HERE, "verify_replay.py")
-ALL_FLOWS = ["area_smoke", "sample_gallery", "three_omega_batch_screening"]
-# Flows a task may name with --flows; "all" stays the default three and "every" is this whole list (the checkup).
-# A change that needs only one of these names it.
-KNOWN_FLOWS = ALL_FLOWS + ["archive_folders_settings", "archive_folders_failure", "inbox_discard", "publish_page", "sample_history_warning",
-                           "three_omega_sample_result"]
+ALL_FLOWS = ["inbox_discard", "publish_page", "three_omega_sample_result"]
+# Flows a task may name with --flows; "all" and "every" both select the three required flows.
+KNOWN_FLOWS = list(ALL_FLOWS)
 MAX_ATTEMPTS = 3
 
 EXIT_PENDING = 3
@@ -50,7 +48,7 @@ SOURCE_PATHS = ["Sources", "Package.swift", "Package.resolved", "Resources"]
 # Harness files that do not change what the GUI replay does (docs, offline tests, the queue itself).
 HARNESS_EXCLUDE = {"README.md", "test_harness_offline.py", "gui_queue.py", "tart_batch.sh", "tart_guest_task.sh"}
 FIXTURE_EXTRA_PATHS = ["docs/architecture/spinlab/rules"]
-FIXTURE_TEST_RE = re.compile(r"(SampleGalleryTests|ThreeOmegaBatchOverviewTests|P5bResultProvenanceTests|P5bThreeOmegaStoreFlowTests)")
+FIXTURE_TEST_RE = re.compile(r"(P5bResultProvenanceTests|P5bThreeOmegaStoreFlowTests)")
 # Consecutive failures of one flow at the same step (across commits of a PR) that stop it.
 STOP_AFTER_SAME_STEP_FAILURES = 2
 RUN_LEVEL = "(run)"  # failures not tied to one flow (VM, bundle identity, ...): kept for diagnosis, never counted

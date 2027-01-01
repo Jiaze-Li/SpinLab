@@ -6,7 +6,7 @@ The test bundle is signed by `scripts/sign_app_bundle.sh`, like the installed ap
 
 ## Choosing the Minimum Sufficient Verification
 
-SpinLab is used mainly through AI agents and its interface is kept as a fallback, so a change is verified by command by default. A pull request needs real GUI acceptance only for the last row, the three steps where a mistake is costly (Jack, 2026-12-24). The other screens are replayed together [once per checkup](#replay-of-every-flow-at-each-checkup). When a change fits several rows, each of them applies.
+SpinLab is used mainly through AI agents and its interface is kept as a fallback, so a change is verified by command by default. A pull request needs real GUI acceptance only for the last row, the three steps where a mistake is costly (Jack, 2026-12-24). Those three flows (`inbox_discard`, `publish_page`, `three_omega_sample_result`) are replayed together [once per checkup](#replay-of-the-three-required-flows-at-each-checkup). When a change fits several rows, each of them applies.
 
 | Change type | Verification method | Notes |
 | --- | --- | --- |
@@ -16,14 +16,14 @@ SpinLab is used mainly through AI agents and its interface is kept as a fallback
 | Interface change outside the last row: a control, page, sheet or multi-step interaction, including one that writes data or makes a deletion that can be undone | `swift test` for what the control does and writes, plus offline rendering or geometry tests when layout or shown text changes | No virtual-machine run. State in the PR that it was not clicked in the real app |
 | Interface step that (1) gives, widens or revokes the publish authorization or releases a held-back update, (2) adopts a result, or (3) deletes something that cannot be restored | Real GUI acceptance through the queue below: replay an existing flow, or write a short one using `// @use-helpers` (`flow_helpers.js`) | Only when the change touches the step itself: its button, its confirmation, when it is allowed, or what it writes, sends or deletes. Text or a figure added to the same page or sheet belongs to the row above. Zero model polling; never use ad-hoc clicks as final evidence |
 
-## Replay of every flow at each checkup
+## Replay of the three required flows at each checkup
 
-Every architecture checkup ([AGENTS.md](../../AGENTS.md#architecture-rules), at most one every 2 days) replays all queue flows on current `main`, so the fallback interface stays usable although most PRs no longer run it. The number of the checkup issue stands in for the PR number:
+Every architecture checkup ([AGENTS.md](../../AGENTS.md#architecture-rules), at most one every 2 days) replays the three required queue flows (`inbox_discard`, `publish_page`, `three_omega_sample_result`) on current `main`. The number of the checkup issue stands in for the PR number:
 
 ```zsh
-python3 scripts/gui_validation/gui_queue.py enqueue --pr <checkup issue> --sha origin/main --flows every
+python3 scripts/gui_validation/gui_queue.py enqueue --pr <checkup issue> --sha origin/main --flows all
 python3 scripts/gui_validation/gui_queue.py run
-python3 scripts/gui_validation/gui_queue.py check --pr <checkup issue> --sha <the queued commit> --flows every
+python3 scripts/gui_validation/gui_queue.py check --pr <checkup issue> --sha <the queued commit> --flows all
 ```
 
 - The checkup report gives the result per flow. A failed flow ends its task, so queue the flows after it separately with `--flows`. Each failure is classified as product or script and gets an issue.
@@ -33,9 +33,6 @@ python3 scripts/gui_validation/gui_queue.py check --pr <checkup issue> --sha <th
 
 > Automated GUI acceptance checks only the interface SpinLab draws itself: what it shows, its buttons and its states. System windows (open/save panels, permission prompts) are not automated acceptance steps: verify the data behind them from the command line or the settings file, then confirm in the GUI that the result is shown. Any step the task requires to be done through the GUI but that was not verified must be stated as not verified; this is not an exemption.
 
-- Automated GUI acceptance covers what SpinLab draws itself: what it shows, its buttons and its state.
-- System windows (Open/Save panels, permission prompts) are not automated acceptance steps. Verify the data behind them from the command line or the settings file, then confirm in the GUI that the result is shown.
-- A GUI operation the task asks for that was not verified is listed in the PR as unverified. This is not an exemption.
 - Design principle that makes this possible: every setting has a non-GUI entry (command line or settings file), as the archive folders setting has `--inbox-agent archive-folders`. The Inbox's folder drop has one for isolated launches only: `seed_inbox_drop.txt` in the config directory (`inbox_discard` flow; see `ISOLATED_LAUNCH.md`).
 
 ## Default execution: Tart guest + local acceptance queue (`scripts/gui_validation/gui_queue.py`)
@@ -82,7 +79,7 @@ On the host (only with the authorization above), `agent_display create` / `remov
 
 ## Single-Command Pure-Scripted Suite Replay (`replay.sh` + `verify_replay.py`)
 
-For deterministic regression of mature flows (`area_smoke`, `sample_gallery`, `three_omega_batch_screening`), run `replay.sh` once on the target `SpinLabGUITest.app` (no model polling; works identically with `--mode virtual-display` on the host or `--mode background` inside a guest VM):
+For deterministic regression of the three required flows (`inbox_discard`, `publish_page`, `three_omega_sample_result`), run `replay.sh` once on the target `SpinLabGUITest.app` (no model polling; works identically with `--mode virtual-display` on the host or `--mode background` inside a guest VM):
 
 ```zsh
 ./scripts/gui_validation/replay.sh \
@@ -92,7 +89,7 @@ For deterministic regression of mature flows (`area_smoke`, `sample_gallery`, `t
 ```
 
 - **Fail-closed verification (`verify_replay.py`)**: checks `manifest.json`, exit codes, HEAD/bundle identity, per-phase `metrics.jsonl`, `focus.json` (zero preemption), `timeline.jsonl`, virtual-display isolation (when requested), and PNG existence/non-emptiness/IHDR dimensions/SHA-256 (recording `sha256`, `size_bytes`, `width`, `height` in `report.json`). Use `--verify-report <report.json>` to re-verify hashes/sizes/dimensions against files on disk, and `--format-evidence <report.json>` to generate the Markdown screenshot evidence table directly from `report.json` (never hand-copied). Any step failure, assertion failure, missing screenshot, hash mismatch, timeout, signal interruption (`SIGINT`/`SIGTERM`), or app crash produces `"pass": false` and a non-zero exit code.
-- **Visual review reuse**: screenshots are written under `<work-dir>/screenshots/<flow>/<phase>/<name>.png` (e.g. `sample_gallery/launch1/gallery.png`, `three_omega_batch_screening/launch1/02_batch_overview_this_import.png`) so independent visual review inspects those captures directly without re-running the suite.
+- **Visual review reuse**: screenshots are written under `<work-dir>/screenshots/<flow>/<phase>/<name>.png` (e.g. `publish_page/launch1/02_confirm_sheet.png`, `inbox_discard/launch1/01_discards_planned.png`) so independent visual review inspects those captures directly without re-running the suite.
 
 ## Single-Command Session Runner (`run_session.sh`)
 
@@ -102,15 +99,8 @@ Runs preflight, production fingerprint, session-scoped virtual display creation 
 # Single launch using the Library exported by resultWithoutChoosingRT
 ./scripts/gui_validation/run_session.sh \
   --app "$APP" --fixture "$FX" --run-dir "$RUN_DIR" \
-  --preset library --flow scripts/gui_validation/three_omega_units_flow.js \
-  --shots "$RUN_DIR/shots" --label 3w-units
-
-# Dual launch (reuses the SAME fixture and SAME virtual display; removes VD only after Launch 2 exits)
-./scripts/gui_validation/run_session.sh \
-  --app "$APP" --fixture "$FX" --run-dir "$RUN_DIR" \
-  --flow scripts/gui_validation/sample_gallery_flow.js \
-  --flow2 scripts/gui_validation/sample_gallery_flow.js \
-  --shots "$RUN_DIR/shots1" --shots2 "$RUN_DIR/shots2" --label gallery
+  --preset library --flow scripts/gui_validation/three_omega_sample_result_flow.js \
+  --shots "$RUN_DIR/shots" --label 3w-sample-result
 ```
 
 - **Isolation mode**: default `--mode virtual-display` creates one virtual display per session, verifies full 4-edge containment for every on-screen window of the test PID, and refuses to send input if isolation is unverified, `focus_monitor.py` is unhealthy, or a preemption abort file is present. Use `--mode background` only when explicitly testing normal background mode without a virtual display.
@@ -122,7 +112,6 @@ Runs preflight, production fingerprint, session-scoped virtual display creation 
 - **Empty V2 Library** with isolation markers and no seeded rules or records. Run `./scripts/gui_validation/prepare_fixture.sh <fixture-dir>`.
 - **Library** with the bundled Rules Book and synthetic Batch PN99. Its Sample lives under `records/samples/<sampleUID>`. Run `./scripts/gui_validation/prepare_fixture.sh --preset library <fixture-dir>`.
 - **Exported V2 Library** with the bundled Rules Book. Run `./scripts/gui_validation/prepare_fixture.sh --preset library --export-dir <exported-library> <fixture-dir>`. This uses the exported Library alone, without a PN99 Sample. Supply a synthetic test export in a separate directory.
-- **3w-batch** uses the synthetic export from `ThreeOmegaBatchOverviewTests`, including the Library, incoming files and pending queue. It installs the default measurement mappings and rewrites the incoming paths for the isolated fixture. Run `./scripts/gui_validation/prepare_fixture.sh --preset 3w-batch [--export-dir <dir>] <fixture-dir>`.
 
 Target directories must be empty or non-existent, non-symlink, and outside the repo and real Application Support paths.
 
@@ -139,17 +128,11 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 ./scripts/gui_validation/preflight.sh --preset library "$APP" "$RUN_DIR/fixture"
 ./scripts/gui_validation/prod_fingerprint.sh > "$RUN_DIR/prod_before.txt"
 ./scripts/gui_validation/launch.sh "$APP" "$RUN_DIR/fixture" "$RUN_DIR/run.json"
-./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/library_preset_flow.js
+./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/publish_page_flow.js
 ./scripts/gui_validation/finish.sh "$RUN_DIR/run.json" "$RUN_DIR/prod_before.txt"
 ```
 
-- **3ω plot display units** (use the `resultWithoutChoosingRT` export described below with `--preset library --export-dir <exported-library>`; screenshots for each claim are written to `SPINLAB_GUI_SHOTS_DIR`, which must exist):
-  `mkdir -p "$RUN_DIR/shots"; SPINLAB_GUI_SHOTS_DIR="$RUN_DIR/shots" ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/three_omega_units_flow.js`
-  The flow asserts the default units on the Scaling Law and Temperature Dependence axes, a same-dimension unit change, and a refused wrong-dimension unit, reading every value back from the app.
 - **How a saved 3ω result came about** (queue flow `three_omega_sample_result`): the fixture is the V2 Library that `resultWithoutChoosingRT` exports with `SPINLAB_3W_RESULT_GUI_EXPORT_DIR=<new dir>`. The flow writes α and β from the Workbench, types a number over α in the Library and reads the line under each value; the verifier also checks what `sample.json` holds.
-- **Sample gallery and restart** (`sample_gallery_flow.js`): export a synthetic V2 Library with `SPINLAB_GALLERY_GUI_EXPORT_DIR=<new dir> swift test --filter SampleGalleryTests`. Prepare the fixture with `--preset library --export-dir <exported-library>`. Run twice with separate screenshot directories, closing and relaunching the same fixture between runs. Require four figures and a new save on the first run, five after restart and AHE on the second Sample on the second run.
-- **Library Detail pane fit and move-photo sheet** (`library_detail_fit_flow.js`, screenshots in `SPINLAB_GUI_SHOTS_DIR`): export the two-Batch standard Library with `SPINLAB_DETAIL_GUI_EXPORT_DIR=<new dir> swift test --filter LibraryDetailPaneFitTests`, prepare the fixture with `--preset library --export-dir <exported-library>`, then run the flow on a fresh launch.
-- **Workbench speed on a real-size V2 Library** (`v2_real_size_rt_flow.js`, `v2_real_size_afm_flow.js`; one fresh launch per flow): export the synthetic Library with `SPINLAB_REAL_SIZE_EXPORT_DIR=<new dir> SPINLAB_REAL_SIZE_TIMING=1 swift test --filter RealSizeWorkbench` (it also prints the headless timings), prepare the fixture with `--preset library --export-dir <exported-library>`, then run the flows with `SPINLAB_GUI_SHOTS_DIR` set. Each flow takes one screenshot per second without reading the Accessibility tree (reading it loads the app's main thread and distorts the timing); the first screenshot equal to the last one is the time to result.
 - **Reset fixture between runs** (refuses if active lock points to the workspace):
   `./scripts/gui_validation/workspace.sh reset-fixture pr290 --preset library`
 - **Clean up task workspace** (only deletes directories carrying `.spinlab-gui-work-root` with no active lock):
@@ -162,5 +145,5 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 - **Preflight fails on permissions**: Grant Accessibility and Screen Recording to `CuaDriver.app` (`cua-driver permissions status --json`).
 - **Selftest exits 78**: Isolated launch refused a path (symlink, missing `.spinlab-isolated-test-root`, or overlap with real settings). Re-run `selftest.sh <app> <fixture>` directly to read the JSON refusal reason.
 - **`run_flow.sh` times out waiting for an element**: Check the returned `error` message (`timeout waiting for ...`), inspect the exact `accessibilityIdentifier` in `Sources/SpinLabApp/`, and verify the preset matches the flow.
-- **A flow waits on a system file or folder picker**: the Open/Save panel (`NSOpenPanel`) is not SpinLab's window, and background Accessibility cannot browse it (Cmd+Shift+G does not open its go-to sheet). A flow that has to drive it fails at that step, and the queue stops it after the second such failure. Reach the same saved data through the app's own non-GUI entry, as `archive_folders_settings_flow.js` does with `--inbox-agent archive-folders`, and check in the GUI that the result is shown; the picker step itself stays unverified and is listed as such.
+- **A flow waits on a system file or folder picker**: the Open/Save panel (`NSOpenPanel`) is not SpinLab's window, and background Accessibility cannot browse it (Cmd+Shift+G does not open its go-to sheet). A flow that has to drive it fails at that step, and the queue stops it after the second such failure. Reach the same saved data through the app's own non-GUI entry (e.g. `--inbox-agent archive-folders`), and check in the GUI that the result is shown; the picker step itself stays unverified and is listed as such.
 - **`finish.sh` fails on production fingerprint**: Do not ignore. Inspect the `diff` output and timestamps against launch time (e.g., concurrent `swift test` runs write `logs/app_events.log`).
