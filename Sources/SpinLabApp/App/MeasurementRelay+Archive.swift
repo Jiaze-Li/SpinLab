@@ -60,7 +60,13 @@ extension MeasurementRelay {
     func processArchives(_ snapshots: [ArchiveSnapshot], libraryRoot: URL, now: Date) throws -> [String] {
         var lines: [String] = []
         let library = InboxAgentArchivePlanner.canonical(libraryRoot)
-        let claimed = try archiveClaims.claimedPaths(libraryRoot: libraryRoot)
+        // Fail closed for archive auto-import if the claim record is unreadable, without blocking Downloads or missing plots.
+        let claimed: Set<String>
+        do {
+            claimed = try archiveClaims.claimedPaths(libraryRoot: libraryRoot)
+        } catch {
+            return ["Archive scan skipped: could not read archive intake claims (\(error.localizedDescription))."]
+        }
         for snapshot in snapshots {
             let root = snapshot.root
             let key = AssetHashing.sha256Hex(Data((library.path + "\u{0}" + root.path).utf8))
@@ -94,6 +100,8 @@ extension MeasurementRelay {
                         entries[path] = moved
                         continue
                     }
+                    // Per #1103, the first inventory (previous == nil) records existing files as historical
+                    // (pending == nil) so history is never replayed; later scans start new files in "settling".
                     entries[path] = ArchiveEntry(
                         signature: signature,
                         fileID: input.fileID,
