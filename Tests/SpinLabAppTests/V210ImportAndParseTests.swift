@@ -58,7 +58,8 @@ struct V210ImportAndParseTests {
         )
 
         #expect(imported.count == 2)
-        #expect(Set(imported.map(\.path)) == Set([left, right].map { $0.appendingPathComponent(fileName).path }))
+        let expected = [left, right].map { $0.appendingPathComponent(fileName).resolvingSymlinksInPath().path }
+        #expect(Set(imported.map { $0.resolvingSymlinksInPath().path }) == Set(expected))
     }
 
     @Test("import pipeline rejects gph files even if they are passed in")
