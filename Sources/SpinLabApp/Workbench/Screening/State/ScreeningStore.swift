@@ -10,6 +10,8 @@ struct ScreeningStore {
 
     func runFolder(_ id: String) -> URL { folder.appending(path: id, directoryHint: .isDirectory) }
 
+    func figuresFolder(_ id: String) -> URL { runFolder(id).appending(path: "figures", directoryHint: .isDirectory) }
+
     /// The saved report of an id. An id nobody saved is an error, not an empty list.
     func load(_ id: String) throws -> ScreeningRun.Report {
         let file = runFolder(id).appending(path: "result.json")
@@ -20,8 +22,10 @@ struct ScreeningStore {
     }
 
     /// Saves a run with the figures of its matches and returns the report with the figures named. The same result saved
-    /// again replaces nothing: it has the same id.
-    func save(_ report: ScreeningRun.Report, rootURL: URL, service: LibraryAssetService) throws -> ScreeningRun.Report {
+    /// again replaces nothing: it has the same id. `seal` gets the folder of the figures right after SpinLab drew them.
+    func save(
+        _ report: ScreeningRun.Report, rootURL: URL, service: LibraryAssetService, seal: ((URL) throws -> Void)? = nil
+    ) throws -> ScreeningRun.Report {
         let target = runFolder(report.id)
         if FileManager.default.fileExists(atPath: target.appending(path: "result.json").path) { return try load(report.id) }
         // A folder without its result was cut off while it was written.
@@ -32,6 +36,11 @@ struct ScreeningStore {
             try draw(&saved, into: target, rootURL: rootURL, service: service)
         } catch {
             saved.notes.append("The figures could not be drawn: \(error.localizedDescription)")
+        }
+        let figures = figuresFolder(report.id)
+        if let seal, FileManager.default.fileExists(atPath: figures.path) {
+            // Without the seal they are drawn again when the result is published.
+            do { try seal(figures) } catch { AppLogger.shared.warning(.system, "The figures of a screening run could not be sealed", metadata: ["run": report.id, "error": error.localizedDescription]) }
         }
         try Data(ScreeningPage.html(saved).utf8).write(to: target.appending(path: "index.html"), options: .atomic)
         try ScreeningRun.encode(saved).write(to: target.appending(path: "result.json"), options: .atomic)

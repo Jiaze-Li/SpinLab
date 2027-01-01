@@ -81,6 +81,8 @@ enum ResearchTopicSyncCoordinator {
         let alreadyReleased = existingRecord?.releasedUpdateIDSet ?? []
         let storedLocalOnlyIDs = Set(storedUpdates.filter { $0.localOnly == true && !alreadyReleased.contains($0.id) }.map(\.id))
         let thisUpdateStoredLocalOnly = storedLocalOnlyIDs.contains(updateID)
+        // A screening result saved with the update shares its decision: both go out together or stay together.
+        let savedIDs = [saveResult.screeningUpdateID, updateID].compactMap { $0 }
 
         if draft.localOnly == true || thisUpdateStoredLocalOnly {
             return try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { record in
@@ -88,8 +90,8 @@ enum ResearchTopicSyncCoordinator {
                 for id in storedLocalOnlyIDs where !record.heldLocalUpdateIDs.contains(id) {
                     record.heldLocalUpdateIDs.append(id)
                 }
-                if !record.heldLocalUpdateIDs.contains(updateID) {
-                    record.heldLocalUpdateIDs.append(updateID)
+                for id in savedIDs where !record.heldLocalUpdateIDs.contains(id) {
+                    record.heldLocalUpdateIDs.append(id)
                 }
                 record.eligibleUpdateIDs.removeAll { $0 == updateID || storedLocalOnlyIDs.contains($0) }
                 record.pendingUpdateID = nil
@@ -114,8 +116,8 @@ enum ResearchTopicSyncCoordinator {
                 for id in storedLocalOnlyIDs where !record.heldLocalUpdateIDs.contains(id) {
                     record.heldLocalUpdateIDs.append(id)
                 }
-                if saveResult.state == "saved", !record.heldLocalUpdateIDs.contains(updateID) {
-                    record.heldLocalUpdateIDs.append(updateID)
+                if saveResult.state == "saved" {
+                    for id in savedIDs where !record.heldLocalUpdateIDs.contains(id) { record.heldLocalUpdateIDs.append(id) }
                 }
                 record.eligibleUpdateIDs.removeAll { storedLocalOnlyIDs.contains($0) }
                 record.pendingUpdateID = nil
@@ -135,8 +137,8 @@ enum ResearchTopicSyncCoordinator {
                 record.heldLocalUpdateIDs.append(id)
             }
             record.eligibleUpdateIDs.removeAll { record.heldLocalUpdateIDs.contains($0) }
-            if !record.heldLocalUpdateIDs.contains(updateID), !record.eligibleUpdateIDs.contains(updateID) {
-                record.eligibleUpdateIDs.append(updateID)
+            for id in savedIDs where !record.heldLocalUpdateIDs.contains(id) && !record.eligibleUpdateIDs.contains(id) {
+                record.eligibleUpdateIDs.append(id)
             }
             let blocked = topicUpdateIDs.filter { id in
                 record.heldLocalUpdateIDs.contains(id)

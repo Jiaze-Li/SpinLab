@@ -401,7 +401,6 @@ struct ResearchEvidenceFillingTests {
         #expect(try w.update(answered).evidence == direct.evidence)
 
         // An app of another version: it knows only its own schema, so the request stays until the command withdraws it.
-        #expect(ResearchSaveRequest.schemaVersion.hasSuffix("/v3"))
         var foreign = other
         foreign.topic.question = "Who picks this up?"
         let before = try T().snapshot(w.e.root)
@@ -409,7 +408,7 @@ struct ResearchEvidenceFillingTests {
             guard let name = (try? FileManager.default.contentsOfDirectory(atPath: requests.path))?.first(where: { $0.hasPrefix("pending-") }) else { return false }
             let url = requests.appending(path: name).appending(path: "request.json")
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { return false }
-            try? Data(text.replacingOccurrences(of: "research-save-request/v3", with: "research-save-request/v4").utf8).write(to: url)
+            try? Data(text.replacingOccurrences(of: ResearchSaveRequest.schemaVersion, with: "spinlab.research-save-request/another").utf8).write(to: url)
             #expect(!ResearchTopicSaveQueue.processNext(requestsDirectory: requests, lease: w.lease, assets: w.e.service, filling: E.Filling()))
             return true
         }

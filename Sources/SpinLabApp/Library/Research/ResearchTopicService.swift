@@ -98,8 +98,9 @@ struct ResearchTopicService {
 
     // MARK: save
 
+    /// With a `screening` the topic gets two updates, the approved result and then the draft: both or neither.
     func save(
-        draft: ResearchDraft, figuresFolder: URL?, keepLocal: Bool? = nil, filling: any ResearchEvidenceFilling
+        draft: ResearchDraft, figuresFolder: URL?, screening: ResearchScreeningSave? = nil, keepLocal: Bool? = nil, filling: any ResearchEvidenceFilling
     ) throws -> ResearchSaveResult {
         if let reason = layoutRefusal() { return .init(state: "refused", problems: [reason]) }
         guard lease.holdsWritableLease(for: rootURL) else {
@@ -137,26 +138,39 @@ struct ResearchTopicService {
         // Where the same content may already be: the topic named, or the one with this question and title.
         let sameTopic = sameQuestion.flatMap { (draft.topic.title ?? "").trimmed == $0.topic.title.trimmed ? $0 : nil }
         let known = existing ?? sameTopic
-        func alreadyStored(_ stored: ResearchUpdate) -> ResearchSaveResult {
-            .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, writer: writer, problems: notes)
+        let effectiveLocalOnly = (draft.localOnly == true) || (keepLocal == true)
+        /// Called only once the draft itself is known to be in order, so a refused draft leaves no screening behind.
+        func saveScreening() throws -> ResearchSaveResult? {
+            try screening.map { try save(draft: $0.draft, figuresFolder: $0.figuresFolder, keepLocal: effectiveLocalOnly, filling: filling) }
+        }
+        func alreadyStored(_ stored: ResearchUpdate) throws -> ResearchSaveResult {
+            let first = try saveScreening()
+            if var first, first.state != "alreadyStored" {
+                if first.state == "saved" {
+                    first.screeningUpdateID = first.updateID
+                    first.problems.append("Note: the draft was stored before as \(stored.id); only the screening result is new.")
+                }
+                return first
+            }
+            return .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, screeningUpdateID: first?.updateID, writer: writer, problems: notes)
         }
         // Same content, saved again, is the stored update; but only a draft that is itself valid gets that answer. The draft as
         // it was handed in comes first, before anything is computed: an update from before SpinLab filled the numbers is found so.
         // An update SpinLab filled is not: its numbers are computed again, so a change of data or calculation is noticed.
         if problems.isEmpty, let prepared, let known {
             let asHandedIn = Set(try Self.digestsAsHandedIn(draft: draft, prepared: prepared))
-            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) && $0.evidence.allSatisfy { $0.computed == nil } }) { return alreadyStored(stored) }
+            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) && $0.evidence.allSatisfy { $0.computed == nil } }) { return try alreadyStored(stored) }
         }
         let filled = draft.schema == ResearchContract.draftSchema
             ? try fill(draft, with: filling, skipping: validation.unusableDatasets) : (draft: draft, problems: [])
         problems += filled.problems
         let digest = try prepared.map { try Self.digest(draft: filled.draft, prepared: $0) }
         if problems.isEmpty, let prepared, let known {
-            if let stored = known.updates.first(where: { $0.contentDigest == digest }) { return alreadyStored(stored) }
+            if let stored = known.updates.first(where: { $0.contentDigest == digest }) { return try alreadyStored(stored) }
             if let latest = known.updates.last {
                 switch Self.repeated(filled.draft, set: prepared.set, of: latest) {
                 case .no: break
-                case .unchanged: return alreadyStored(latest)
+                case .unchanged: return try alreadyStored(latest)
                 case let .otherNumbers(lines): problems += Self.staleProblems(lines, latest: latest)
                 }
             }
@@ -164,16 +178,22 @@ struct ResearchTopicService {
         if let found = sameQuestion {
             problems.append("A topic with this question already exists: \(found.topic.id) (\"\(found.topic.title)\"). Add the update to it with topic.id, or ask before starting a second topic.")
         }
+        if screening != nil, existing == nil { problems.append("A screening result belongs to an existing topic; give topic.id.") }
         guard problems.isEmpty, let prepared, let digest else {
             return .init(state: "refused", topicID: draft.topic.id, problems: problems + notes)
+        }
+        var previousUpdateID = existing?.updates.last?.id
+        let first = try saveScreening()
+        if let first {
+            guard ["saved", "alreadyStored"].contains(first.state), let id = first.topicID else { return first }
+            previousUpdateID = try store.load(id).updates.last?.id
         }
 
         let updateID = Self.newID("upd")
         let topicID = existing?.topic.id ?? Self.newID("top")
         let stamp = ISO8601DateFormatter().string(from: now())
-        let effectiveLocalOnly = (draft.localOnly == true) || (keepLocal == true)
         let update = ResearchUpdate(
-            id: updateID, topicID: topicID, previousUpdateID: existing?.updates.last?.id, createdAt: stamp,
+            id: updateID, topicID: topicID, previousUpdateID: previousUpdateID, createdAt: stamp,
             contentDigest: digest,
             kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
@@ -192,7 +212,10 @@ struct ResearchTopicService {
         ResearchAssetLock.lock()
         defer { ResearchAssetLock.unlock() }
         let written = try store.commit(update: update, newTopic: topic, files: prepared.files)
-        return .init(state: "saved", topicID: topicID, updateID: updateID, topicCreated: topic != nil, writer: writer, written: written, problems: notes)
+        return .init(
+            state: "saved", topicID: topicID, updateID: updateID, screeningUpdateID: first?.updateID, topicCreated: topic != nil,
+            writer: writer, written: (first?.written ?? []) + written, problems: notes
+        )
     }
 
     // MARK: pieces

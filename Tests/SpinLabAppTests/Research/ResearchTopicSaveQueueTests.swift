@@ -8,7 +8,7 @@ import Testing
 struct ResearchTopicSaveQueueTests {
     /// The pretend app runs on its own thread, so it never waits for a thread of the cooperative pool: in a full parallel run
     /// that wait made it miss the 2 s claim time (#700).
-    private final class PretendApp: @unchecked Sendable {
+    final class PretendApp: @unchecked Sendable {
         private let lock = NSLock()
         private var stopped = false
         var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }

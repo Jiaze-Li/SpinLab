@@ -53,6 +53,14 @@ enum ResearchFigureSeal {
         return HMAC<SHA256>.authenticationCode(for: message, using: key).map { String(format: "%02x", $0) }.joined()
     }
 
+    static let setSealFileName = "figures.seal"
+
+    /// The HMAC over a whole `figures.json`, kept next to it: what the set says beside its figures (coverage, inputs, which
+    /// figures there are) is SpinLab's too.
+    static func seal(ofSet data: Data, key: SymmetricKey) -> String {
+        HMAC<SHA256>.authenticationCode(for: data, using: key).map { String(format: "%02x", $0) }.joined()
+    }
+
     /// Records the origin of every figure of a folder SpinLab has just drawn.
     static func sign(_ set: inout ResearchFigureSet, folder: URL, tool: String, parameters: [String: String], key: SymmetricKey) throws {
         for index in set.figures.indices {

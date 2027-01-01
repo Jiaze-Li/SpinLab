@@ -8,7 +8,8 @@ extension InboxAgentCommandLine {
     static func library(of command: String, words: StrictArguments, writes: Bool, environment: Environment) throws -> URL? {
         let given = words["--library"]
         if writes, given == nil {
-            throw AppError.validation("\(command) writes, so it needs --library <folder>, the Library it works on. Nothing was written.")
+            let chosen = environment.settingsStore.load().rootPath.flatMap { $0.isEmpty ? nil : " SpinLab uses \($0)." } ?? ""
+            throw AppError.validation("\(command) writes, so it needs --library <folder>, the Library it works on.\(chosen) Nothing was written.")
         }
         guard let path = given ?? environment.settingsStore.load().rootPath, !path.isEmpty else { return nil }
         let root = URL(fileURLWithPath: path, isDirectory: true)

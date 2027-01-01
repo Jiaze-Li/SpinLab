@@ -6,13 +6,17 @@ struct ResearchSaveRequest: Codable, Equatable, Sendable {
     /// v2: the app that saves computes the evidence numbers itself (#692). An open app from before that would store what the
     /// agent typed, so it must not pick the request up: it skips every other version and the command gets no answer.
     /// v3: the draft can carry a screening result, which an older app would drop.
-    static let schemaVersion = "spinlab.research-save-request/v3"
+    /// v4: a screening result can come with the draft, which an older app would leave out.
+    static let schemaVersion = "spinlab.research-save-request/v4"
     var schema = schemaVersion
     var requestID: String
     var libraryRoot: String
     var createdAt: String
     var draft: ResearchDraft
     var hasFigures: Bool
+    /// The approved screening result to save right before `draft`, and whether it has figures.
+    var screening: ResearchDraft? = nil
+    var hasScreeningFigures: Bool? = nil
 }
 
 /// File-based handoff between `--inbox-agent topics save` and an already-open SpinLab app (#666 part E).
@@ -58,6 +62,7 @@ enum ResearchTopicSaveQueue {
     static func submitAndWait(
         draft: ResearchDraft,
         figuresFolder: URL?,
+        screening: ResearchScreeningSave? = nil,
         libraryRoot: URL,
         requestsDirectory: URL,
         timeout: TimeInterval = defaultTimeout,
@@ -84,12 +89,17 @@ enum ResearchTopicSaveQueue {
                 let targetFigures = stagingURL.appending(path: "figures", directoryHint: .isDirectory)
                 try fileManager.copyItem(at: figuresFolder, to: targetFigures)
             }
+            if let folder = screening?.figuresFolder {
+                try fileManager.copyItem(at: folder, to: stagingURL.appending(path: "screening-figures", directoryHint: .isDirectory))
+            }
             let request = ResearchSaveRequest(
                 requestID: requestID,
                 libraryRoot: LibraryWriteLease.canonicalPath(of: libraryRoot),
                 createdAt: ISO8601DateFormatter().string(from: Date()),
                 draft: draft,
-                hasFigures: figuresFolder != nil
+                hasFigures: figuresFolder != nil,
+                screening: screening?.draft,
+                hasScreeningFigures: screening.map { $0.figuresFolder != nil }
             )
             let encoder = ResearchTopicStore.makeEncoder()
             try AtomicFileWriter.writeInExistingDirectory(encoder.encode(request), to: stagingURL.appending(path: "request.json"))
@@ -245,6 +255,10 @@ enum ResearchTopicSaveQueue {
             let figuresURL: URL? = request.hasFigures
                 ? processingURL.appending(path: "figures", directoryHint: .isDirectory)
                 : nil
+            let screening = request.screening.map { draft in
+                ResearchScreeningSave(draft: draft, figuresFolder: request.hasScreeningFigures == true
+                    ? processingURL.appending(path: "screening-figures", directoryHint: .isDirectory) : nil)
+            }
             let service = ResearchTopicService(
                 rootURL: targetRoot,
                 assets: assets,
@@ -253,7 +267,7 @@ enum ResearchTopicSaveQueue {
                 fileManager: fileManager
             )
             let keepLocal = shouldKeepLocal?(request.draft, targetRoot)
-            let result = try service.save(draft: request.draft, figuresFolder: figuresURL, keepLocal: keepLocal, filling: filling)
+            let result = try service.save(draft: request.draft, figuresFolder: figuresURL, screening: screening, keepLocal: keepLocal, filling: filling)
             return (result, request.draft, targetRoot)
         } catch {
             return (ResearchSaveResult(state: "refused", problems: [error.localizedDescription]), nil, nil)

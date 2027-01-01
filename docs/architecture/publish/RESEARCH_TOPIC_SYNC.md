@@ -12,7 +12,7 @@ When an AI draft may sync without asking each time, and what each command writes
 
 ## State of a Topic
 
-`ResearchTopicSyncCoordinator` is the one decision point after a save, for `topics save` / `topics submit` and for `ResearchTopicSaveQueue` in the open app. It keeps one record per topic in `research-publish/sync-state.json` (`ResearchTopicSyncStore`; every read-modify-write takes a file lock, because the app, the background collector and the command line share it).
+`ResearchTopicSyncCoordinator` is the one decision point after a save, for `topics save` / `topics submit` and for `ResearchTopicSaveQueue` in the open app. It keeps one record per topic in `research-publish/sync-state.json` (`ResearchTopicSyncStore`; every read-modify-write takes a file lock, because the app, the background collector and the command line share it). An approved screening saved with its analysis (`screeningUpdateID`) shares the decision: both are sent by one push and one page check, or both stay.
 
 | `syncState` | Meaning |
 |---|---|
