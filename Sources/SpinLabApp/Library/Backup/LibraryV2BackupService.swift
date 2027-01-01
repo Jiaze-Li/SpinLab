@@ -282,28 +282,33 @@ final class LibraryV2BackupService: @unchecked Sendable {
     /// Complete snapshots, newest first. `.partial-*` folders and anything without a manifest are never listed.
     func listBackups(in backupDirectory: URL) -> [URL] {
         let names = names(in: backupDirectory)
+        notice = names.contains { $0.hasPrefix(Self.partialPrefix) }
+            ? " Found .partial- items in the backup folder. They were left untouched." : ""
         let frozen = names.filter { $0.hasPrefix(FrozenSnapshot.prefix) && FrozenSnapshot.stamp(of: $0) != nil }
         if !frozen.isEmpty {
             return frozen.sorted(by: >).map { backupDirectory.appending(path: $0, directoryHint: .notDirectory) }
         }
+        var missingManifest = false
         return names.filter { $0.hasPrefix(Self.snapshotPrefix) }
             .sorted(by: >)
             .map { backupDirectory.appending(path: $0, directoryHint: .isDirectory) }
-            .filter { fileManager.fileExists(atPath: $0.appending(path: V2BackupManifest.fileName).path) }
+            .filter { url in
+                guard fileManager.fileExists(atPath: url.appending(path: V2BackupManifest.fileName).path) else {
+                    if !missingManifest { notice += " Missing backup manifest in " + url.lastPathComponent + "." }
+                    missingManifest = true
+                    return false
+                }
+                return true
+            }
     }
 
     /// Find this Library's newest ordinary snapshot without reading the measurement payloads on each hourly look.
     func latestSnapshot(root: URL, in directory: URL) -> URL? {
-        let entries = names(in: directory)
-        notice = entries.contains { $0.hasPrefix(Self.partialPrefix) }
-            ? " Found .partial- items in the backup folder. They were left untouched." : ""
-        if let frozen = entries.filter({ FrozenSnapshot.stamp(of: $0) != nil }).max() {
-            return directory.appending(path: frozen, directoryHint: .notDirectory)
-        }
+        let snapshots = listBackups(in: directory)
+        if let first = snapshots.first, first.lastPathComponent.hasPrefix(FrozenSnapshot.prefix) { return first }
         guard let id = try? Self.libraryID(rootURL: root), !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        var reported = false
-        for name in entries.filter({ $0.hasPrefix(Self.snapshotPrefix) }).sorted(by: >) {
-            let url = directory.appending(path: name, directoryHint: .isDirectory)
+        var reportedFailure = false
+        for url in snapshots {
             do {
                 var info = stat()
                 guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
@@ -320,8 +325,10 @@ final class LibraryV2BackupService: @unchecked Sendable {
                 else { throw V2BackupError.incomplete("Invalid snapshot identity or date") }
                 return url
             } catch {
-                if !reported { notice += " Ignored an invalid backup manifest in " + name + "." }
-                reported = true
+                if !reportedFailure {
+                    notice += " Ignored an invalid backup manifest in " + url.lastPathComponent + ". " + error.localizedDescription
+                    reportedFailure = true
+                }
             }
         }
         return nil
