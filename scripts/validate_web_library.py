@@ -19,6 +19,36 @@ if str(SCRIPT_DIR) not in sys.path:
 
 ABSOLUTE_LOCAL_PATH_RE = re.compile(r"^(?:/|[A-Za-z]:[\\/]|\\\\|file://)", re.IGNORECASE)
 JSON_PATH_RE = re.compile(r'(?i)(?:/|\\\\)[^"\n]*\.(?:dat|lvm)(?=$|[^A-Za-z0-9_])')
+_SAFE_NEWS_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def is_safe_news_thumbnail_src(raw: Any) -> bool:
+    """Single Python validator contract for `data/news.json` thumbnail paths (matches Swift `WebLibraryNewsExporter`)."""
+    if not isinstance(raw, str):
+        return False
+    src = raw.strip()
+    if (
+        not src
+        or src != raw
+        or "\\" in src
+        or "/Users/" in src
+        or ":" in src
+        or "?" in src
+        or "#" in src
+        or src.startswith("/")
+        or src.endswith("/")
+    ):
+        return False
+    parts = src.split("/")
+    if any(seg in ("", "..") for seg in parts) or "." in parts[1:]:
+        return False
+    if src.startswith("./raw-plots/"):
+        if len(parts) != 5 or parts[1] != "raw-plots" or parts[2] != "images":
+            return False
+        prefix, filename = parts[3], parts[4]
+        stem = filename[:-4] if filename.endswith(".png") else ""
+        return bool(_SAFE_NEWS_SHA_RE.match(stem) and prefix == stem[:2])
+    return src.startswith("./research/") and len(parts) >= 3
 
 
 def repo_root() -> Path:
@@ -434,7 +464,6 @@ def validate_news_feed(
                     errors.append(f"{ctx} references trashed sample '{uid}'")
         thumb = item.get("thumbnail")
         if thumb is not None:
-            from web_library_export import is_safe_news_thumbnail_src
             src = thumb.get("src") if isinstance(thumb, dict) else None
             if not is_safe_news_thumbnail_src(src):
                 errors.append(f"{ctx}.thumbnail.src must be a safe relative path under ./raw-plots/images/ or ./research/")

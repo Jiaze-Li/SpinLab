@@ -19,6 +19,8 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
     /// Override search paths for system `python3` and `git` pre-flight checks (nil uses `PATH` + standard macOS locations).
     var toolSearchPaths: [String]? = nil
     var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
+    /// Runs `WebLibrarySnapshotExporter` in Swift before calling the publish script (disabled only by shell-plumbing tests using fake paths).
+    var exportSnapshot = true
 
     /// The Rules Book an isolated launch publishes with. Without one of its own it names a folder that does not
     /// exist, so the export stops with a reason; the script's default is the user's real Rules Book.
@@ -95,6 +97,27 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         }()
         let harnessURL = publishRootURL.appending(path: "scripts/tests/web_library_compare_harness.js")
 
+        if exportSnapshot {
+            let rulesBookDir: URL? = if let isolation {
+                await Self.isolatedRulesBookURL(isolation)
+            } else {
+                nil
+            }
+            do {
+                let result = try WebLibrarySnapshotExporter.export(
+                    libraryRoot: libraryRootURL,
+                    outputDir: webRepoURL.appending(path: "public"),
+                    rulesBookDir: rulesBookDir,
+                    schemaURL: schemaURL,
+                    log: { line in onOutput(.stdout, line) }
+                )
+                if result.fatal { return 1 }
+            } catch {
+                onOutput(.stderr, "[spinlab-export] failed: \(error.localizedDescription)")
+                return 2
+            }
+        }
+
         let arguments = [
             scriptURL.path,
             "--library-root", libraryRootURL.path,
@@ -102,7 +125,8 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
             "--template-dir", templateDirURL.path,
             "--schema-path", schemaURL.path,
             "--harness-path", harnessURL.path,
-        ] + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
+        ] + (exportSnapshot ? ["--skip-data-export"] : [])
+          + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
         var environment = BundledScript.environment
         environment["SPINLAB_PUBLISH_ROOT"] = publishRootURL.path
         environment["SPINLAB_LIBRARY_ROOT"] = libraryRootURL.path

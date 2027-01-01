@@ -25,7 +25,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_web_library_page as page_check  # noqa: E402
 import research_topics_fixture as fixture  # noqa: E402
-from test_new_sample_form import _rules_book  # noqa: E402
+def _rules_book(directory: Path, treatments: list[dict]) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "library_import_rules.json").write_text(
+        json.dumps({"registry": {"labOptions": ["LabA"], "growthMaterialOptions": ["SRO"]}}), encoding="utf-8"
+    )
+    (directory / "sample_identification.json").write_text(
+        json.dumps({
+            "sampleId": {"matches": [{"type": "starts-with", "value": "PN"}]},
+            "substrate": {"treatments": treatments, "materials": [{"displayName": "STO"}], "orientations": [{"displayName": "001"}]},
+        }), encoding="utf-8"
+    )
+    return directory
 from test_web_library_publish_guards import _export, _make_library, _write_json  # noqa: E402
 
 A, B = fixture.TOPIC_A, fixture.TOPIC_B
