@@ -10,7 +10,13 @@ extension MeasurementRelay {
         var warning: String?
     }
 
-    func scanArchives(libraryRoot: URL, roots: [String: URL], now: Date) throws -> [String] {
+    struct ArchiveSnapshot: Sendable {
+        var root: URL
+        var files: [(url: URL, path: String, signature: String?)]
+    }
+
+    static func archiveSnapshots(libraryRoot: URL, roots: [String: URL]) throws -> ([ArchiveSnapshot], [String]) {
+        var snapshots = [ArchiveSnapshot]()
         var lines: [String] = []
         let library = InboxAgentArchivePlanner.canonical(libraryRoot)
         for root in Set(roots.values.map(InboxAgentArchivePlanner.canonical)) {
@@ -20,30 +26,45 @@ extension MeasurementRelay {
                 lines.append("Archive unavailable or overlaps the Library: \(root.lastPathComponent)")
                 continue
             }
-            let key = AssetHashing.sha256Hex(Data((library.path + "\u{0}" + root.path).utf8))
-            let previous = try store.load().archives?[key]
-            var entries = previous ?? [:]
             // Enumerate metadata only. The regular scanner pairs slim/full exports when a new file settles.
             let scan = InboxAgentMeasurementScanner().scan(inputRoot: root, supportedExtensions: [],
                                                             ignoredExtensions: [], discardsEmpty: false)
-            var groupedFolder: URL?
-            var candidates = Set<String>()
-            var companions = Set<String>()
-            var rules = ""
             guard scan.unreadable.isEmpty else {
                 lines.append("Archive scan incomplete: " + scan.unreadable.joined(separator: ", "))
                 continue
             }
+            let files = try scan.otherFiles.map { input -> (URL, String, String?) in
+                guard input.state == .local else { return (input.url, input.relativePath, nil) }
+                let modified = try input.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                let signature = "\(input.bytes ?? -1)|\(modified?.timeIntervalSince1970 ?? 0)"
+                return (input.url, input.relativePath, signature)
+            }
+            snapshots.append(ArchiveSnapshot(root: root, files: files))
+        }
+        return (snapshots, lines)
+    }
+
+    @MainActor
+    func processArchives(_ snapshots: [ArchiveSnapshot], libraryRoot: URL, now: Date) throws -> [String] {
+        var lines: [String] = []
+        let library = InboxAgentArchivePlanner.canonical(libraryRoot)
+        for snapshot in snapshots {
+            let root = snapshot.root
+            let key = AssetHashing.sha256Hex(Data((library.path + "\u{0}" + root.path).utf8))
+            let previous = try store.load().archives?[key]
+            var entries = previous ?? [:]
+            var groupedFolder: URL?
+            var candidates = Set<String>()
+            var companions = Set<String>()
+            var rules = ""
             var seen = Set<String>()
-            for input in scan.otherFiles {
-                let path = input.relativePath
+            for input in snapshot.files {
+                let path = input.path
                 seen.insert(path)
-                guard input.state == .local else {
+                guard let signature = input.signature else {
                     if previous == nil { entries[path] = ArchiveEntry(signature: "") }
                     continue
                 }
-                let modified = try input.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-                let signature = "\(input.bytes ?? -1)|\(modified?.timeIntervalSince1970 ?? 0)"
                 guard var entry = entries[path] else {
                     entries[path] = ArchiveEntry(signature: signature, pending: previous == nil ? nil :
                         Batch(signature: signature, seenAt: now, state: "settling"))

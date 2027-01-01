@@ -176,7 +176,11 @@ struct MeasurementRelay {
               !app.applyProgressState.isRunning, !app.phonePickupInFlight,
               LibraryWriteLease.shared.holdsWritableLease(for: root) else { return }
         let relay = MeasurementRelay(configureRules: { "Active Rules Book" }, notify: WebPublishHoldNotifier().post)
-        let lines = await relay.runInBackground(libraryRoot: root, archiveRoots: ArchiveRootSettings.urls(settings), now: Date())
+        let lines = await relay.runInBackground(libraryRoot: root, archiveRoots: ArchiveRootSettings.urls(settings), now: Date()) {
+            !app.applyProgressState.isRunning && !app.phonePickupInFlight &&
+                app.library.librarySettings.rootURL == root && !app.library.isLibraryReadOnly &&
+                ArchiveRootSettings.urls(app.library.librarySettings) == ArchiveRootSettings.urls(settings)
+        }
         guard !lines.isEmpty, app.library.librarySettings.rootURL == root else { return }
         app.inbox.lastApplySummary = lines.joined(separator: "\n")
         app.library.syncLibraryFromFiles()
@@ -187,15 +191,24 @@ struct MeasurementRelay {
     /// plot yet, however they came into the Library. Returns one line per folder something happened to.
     /// On the main actor, like every agent command: the Rules Book and its loader belong to it.
     @MainActor
-    func runInBackground(libraryRoot: URL, archiveRoots: [String: URL], now: Date) async -> [String] {
+    func runInBackground(libraryRoot: URL, archiveRoots: [String: URL], now: Date,
+                         canContinue: () -> Bool = { true }) async -> [String] {
         do {
             let initial = try store.load()
             guard let watch = initial.watchFolder else { return [] }
             var session = InboxAgentApplyService.LibraryRun(root: libraryRoot, needed: true, lease: lease, holder: leaseHolder)
-            defer { session.close() }
+            let sessionID = lease.sessionID
+            defer { if lease.sessionID == sessionID { session.close() } }
             guard session.canWrite else { return [session.detail ?? "Library unavailable."] }
-            var lines = try scanArchives(libraryRoot: libraryRoot, roots: archiveRoots, now: now)
-            var batchesSnapshot = initial.batches
+            let (snapshots, warnings) = try await Task.detached(priority: .utility) {
+                try Self.archiveSnapshots(libraryRoot: libraryRoot, roots: archiveRoots)
+            }.value
+            guard !Task.isCancelled, canContinue(), lease.sessionID == sessionID,
+                  lease.holdsWritableLease(for: libraryRoot) else { return [] }
+            let current = try store.load()
+            guard current.watchFolder == watch else { return [] }
+            var lines = try warnings + processArchives(snapshots, libraryRoot: libraryRoot, now: now)
+            var batchesSnapshot = current.batches
 
             func persistBatch(_ name: String, _ batch: Batch) throws {
                 try store.mutate { fresh in

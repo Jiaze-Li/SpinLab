@@ -89,6 +89,24 @@ struct MeasurementRelayTests {
     private static let name = "20260115_first"
     private static let file = "PN501_001_0deg_3w_FT_5K.csv"
 
+    @Test("A cancelled foreground scan cannot process a settled folder after the window task ends")
+    func cancelledScan() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            let run = Task { @MainActor in
+                withUnsafeCurrentTask { $0?.cancel() }
+                _ = await world.run(at: Self.noon.addingTimeInterval(180))
+            }
+            await run.value
+            #expect(try world.storedCount() == 0)
+            #expect(world.trashed.all.isEmpty)
+            #expect(try world.batch(Self.name)?.state == "settling")
+            _ = await world.run(at: Self.noon.addingTimeInterval(240))
+            #expect(try world.storedCount() == 1)
+        }
+    }
+
     @Test("An open app can process a batch without giving up its Library session to the background process")
     func openApp() async throws {
         try await Self.withWorld { world in
