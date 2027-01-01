@@ -208,7 +208,12 @@ class World:
         return subprocess.run(
             ["bash", str(ROOT / "scripts/publish_web_library.sh"), "--library-root", str(self.lib), "--web-repo", str(self.checkout),
              "--rules-book-dir", str(self.cfg / "rules_book"), "--work-dir", str(self.cfg / "research-publish" / "work")],
-            capture_output=True, text=True, timeout=900, env={**GIT_ENV, "SPINLAB_PUBLISH_ROOT": str(ROOT)})
+            capture_output=True, text=True, timeout=900, env={
+                **GIT_ENV,
+                "SPINLAB_PUBLISH_ROOT": str(ROOT),
+                "SPINLAB_ISOLATED_CONFIG_DIR": str(self.cfg),
+                "SPINLAB_ISOLATED_LIBRARY_ROOT": str(self.lib),
+            })
 
     # -- the open app ----------------------------------------------------------------------------------------------
 
