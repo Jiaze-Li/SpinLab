@@ -48,6 +48,7 @@ struct SpinLabApp: App {
         if launchArguments.contains(IsolatedLaunch.selfTestArgument) {
             IsolatedLaunch.runSelfTestAndExit(appState: state)
         }
+        ResearchSaveResponder.start(publishing: state.publish)
         let seededDrop = InboxSeededDrop.folders()
         if !seededDrop.isEmpty { state.importFiles(from: seededDrop) }
         // Only here, so no test, preview or isolated launch ever backs up by itself.

@@ -31,6 +31,9 @@ struct ResearchSaveRequest: Codable, Equatable, Sendable {
 ///                                       ▼                                   ──rename──▶ done-<id>.json
 ///                                .withdrawn-<id>/ (deleted)
 ///
+/// Before a long calculation a command asks whether the app would take a request (`appTakesRequests`): it puts down
+/// `asking-<id>.json`, and an app that holds the Library and knows this request schema renames it to `listening-<id>.json`.
+///
 /// Only the process holding `LibraryWriteLease.holdsWritableLease(for:)` claims a request, and it re-validates
 /// everything from the handed-over files through `ResearchTopicService.save`.
 enum ResearchTopicSaveQueue {
@@ -57,7 +60,38 @@ enum ResearchTopicSaveQueue {
             .appending(path: folderName, directoryHint: .isDirectory)
     }
 
-    // MARK: - Command side (submit & wait)
+    // MARK: - Command side (ask, submit & wait)
+
+    /// What a command asks before it calculates anything.
+    struct Question: Codable {
+        var schema = ResearchSaveRequest.schemaVersion
+        var libraryRoot: String
+    }
+
+    /// Whether the app that holds this Library takes a request now. An app from before an update does not know the schema, and
+    /// one that hangs answers nothing. An app that is busy with another request answers all the same (`runLoop`).
+    static func appTakesRequests(
+        for libraryRoot: URL, requestsDirectory: URL, timeout: TimeInterval = defaultTimeout,
+        pollInterval: TimeInterval = defaultPollInterval, fileManager: FileManager = .default
+    ) throws -> Bool {
+        try fileManager.createDirectory(at: requestsDirectory, withIntermediateDirectories: true)
+        let id = UUID().uuidString.lowercased()
+        let asking = requestsDirectory.appending(path: "asking-\(id).json")
+        let listening = requestsDirectory.appending(path: "listening-\(id).json")
+        defer {
+            for url in [asking, listening] where fileManager.fileExists(atPath: url.path) {
+                removeBestEffort(url, context: "question to the open app", fileManager: fileManager)
+            }
+        }
+        let question = Question(libraryRoot: LibraryWriteLease.canonicalPath(of: libraryRoot))
+        try AtomicFileWriter.writeInExistingDirectory(ResearchTopicStore.makeEncoder().encode(question), to: asking)
+        let deadline = Date().addingTimeInterval(max(0.05, timeout))
+        while Date() < deadline {
+            if fileManager.fileExists(atPath: listening.path) { return true }
+            Thread.sleep(forTimeInterval: pollInterval)
+        }
+        return fileManager.fileExists(atPath: listening.path)
+    }
 
     static func submitAndWait(
         draft: ResearchDraft,
@@ -130,7 +164,7 @@ enum ResearchTopicSaveQueue {
                 return ResearchSaveResult(
                     state: "noAnswer",
                     topicID: draft.topic.id,
-                    problems: ["SpinLab has this Library open but did not pick up the request within \(Int(max(1, timeout.rounded())))s. Nothing was written. If SpinLab was updated while it was open, quit it, open it again and repeat the command."]
+                    problems: ["SpinLab has this Library open but did not pick up the request within \(Int(max(1, timeout.rounded())))s. Nothing was written. If SpinLab was updated while it was open, quit it (⌘Q), open it again and repeat the command."]
                 )
             } catch {
                 AppLogger.shared.info(.library, "Pending research save request was already claimed before withdrawal", metadata: [
@@ -195,6 +229,7 @@ enum ResearchTopicSaveQueue {
             ])
             return false
         }
+        answerQuestions(entries, in: requestsDirectory, lease: lease, fileManager: fileManager)
         for name in entries.sorted() where name.hasPrefix("pending-") {
             let requestID = String(name.dropFirst("pending-".count))
             guard !requestID.isEmpty else { continue }
@@ -235,6 +270,23 @@ enum ResearchTopicSaveQueue {
             return true
         }
         return false
+    }
+
+    /// Answers the questions among the entries of the requests folder. One of another version, or about a Library this app does
+    /// not hold, stays unanswered.
+    private static func answerQuestions(_ entries: [String], in requestsDirectory: URL, lease: LibraryWriteLease, fileManager: FileManager = .default) {
+        for name in entries where name.hasPrefix("asking-") {
+            let asking = requestsDirectory.appending(path: name)
+            do {
+                let question = try JSONDecoder().decode(Question.self, from: Data(contentsOf: asking))
+                guard question.schema == ResearchSaveRequest.schemaVersion,
+                      lease.holdsWritableLease(for: URL(fileURLWithPath: question.libraryRoot, isDirectory: true)) else { continue }
+                try fileManager.moveItem(at: asking, to: requestsDirectory.appending(path: "listening-" + name.dropFirst("asking-".count)))
+            } catch {
+                // Usually the command has given up and taken its question back.
+                AppLogger.shared.info(.library, "A question of a command was not answered", metadata: ["name": name, "reason": error.localizedDescription])
+            }
+        }
     }
 
     private static func executeClaimed(
@@ -308,6 +360,8 @@ enum ResearchTopicSaveQueue {
         onSaved: (@Sendable (inout ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) async {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
+        // A save can take minutes, and a question that waits for it would look like an app that hangs.
+        async let answering: Void = answerLoop(requestsDirectory: requestsDirectory, lease: lease, pollInterval: pollInterval)
         while !Task.isCancelled {
             while !Task.isCancelled && processNext(
                 requestsDirectory: requestsDirectory,
@@ -317,6 +371,20 @@ enum ResearchTopicSaveQueue {
                 shouldKeepLocal: shouldKeepLocal,
                 onSaved: onSaved
             ) {}
+            try? await Task.sleep(for: pollInterval)
+        }
+        await answering
+    }
+
+    private static func answerLoop(requestsDirectory: URL, lease: LibraryWriteLease, pollInterval: Duration) async {
+        while !Task.isCancelled {
+            do {
+                answerQuestions(try FileManager.default.contentsOfDirectory(atPath: requestsDirectory.path), in: requestsDirectory, lease: lease)
+            } catch CocoaError.fileReadNoSuchFile {
+                // No command has asked for anything yet.
+            } catch {
+                AppLogger.shared.warning(.library, "Failed to look for questions of commands", metadata: ["path": requestsDirectory.path, "error": error.localizedDescription])
+            }
             try? await Task.sleep(for: pollInterval)
         }
     }
@@ -349,6 +417,8 @@ enum ResearchTopicSaveQueue {
                 || name.hasPrefix(".withdrawn-")
                 || name.hasPrefix(".response-")
                 || name.hasPrefix("done-")
+                || name.hasPrefix("asking-")
+                || name.hasPrefix("listening-")
             guard isQueueEntry else { continue }
             do {
                 let values = try url.resourceValues(forKeys: [.contentModificationDateKey])

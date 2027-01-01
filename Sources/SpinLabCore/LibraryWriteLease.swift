@@ -98,8 +98,7 @@ package final class LibraryWriteLease: @unchecked Sendable {
             currentState = .readOnly(reason: "Could not prepare the lock folder: \(error.localizedDescription)")
             return currentState
         }
-        let digest = SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
-        let lockPath = directory.appending(path: "library-\(digest.prefix(32)).lock").path
+        let lockPath = Self.lockPath(ofCanonical: canonical, in: directory)
         let fd = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard fd >= 0 else {
             currentState = .readOnly(reason: "Could not open the lock file: \(String(cString: strerror(errno)))")
@@ -125,6 +124,22 @@ package final class LibraryWriteLease: @unchecked Sendable {
         lockDescriptor = fd
         currentState = .writable
         return currentState
+    }
+
+    private static func lockPath(ofCanonical path: String, in directory: URL) -> String {
+        let digest = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
+        return directory.appending(path: "library-\(digest.prefix(32)).lock").path
+    }
+
+    /// Whether a running SpinLab has written itself into the lock file as the one that holds this Library. It only reads, so
+    /// it can be asked before a long piece of work. The lock itself decides: text a crashed process left behind can name a
+    /// process that is another program by now.
+    package func appSeemsToHold(_ rootURL: URL) -> Bool {
+        let path = Self.lockPath(ofCanonical: Self.canonicalPath(of: rootURL), in: lockDirectory ?? Self.defaultLockDirectory())
+        guard let data = FileManager.default.contents(atPath: path) else { return false }
+        let words = String(decoding: data.prefix(64), as: UTF8.self).split(whereSeparator: \.isWhitespace)
+        guard words.count == 2, words[0] == Holder.app.rawValue, let pid = pid_t(words[1]), pid > 0 else { return false }
+        return kill(pid, 0) == 0 || errno == EPERM
     }
 
     /// The holder writes who it is into the lock file it locked; the lock itself, not the text, decides.
