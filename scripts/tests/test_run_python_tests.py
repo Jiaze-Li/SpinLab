@@ -32,10 +32,11 @@ def run(tmp_path, monkeypatch, capfd):
     monkeypatch.setattr(mod, "build_first", lambda tests: True)
     monkeypatch.setenv("SPINLAB_PYTHON_TEST_WORKERS", "2")
 
-    def main(files, part="all"):
+    def main(files, part="all", needed=None):
         for name, source in files.items():
             (tests / name).write_text(source)
-        return mod.main(part, needed=[*mod.MAC_ONLY, *mod.ALSO_ON_MAC]), capfd.readouterr().out
+        default_needed = list(mod.MOBILE_E2E) if part == "mobile-e2e" else [*mod.MAC_ONLY, *mod.ALSO_ON_MAC]
+        return mod.main(part, needed=default_needed if needed is None else needed), capfd.readouterr().out
     return main
 
 
@@ -71,7 +72,7 @@ def test_no_files_fails(run):
 
 # --- the split between GitHub and the Mac ----------------------------------------------------------
 
-LISTED = [*mod.MAC_ONLY, *mod.ALSO_ON_MAC, *mod.ELSEWHERE]
+LISTED = [*mod.MAC_ONLY, *mod.MOBILE_E2E, *mod.ALSO_ON_MAC, *mod.ELSEWHERE]
 SKIPPED = "import pytest\n@pytest.mark.skip(reason='no browser')\ndef test_x():\n    pass\n"
 
 
@@ -94,14 +95,20 @@ def test_the_lists_name_real_tests():
 
 
 def test_every_test_runs_in_at_least_one_place():
+    assert mod.MAC_ONLY == {}
     tests = mod.TESTS
     files = {p.name: p for p in tests.glob("test_*.py")}
     linux = mod.pytest_targets("linux", files, [])
+    mobile = mod.pytest_targets("mobile-e2e", files, list(mod.MOBILE_E2E))
     mac = mod.pytest_targets("mac", files, [*mod.MAC_ONLY, *mod.ALSO_ON_MAC])
     assert set(linux) == set(files)
     left_out = {t.split("scripts/tests/")[1] for targets in linux.values() for t in targets if t.startswith("--deselect=")}
+    on_mobile = {str(Path(t).relative_to(tests)) for targets in mobile.values() for t in targets}
     on_mac = {str(Path(t).relative_to(tests)) for targets in mac.values() for t in targets}
-    assert left_out == set(mod.MAC_ONLY) | set(mod.ELSEWHERE) and set(mod.MAC_ONLY) <= on_mac
+    assert left_out == set(mod.MAC_ONLY) | set(mod.MOBILE_E2E) | set(mod.ELSEWHERE)
+    assert set(mod.MOBILE_E2E) <= on_mobile and set(mod.MAC_ONLY) <= on_mac
+    workflow = (tests.parents[1] / ".github/workflows/python-suite.yml").read_text()
+    assert "--mobile-e2e" in workflow and "--needs-mobile-e2e" in workflow
     # Other jobs run the rest, and a change to what those tests check asks for them before the merge.
     checks = (tests.parent / "delivery_checks").read_text()
     for test in mod.ELSEWHERE:
@@ -109,22 +116,25 @@ def test_every_test_runs_in_at_least_one_place():
         assert test.split("::")[0] in (tests.parents[1] / ".github/workflows/controls-contract-guard.yml").read_text()
 
 
-@pytest.mark.parametrize("changed,files", [
+@pytest.mark.parametrize("changed,mac_files,mobile_files", [
     (["Sources/SpinLabApp/Publish/Logic/WebLibraryPublishRun.swift", "scripts/validate_web_library.py",
       "Resources/WebLibraryTemplate/topics.js", "Resources/WebLibraryTemplate/compare.js",
-      "docs/PHONE_WRITEBACK_CONTRACT.md"], set()),
-    (["Resources/WebLibraryTemplate/app-photos.js"], {"browser_e2e", "note_e2e", "photo_cloud", "result_e2e"}),
-    (["Sources/SpinLabApp/Library/Phone/PhoneNoteApplier.swift"], {"browser_e2e", "note_e2e", "photo_cloud", "result_e2e"}),
-    (["scripts/test_files.py"], {"test_files"}),
-    (["scripts/publish_web_library.sh"], {"web_library_publish_guards"}),
+      "docs/PHONE_WRITEBACK_CONTRACT.md"], set(), set()),
+    (["Resources/WebLibraryTemplate/app-photos.js"], set(), {"browser_e2e", "note_e2e", "result_e2e"}),
+    (["Sources/SpinLabApp/Library/Phone/PhoneNoteApplier.swift"], set(), {"browser_e2e", "note_e2e", "result_e2e"}),
+    (["Resources/WebLibraryBackend/functions/api/ops.js"], set(), {"browser_e2e", "note_e2e", "result_e2e"}),
+    (["scripts/test_files.py"], {"test_files"}, set()),
+    (["scripts/publish_web_library.sh"], {"web_library_publish_guards"}, set()),
 ])
-def test_the_mac_runs_only_what_a_changed_file_calls_for(changed, files):
-    needed = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_on_mac(changed)}
-    assert needed == files
+def test_the_mac_runs_only_what_a_changed_file_calls_for(changed, mac_files, mobile_files):
+    needed_mac = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_on_mac(changed)}
+    needed_mobile = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_mobile_e2e(changed)}
+    assert needed_mac == mac_files
+    assert needed_mobile == mobile_files
 
 
 def test_everything_the_phone_tests_load_calls_for_them():
-    """Their harnesses, the scripts of the two pages they open, and the Swift code that picks a phone entry up."""
+    """Their harnesses, the scripts of the two pages they open, the backend, and the Swift code that picks a phone entry up."""
     root = mod.TESTS.parents[1]
     template = root / "Resources/WebLibraryTemplate"
     pages = "".join((template / page).read_text() for page in ("index.html", "new-sample.html"))
@@ -132,25 +142,50 @@ def test_everything_the_phone_tests_load_calls_for_them():
     shared = {"topics-core.js", "compare.js", "research-link.js"}
     loaded = [f"Resources/WebLibraryTemplate/{name}" for name in re.findall(r'src="\./([\w-]+\.js)', pages) if name not in shared]
     loaded += [f"scripts/tests/{p.name}" for p in mod.TESTS.glob("mobile_*harness.mjs")]
-    loaded += ["Resources/WebLibraryTemplate/index.html", "Resources/WebLibraryTemplate/sw.js", "scripts/export_static_library.py"]
+    loaded += [
+        "Resources/WebLibraryTemplate/index.html",
+        "Resources/WebLibraryTemplate/sw.js",
+        "Resources/WebLibraryBackend/functions/api/ops.js",
+        "Resources/WebLibraryBackend/migrations/0005_attachment_uploads.sql",
+        "scripts/export_static_library.py",
+    ]
     loaded += [str(p.relative_to(root)) for p in (root / "Sources/SpinLabApp/Library/Phone").glob("*.swift")]
     assert len(loaded) > 15
     assert [path for path in loaded if not mod.PHONE.search(path)] == []
 
 
-def test_the_private_checkout_is_found_from_a_worktree(tmp_path, monkeypatch):
-    monkeypatch.delenv("SPINLAB_PRIVATE_WEB_CHECKOUT", raising=False)
-    from web_library_repo import web_library_repo
-    main, tree, private = tmp_path / "code/SpinLab", tmp_path / "elsewhere/tree", tmp_path / "code/SpinLab-Web-Library"
-    main.mkdir(parents=True)
-    for args in (["init", "-q"], ["-c", "user.name=F", "-c", "user.email=f@example.org", "commit", "-qm", "x", "--allow-empty"],
-                 ["worktree", "add", "-q", str(tree)]):
-        subprocess.run(["git", *args], cwd=main, check=True)
-    assert not web_library_repo(tree).exists()
-    private.mkdir()
-    assert web_library_repo(tree).samefile(private) and web_library_repo(main) == private
-    monkeypatch.setenv("SPINLAB_PRIVATE_WEB_CHECKOUT", str(tmp_path / "named"))
-    assert web_library_repo(tree) == tmp_path / "named"
+def test_the_backend_lives_in_the_repo():
+    root = mod.TESTS.parents[1]
+    backend = root / "Resources" / "WebLibraryBackend"
+    assert (backend / "functions").is_dir()
+    assert (backend / "migrations").is_dir()
+    assert (backend / "tests").is_dir()
+    assert not (backend / "wrangler.toml").exists()
+    assert not (mod.TESTS / "web_library_repo.py").exists()
+
+
+def test_needs_mobile_e2e_uses_explicit_base_without_origin_main(tmp_path):
+    script = Path(mod.__file__).resolve()
+    git = ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org"]
+    subprocess.run([*git, "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "notes.txt").write_text("base\n")
+    subprocess.run([*git, "add", "notes.txt"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-qm", "base"], cwd=tmp_path, check=True)
+    # Unrelated change
+    (tmp_path / "notes.txt").write_text("updated\n")
+    subprocess.run([*git, "add", "notes.txt"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-qm", "unrelated"], cwd=tmp_path, check=True)
+    res_false = subprocess.run([sys.executable, str(script), "--needs-mobile-e2e", "--base", "HEAD^1"],
+                               cwd=tmp_path, capture_output=True, text=True, check=True)
+    assert res_false.stdout.strip() == "false"
+    # Phone/backend change
+    (tmp_path / "Resources/WebLibraryBackend/functions/api").mkdir(parents=True)
+    (tmp_path / "Resources/WebLibraryBackend/functions/api/ops.js").write_text("// changed\n")
+    subprocess.run([*git, "add", "Resources/WebLibraryBackend/functions/api/ops.js"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-qm", "backend"], cwd=tmp_path, check=True)
+    res_true = subprocess.run([sys.executable, str(script), "--needs-mobile-e2e", "--base", "HEAD^1"],
+                              cwd=tmp_path, capture_output=True, text=True, check=True)
+    assert res_true.stdout.strip() == "true"
 
 
 def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
@@ -159,9 +194,12 @@ def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     status, linux = run({"test_a.py": PASSING}, "linux")
     assert status == 0, linux
     files = len(list(mod.TESTS.glob("test_*.py")))
-    left_out = [*mod.MAC_ONLY, *mod.ELSEWHERE]
+    left_out = [*mod.MAC_ONLY, *mod.MOBILE_E2E, *mod.ELSEWHERE]
     assert f"{len(left_out)} deselected, {files + len(mod.ALSO_ON_MAC) - 1} passed" in linux
     assert all(test in linux for test in left_out)  # the log says what is left to others
+    status, mobile = run({}, "mobile-e2e")
+    assert status == 0, mobile
+    assert "3 passed" in mobile and "test_a.py" not in mobile and "GitHub part" not in mobile
     status, mac = run({}, "mac")
     assert status == 0, mac
     assert "test_a.py" not in mac and "GitHub part" not in mac
@@ -170,6 +208,7 @@ def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
 def test_swiftpm_tests_never_overlap_on_the_mac(run, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("SPINLAB_PYTHON_TEST_WORKERS", "4")
+    monkeypatch.setenv("SPINLAB_SKIP_BUILD", "1")
     stand_ins(mod.TESTS)
     real, busy, overlaps = mod.run_file, [], []
 
@@ -185,7 +224,7 @@ def test_swiftpm_tests_never_overlap_on_the_mac(run, tmp_path, monkeypatch):
                 busy.pop()
 
     monkeypatch.setattr(mod, "run_file", run_file)
-    status, out = run({}, "mac")
+    status, out = run({}, "mobile-e2e")
     assert status == 0, out
     assert overlaps == [0] * 3
 
@@ -198,12 +237,12 @@ def test_every_file_that_runs_swift_in_the_checkout_is_listed():
     assert used - {"test_delivery_checks.py", "test_run_python_tests.py"} == mod.SWIFTPM
 
 
-RENAMED = "def test_mobile_photo_send_renamed():\n    pass\n"
+RENAMED = "def test_mobile_phase1_renamed():\n    pass\n"
 
 
 @pytest.mark.parametrize("part,name,source,why", [
-    ("linux", "test_mobile_photo_cloud.py", RENAMED, "MAC_ONLY and ELSEWHERE name 1 of its tests, pytest found 0"),
-    ("mac", "test_mobile_photo_cloud.py", RENAMED, "failed files: test_mobile_photo_cloud.py"),
+    ("linux", "test_mobile_browser_e2e.py", RENAMED, "MAC_ONLY, MOBILE_E2E and ELSEWHERE name 1 of its tests, pytest found 0"),
+    ("mobile-e2e", "test_mobile_browser_e2e.py", RENAMED, "failed files: test_mobile_browser_e2e.py"),
     ("linux", "test_a.py", SKIPPED, "skipped here"),
     ("mac", "test_test_files.py", SKIPPED, "skipped here"),
 ])
@@ -274,15 +313,14 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
     assert nothing.returncode == 0 and "nothing in this change needs Jack's Mac" in nothing.stdout
     assert "[machine-guard]" not in nothing.stdout  # it does not even wait for the Mac
     commit("Resources/WebLibraryTemplate/photo-upload.js")
+    phone_nothing = launch(script, "--final")
+    assert phone_nothing.returncode == 0 and "nothing in this change needs Jack's Mac" in phone_nothing.stdout
+    commit("scripts/publish_web_library.sh")
     for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
         result = launch(*prefix, script, "--final")
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.count("[machine-guard] start:") == 1
-        assert "Mac part passed: 4 passed" in result.stdout and "test_fixture.py" not in result.stdout
-        assert result.stdout.index("swift build --build-tests") < result.stdout.index("files running")
-    (review.parent / "build-fails").touch()
-    unbuilt = launch(script, "--final")
-    assert unbuilt.returncode == 1 and "the build failed" in unbuilt.stdout and "files running" not in unbuilt.stdout
+        assert "Mac part passed: 1 passed" in result.stdout and "test_fixture.py" not in result.stdout
 
 
 def test_a_session_without_swift_names_what_still_needs_jacks_mac(monkeypatch):
@@ -291,13 +329,13 @@ def test_a_session_without_swift_names_what_still_needs_jacks_mac(monkeypatch):
     monkeypatch.setattr(guard, "candidate", lambda: "a" * 40)
     monkeypatch.setattr(delivery_evidence, "require_ready_review", lambda head: 7)
     monkeypatch.setattr(delivery_evidence, "require_linux_python", lambda head: None)
-    monkeypatch.setattr("run_python_tests.changed_files", lambda: ["Resources/WebLibraryTemplate/app-photos.js"])
+    monkeypatch.setattr("run_python_tests.changed_files", lambda: ["scripts/test_files.py"])
     monkeypatch.setattr(guard.shutil, "which", lambda name: None)
     monkeypatch.chdir(mod.TESTS.parents[1])
     with pytest.raises(ValueError) as stopped:
         guard.run_suite("python", ["--final"])
     assert "NOT VERIFIED" in str(stopped.value)
-    assert all(test in str(stopped.value) for test in mod.MAC_ONLY)
+    assert "test_test_files.py" in str(stopped.value)
 
 
 def test_the_mac_part_needs_githubs_result_for_the_same_commit(runner):

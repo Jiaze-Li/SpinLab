@@ -291,5 +291,5 @@ try {
   chrome.kill('SIGKILL');
   server.closeAllConnections();
   server.close();
-  rmSync(profileDir, { recursive: true, force: true });
+  try { rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch {}
 }

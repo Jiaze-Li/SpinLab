@@ -34,16 +34,16 @@ TIMES_FILE = Path.home() / ".cache" / "spinlab" / "python-test-times.json"
 
 # What the phone page tests load: the page, the desktop's side of a phone entry, the export and the harnesses.
 PHONE = re.compile(r"phone|mobile|photo|new.?sample|op-crypto|growth-form|WebLibraryTemplate/(app|index|sw|site-nav|raw-plots|overview|combined-figures)"
-                   r"|export_static_library|web_library_export/|start_chrome|web_library_repo", re.I)
-# The private SpinLab-Web-Library checkout stays out of public jobs. Three of the tests also run Swift.
-PRIVATE = "needs the private SpinLab-Web-Library checkout"
+                   r"|WebLibraryBackend/|export_static_library|web_library_export/|start_chrome|run_python_tests\.py|python-suite\.yml", re.I)
+GITHUB_MAC = "runs Swift and Chrome on GitHub Mac"
 OLD_BASH = "the app runs the publish script in macOS's own, older bash"
 # Test -> (why it needs Jack's Mac, the changed files that call for it).
-MAC_ONLY = {
-    "test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection": (PRIVATE, PHONE),
-    "test_mobile_note_e2e.py::test_mobile_phase3_note_chrome_e2e": (PRIVATE, PHONE),
-    "test_mobile_photo_cloud.py::test_mobile_photo_send_against_cloud_functions": (PRIVATE, PHONE),
-    "test_mobile_result_e2e.py::test_mobile_phase2_result_chrome_e2e": (PRIVATE, PHONE),
+MAC_ONLY: dict[str, tuple[str, re.Pattern[str]]] = {}
+# The 3 Swift+Chrome mobile E2E tests run on GitHub's Mac inside .github/workflows/python-suite.yml.
+MOBILE_E2E = {
+    "test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection": (GITHUB_MAC, PHONE),
+    "test_mobile_note_e2e.py::test_mobile_phase3_note_chrome_e2e": (GITHUB_MAC, PHONE),
+    "test_mobile_result_e2e.py::test_mobile_phase2_result_chrome_e2e": (GITHUB_MAC, PHONE),
 }
 # These run on GitHub too, and again on the Mac when a changed file calls for it.
 ALSO_ON_MAC = {
@@ -67,10 +67,11 @@ SWIFTPM = {"test_mobile_browser_e2e.py", "test_mobile_note_e2e.py",
            "test_mobile_result_e2e.py"}
 
 
-def changed_files() -> list[str]:
+def changed_files(base: str | None = None) -> list[str]:
     def git(*args: str) -> str:
         return subprocess.check_output(["git", *args], text=True)
-    return git("diff", "--name-only", "--no-renames", git("merge-base", "origin/main", "HEAD").strip(), "HEAD").splitlines()
+    ref = base if base is not None else git("merge-base", "origin/main", "HEAD").strip()
+    return git("diff", "--name-only", "--no-renames", ref, "HEAD").splitlines()
 
 
 def needed_on_mac(changed: list[str]) -> list[str]:
@@ -79,17 +80,23 @@ def needed_on_mac(changed: list[str]) -> list[str]:
     return [test for test, (_, calls) in {**MAC_ONLY, **ALSO_ON_MAC}.items() if any(map(calls.search, code))]
 
 
+def needed_mobile_e2e(changed: list[str]) -> list[str]:
+    """The GitHub Mac mobile E2E tests that one of the changed files calls for."""
+    code = [path for path in changed if not path.endswith(".md")]
+    return [test for test, (_, calls) in MOBILE_E2E.items() if any(map(calls.search, code))]
+
+
 def pytest_targets(part: str, files: dict[str, Path], needed: list[str]) -> dict[str, list[str]]:
     """What pytest gets for each file: the whole file, or only what this place is responsible for."""
     if part == "all":
         return {name: [str(path)] for name, path in files.items()}
     targets: dict[str, list[str]] = {}
-    if part == "mac":
+    if part in ("mac", "mobile-e2e"):
         for test in needed:
             targets.setdefault(test.split("::")[0], []).append(str(TESTS / test))
         return targets
     for name, path in files.items():
-        away = [f"--deselect=scripts/tests/{test}" for test in [*MAC_ONLY, *ELSEWHERE] if test.startswith(name + "::")]
+        away = [f"--deselect=scripts/tests/{test}" for test in [*MAC_ONLY, *MOBILE_E2E, *ELSEWHERE] if test.startswith(name + "::")]
         targets[name] = [str(path), *away]
     return targets
 
@@ -99,7 +106,7 @@ def shortfall(targets: list[str], code: int, counts: dict[str, int]) -> str | No
     away = sum(t.startswith("--deselect=") for t in targets)
     # pytest counts the tests it really left out, not the arguments: a renamed test is not among them.
     if counts.get("deselected", 0) != away:
-        return f"MAC_ONLY and ELSEWHERE name {away} of its tests, pytest found {counts.get('deselected', 0)}"
+        return f"MAC_ONLY, MOBILE_E2E and ELSEWHERE name {away} of its tests, pytest found {counts.get('deselected', 0)}"
     if counts.get("skipped") or counts.get("xfailed") or counts.get("xpassed"):
         return "a test was skipped here, and nothing else runs it"
     if code == 0 and not counts.get("passed"):
@@ -155,7 +162,11 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
     if part == "mac" and not needed:
         print("[python-tests] ERROR: nothing in this change needs Jack's Mac, so nothing ran")
         return 1
-    if part == "mac" and not build_first(needed):
+    if part == "mobile-e2e" and not needed:
+        print("[python-tests] ERROR: no mobile E2E test selected, so nothing ran")
+        return 1
+    should_build = part == "mac" or (part == "mobile-e2e" and os.environ.get("SPINLAB_SKIP_BUILD") != "1")
+    if should_build and not build_first(needed):
         print("[python-tests] ERROR: the build failed, so no test ran")
         return 1
     started = time.time()
@@ -163,11 +174,14 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
     workers = default_workers()
     times = load_json(TIMES_FILE)
     order = [name for [name] in slowest_first([[name] for name in targets], times)]
-    what = {"all": "whole suite", "linux": "GitHub part", "mac": "Mac part"}[part]
+    what = {"all": "whole suite", "linux": "GitHub part", "mac": "Mac part", "mobile-e2e": "GitHub Mac mobile E2E part"}[part]
     print(f"[python-tests] {what}: {len(order)} of {len(files)} files running, {workers} at a time", flush=True)
     if part == "linux":
-        print(f"[python-tests] left to others ({len(MAC_ONLY) + len(ELSEWHERE)} tests):", flush=True)
-        for test, why in {**{test: why for test, (why, _) in MAC_ONLY.items()}, **ELSEWHERE}.items():
+        left_out = {**{test: why for test, (why, _) in MAC_ONLY.items()},
+                    **{test: why for test, (why, _) in MOBILE_E2E.items()},
+                    **ELSEWHERE}
+        print(f"[python-tests] left to others ({len(left_out)} tests):", flush=True)
+        for test, why in left_out.items():
             print(f"  {test}: {why}", flush=True)
     start = time.monotonic()
     failed = {}
@@ -209,7 +223,7 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
                                "elapsed": round(time.monotonic() - start, 2),
                                "workers": workers, "initial_load": initial_load, "failed": failed})
             print(f"[python-tests] failure context: {report}", flush=True)
-    if part != "mac":
+    if part not in ("mac", "mobile-e2e"):
         save_json(TIMES_FILE, {name: value for name, value in times.items() if name in files})
     if failed:
         print(f"[python-tests] failed files: {', '.join(sorted(failed))}")
@@ -219,18 +233,25 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--needs-mobile-e2e"]:
+        print("true" if needed_mobile_e2e(changed_files()) else "false")
+        sys.exit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == "--needs-mobile-e2e" and sys.argv[2] == "--base":
+        print("true" if needed_mobile_e2e(changed_files(sys.argv[3])) else "false")
+        sys.exit(0)
     if sys.argv[1:] == ["--spinlab-guarded"]:
         # Only this process may read them, never pytest or a runner that a test starts.
         part = os.environ.pop("SPINLAB_PYTHON_PART", "all")
         final = os.environ.pop("SPINLAB_PYTHON_FINAL", "") == "1"
+        needed = needed_on_mac(changed_files()) if part == "mac" else (list(MOBILE_E2E) if part == "mobile-e2e" else None)
         sys.exit(main(part, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() if final else "",
-                      needed_on_mac(changed_files()) if part == "mac" else None))
+                      needed))
     import test_machine_guard
     # Carry the choice across the guard. Without a review there is no GitHub result to rely on either.
-    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux"}.get(
+    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux", ("--mobile-e2e",): "mobile-e2e"}.get(
         tuple(sys.argv[1:]), "all")
     os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:2] == ["--final"] else "0"
-    if sys.argv[1:] == ["--linux"]:
+    if sys.argv[1:] in (["--linux"], ["--mobile-e2e"]):
         os.chdir(TESTS.parent.parent)
         sys.exit(test_machine_guard.main(["--", sys.executable, "scripts/run_python_tests.py", "--spinlab-guarded"]))
     sys.exit(test_machine_guard.suite_entry("python", sys.argv[1:]))
