@@ -94,6 +94,9 @@ struct ScoreHigherConditionTests {
         static let summary = "returns a fixed score for testing strategy replacement"
         let value: Double
 
+        init() { self.value = 0 }
+        init(value: Double) { self.value = value }
+
         func scoreGroup(_ metrics: HigherOrderGroupMetrics) -> HigherOrderGroupScore {
             let breakdown = HigherOrderScoreBreakdown(
                 effect: value / 100,

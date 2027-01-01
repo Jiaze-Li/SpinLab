@@ -45,6 +45,8 @@ protocol HigherOrderScoringStrategy: Sendable {
     static var name: String { get }
     /// One-line description of what this strategy computes.
     static var summary: String { get }
+    /// Default initializer used by `HigherOrderScoringStrategies.make(named:)`.
+    init()
     /// Scores one aligned (T, I, f, harmonic) group on 0...100.
     func scoreGroup(_ metrics: HigherOrderGroupMetrics) -> HigherOrderGroupScore
     /// Aggregates all scored groups of one Sample into a single Sample score on 0...100.
@@ -58,8 +60,6 @@ enum HigherOrderScoringStrategies {
 
     static func make(named name: String) -> (any HigherOrderScoringStrategy)? {
         let key = name.lowercased()
-        return all.first { $0.name.lowercased() == key }.map { _ in
-            PhysicsBottleneckScoringStrategy()
-        }
+        return all.first { $0.name.lowercased() == key }.map { $0.init() }
     }
 }
