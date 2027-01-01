@@ -16,7 +16,7 @@ protocol ScreeningCondition: Sendable {
 
 enum ScreeningConditions {
     /// Every condition there is.
-    static var all: [any ScreeningCondition.Type] { [AngleDependenceCondition.self, ValueLimitCondition.self, HigherOnlyCondition.self] }
+    static var all: [any ScreeningCondition.Type] { [AngleDependenceCondition.self, ValueLimitCondition.self, HigherOnlyCondition.self, ScoreHigherCondition.self] }
 
     static func usage(_ kinds: [any ScreeningCondition.Type] = all) -> String {
         kinds.flatMap { $0.forms.map(\.usage) }.joined(separator: "; ")
