@@ -1,9 +1,9 @@
 import Foundation
 
-/// Deleting input files once they are safe elsewhere (#563). The personal archive is never changed:
+/// Moving verified input files to the Trash (#563). The personal archive is never changed:
 /// only files of the input folder are removed, and only after the archive and the Library are checked again.
 enum InboxAgentInputCleanup {
-    /// What a cleaning run would do with every input file, from the plan alone. The checks of the run itself
+    /// What the relay may move to the Trash, from the plan alone. The checks of the run itself
     /// (archive bytes, Source in the Library) come on top of this at run time.
     static func plan(
         measurements: [InboxAgentPreview.Measurement], otherFiles: [InboxAgentPreview.FileEntry], unplaced: [String: String],
@@ -55,19 +55,15 @@ enum InboxAgentInputCleanup {
         return url
     }
 
-    /// Runs the cleaning of a confirmed run, after its archive and Library steps.
+    /// Runs only after the relay has verified the archive, Library and plots.
     struct Runner {
         let inputRoot: URL
         /// The archive writer of each input path (its measurement's folder, or the other files' folder).
         let writers: [String: InboxAgentArchiveWriter]
-        let remove: (URL) throws -> Void
-        /// The one-step run (#601) moves a checked file to the Trash through `remove` instead of deleting it; the
-        /// result then says "movedToTrash".
-        let movesToTrash: Bool
+        let trash: (URL) throws -> Void
 
-        /// `alsoEmptied`: input paths the discard step moved to the Trash, whose folders may be empty now.
-        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult, alsoEmptied: [String] = []) -> InboxAgentApplyResult.Cleanup {
-            var cleanup = InboxAgentApplyResult.Cleanup(requested: true, files: [])
+        func run(plan: InboxAgentPreview, result: InboxAgentApplyResult) -> InboxAgentApplyResult.Cleanup {
+            var cleanup = InboxAgentApplyResult.Cleanup(files: [])
             let byPath = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
             var ownerOf: [String: InboxAgentApplyResult.Measurement] = [:]
             for measurement in result.measurements { for file in measurement.archive.files { ownerOf[file.path] = measurement } }
@@ -77,7 +73,6 @@ enum InboxAgentInputCleanup {
             func record(_ path: String, _ outcome: String, _ reason: String?) {
                 cleanup.files.append(.init(path: path, outcome: outcome, reason: reason))
                 switch outcome {
-                case "deleted": cleanup.deleted += 1
                 case "movedToTrash": cleanup.movedToTrash += 1
                 case "failed": cleanup.failed += 1
                 default: cleanup.kept += 1
@@ -101,14 +96,14 @@ enum InboxAgentInputCleanup {
                     record(entry.path, "kept", "The input file changed or cannot be read."); continue
                 }
                 do {
-                    try remove(url)
-                    record(entry.path, movesToTrash ? "movedToTrash" : "deleted", nil)
+                    try trash(url)
+                    record(entry.path, "movedToTrash", nil)
                 } catch {
                     record(entry.path, "failed", error.localizedDescription)
                 }
             }
-            let deleted = cleanup.files.filter { ["deleted", "movedToTrash"].contains($0.outcome) }.map(\.path)
-            cleanup.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: deleted + alsoEmptied, unreadable: plan.unreadable)
+            let trashed = cleanup.files.filter { $0.outcome == "movedToTrash" }.map(\.path)
+            _ = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: trashed, unreadable: plan.unreadable)
             return cleanup
         }
     }

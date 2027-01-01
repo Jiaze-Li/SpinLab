@@ -175,7 +175,7 @@ struct InboxAgentSROLayeredTests {
         }
     }
 
-    @Test("a confirmed run archives the layered folder by rule, then deletes the verified input")
+    @Test("a confirmed run archives the layered folder by rule, then moves the verified input to the Trash")
     func layeredInputIsArchivedAndCleaned() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
@@ -188,11 +188,11 @@ struct InboxAgentSROLayeredTests {
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: library, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             let plan = service.preview(request)
 
-            let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true))
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: request)
             #expect(Self.exists("3w/PN999 110/0deg/\(Self.ts)/\(Self.csv)", in: archive))
             #expect(Self.exists("3w/PN999 110/0deg/\(Self.ts)/details/run.log", in: archive))
             #expect(!Self.exists("PN999_run", in: archive) && !Self.exists(Self.ts, in: archive))
-            #expect(result.cleanup?.deleted == 4)
+            #expect(cleanup.movedToTrash == 4)
             #expect(!Self.exists("PN999_run/\(Self.ts)/\(Self.csv)", in: input))
         }
     }
@@ -213,8 +213,8 @@ struct InboxAgentSROLayeredTests {
             #expect(m.personalArchive.plan == "pending" && m.personalArchive.destination == nil)
             #expect(plan.inputCleanup.allSatisfy { $0.action == "keep" })
 
-            let result = Self.makeApplier(service).apply(.init(preview: request, confirmedPlan: plan, cleanInput: true))
-            #expect(result.cleanup?.deleted == 0)
+            let (_, cleanup) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: request)
+            #expect(cleanup.movedToTrash == 0)
             #expect(Self.exists("PN999_run/\(Self.ts)/\(Self.csv)", in: input))
             #expect(!Self.exists("PN999 110", in: archive))
         }

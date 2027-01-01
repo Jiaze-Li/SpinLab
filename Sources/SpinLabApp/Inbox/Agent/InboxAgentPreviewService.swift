@@ -18,6 +18,8 @@ struct InboxAgentPreviewService {
         var archiveRootAllowed: (URL) -> Bool = { _ in true }
         var answers: InboxAgentAnswers?
         var rulesBook: String
+        /// Restrict a scan to a single newly discovered archive measurement, never its historical neighbors.
+        var archiveInput: String? = nil
     }
 
     var importPipeline: SpinLabImportPipeline
@@ -42,20 +44,25 @@ struct InboxAgentPreviewService {
         let presentationBuilder = PendingRoutePresentationBuilder()
         let router = archiveRouter(for: request)
         // An input folder inside the personal archive holds archived files, which are never trashed.
-        let scan = scanner.scan(
+        var scan = scanner.scan(
             inputRoot: request.inputRoot,
             supportedExtensions: importPipeline.supportedFileExtensions,
             ignoredExtensions: importPipeline.ignoredFileExtensions,
             discardsEmpty: !router.inputIsInsideArchive
         )
+        if let path = request.archiveInput, router.inputIsInsideArchive {
+            scan.measurements = scan.measurements.filter { $0.analysisInput.relativePath == path }
+            scan.otherFiles = []
+            scan.fileCount = scan.measurements.flatMap(\.files).count
+        }
         var planners: [String: InboxAgentArchivePlanner] = [:]
         var questions = QuestionBook()
         var measurements: [InboxAgentPreview.Measurement] = []
         var firstPathBySHA: [String: String] = [:]
 
         for scanned in scan.measurements {
-            let files = scanned.files.map(hashedEntry)
-            let input = files.first { $0.role == "analysisInput" } ?? hashedEntry(scanned.analysisInput)
+            let files = scanned.files.map(\.plannedEntry)
+            let input = files.first { $0.role == "analysisInput" } ?? scanned.analysisInput.plannedEntry
             let id = Self.measurementID(for: scanned.analysisInput.relativePath)
             if let reason = scanned.analysisInput.discard {
                 // No data: nothing is read, asked, archived or stored; the files are marked and a confirmed run trashes them.
@@ -120,8 +127,8 @@ struct InboxAgentPreviewService {
         let otherArchive = router.otherFilesPlanner(measurements: measurements)
         let archiveState = Self.summaryState(measurements: measurements, explicit: router.explicit != nil, other: otherArchive)
         // Stray logs are marked and kept out of the placement: they are not archived.
-        let strayLogs = scan.otherFiles.filter { $0.discard != nil }.map(hashedEntry)
-        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.filter { $0.discard == nil }.map(hashedEntry), measurements: measurements, archiveState: otherArchive.state)
+        let strayLogs = scan.otherFiles.filter { $0.discard != nil }.map(\.plannedEntry)
+        let placement = InboxAgentOtherFilePlacement.place(scan.otherFiles.filter { $0.discard == nil }.map(\.plannedEntry), measurements: measurements, archiveState: otherArchive.state)
         let otherFiles = placement.files + strayLogs
         let unplaced = placement.unplaced
         for conflict in otherArchive.conflicts(in: placement.files.filter { unplaced[$0.path] == nil }) {
@@ -304,10 +311,6 @@ struct InboxAgentPreviewService {
     }
 
     // MARK: - Files
-
-    private func hashedEntry(_ file: InboxAgentMeasurementScanner.ScannedFile) -> InboxAgentPreview.FileEntry {
-        file.plannedEntry
-    }
 
     static func measurementID(for relativePath: String) -> String {
         "m-" + String(AssetHashing.sha256Hex(Data(relativePath.utf8)).prefix(12))

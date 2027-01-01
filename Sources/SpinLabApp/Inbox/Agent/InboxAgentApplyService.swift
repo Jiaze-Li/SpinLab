@@ -13,14 +13,8 @@ struct InboxAgentApplyService {
     struct Request {
         var preview: InboxAgentPreviewService.Request
         var confirmedPlan: InboxAgentPreview
-        /// Delete the input files that the archive and the Library now hold (the plan's `inputCleanup`).
-        var cleanInput = false
-        /// With `cleanInput`: move those files to the Trash instead of deleting them (the one-step run, #601).
-        var moveInputToTrash = false
         /// Leave the input folder exactly as it is: files the plan discards are not moved to the Trash either (the relay).
         var keepInput = false
-        /// false: only the personal archive copy, so it can be checked before anything is stored (the relay).
-        var storesInLibrary = true
     }
 
     var previewService: InboxAgentPreviewService
@@ -29,7 +23,6 @@ struct InboxAgentApplyService {
     var lease: LibraryWriteLease = .shared
     var leaseHolder: LibraryWriteLease.Holder = .app
     var now: () -> Date = Date.init
-    var removeInputFile: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
     var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
 
     func apply(_ request: Request) -> InboxAgentApplyResult {
@@ -41,15 +34,6 @@ struct InboxAgentApplyService {
         )
         if request.confirmedPlan.schema != InboxAgentPreview.schemaName {
             return refused(result, "The plan is not a \(InboxAgentPreview.schemaName) file.")
-        }
-        if request.cleanInput, fresh.measurements.isEmpty, fresh.otherFiles.isEmpty, fresh.unreadable.isEmpty,
-           !request.confirmedPlan.measurements.isEmpty,
-           earlierRunVerified(request) {
-            // An earlier run archived, stored and cleaned everything, and the archive and Library still hold it:
-            // there is nothing left to do, and nothing to redo.
-            result.detail = "Nothing is left in the input folder: an earlier run finished and cleaned it. Nothing was written."
-            result.cleanup = .init(requested: true, files: [])
-            return finish(result)
         }
         if fresh.planDigest != request.confirmedPlan.planDigest {
             result.state = "stale"
@@ -66,9 +50,9 @@ struct InboxAgentApplyService {
         let writers = Self.writers(of: fresh, router: router)
         let otherArchive = router.otherFilesPlanner(measurements: fresh.measurements)
         let otherWriter = otherArchive.archiveRoot.map { InboxAgentArchiveWriter(archiveRoot: $0) }
-        let toStore = request.storesInLibrary ? fresh.measurements.filter { $0.decisionForRun == "apply" } : []
+        let toStore = fresh.measurements.filter { $0.decisionForRun == "apply" }
         var libraryWriter = LibraryRun(root: request.preview.libraryRoot, needed: !toStore.isEmpty, lease: lease, holder: leaseHolder)
-        result.library.state = request.storesInLibrary ? libraryWriter.state : "notRun"
+        result.library.state = libraryWriter.state
         result.library.detail = libraryWriter.detail
         defer { libraryWriter.close() }
 
@@ -79,9 +63,7 @@ struct InboxAgentApplyService {
                 archive = archiveStep(measurement, inputRoot: inputRoot, writer: writers.measurement[measurement.id], summary: &result.archive)
             }
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
-            if decision == "apply", request.storesInLibrary {
-                library = librarySteps(measurement, plan: fresh, inputRoot: inputRoot, run: libraryWriter, summary: &result.library)
-            } else if decision == "archiveOnly" {
+            if decision == "archiveOnly" {
                 // Why it is not stored: the same bytes come from another file of this batch, or the file is empty.
                 library.detail = measurement.library.detail
             }
@@ -96,46 +78,31 @@ struct InboxAgentApplyService {
                     : add(file, inputRoot: inputRoot, writer: otherWriter, summary: &result.archive)
             }
         }
-        // Discarded files go to the Trash on every confirmed run, whether or not input cleaning was asked for.
+        // The relay checks the entire batch before storing any of it. Never preview Downloads again
+        // between these phases: routing is already confirmed and only the verified archive supplies bytes.
+        if request.keepInput, fresh.archive.state == "given" {
+            let missing = filesMissingFromArchive(fresh, request: request.preview)
+            if !missing.isEmpty {
+                result.state = "partial"
+                result.library.state = "notRun"
+                result.detail = "Archive verification failed for " + missing.joined(separator: ", ")
+                return finish(result)
+            }
+        }
+        for (index, measurement) in fresh.measurements.enumerated() where measurement.decisionForRun == "apply" {
+            let step = librarySteps(measurement, plan: fresh, inputRoot: inputRoot, writer: writers.measurement[measurement.id],
+                                    run: libraryWriter, summary: &result.library)
+            result.measurements[index].library = step
+        }
+        // Only a confirmed discard can move a file during apply. The relay verifies all steps before cleanup.
         let discarded = (fresh.measurements.flatMap(\.files) + fresh.otherFiles).filter { $0.discard != nil }
         var discard = discarded.isEmpty || request.keepInput ? nil : InboxAgentDiscardRunner(inputRoot: inputRoot, trash: trashInputFile).run(discarded)
         let trashed = discard?.files.filter { $0.outcome == "movedToTrash" }.map(\.path) ?? []
-        if request.cleanInput, !request.keepInput, fresh.archive.state == "given" {
-            result.cleanup = InboxAgentInputCleanup.Runner(
-                inputRoot: inputRoot, writers: writers.byPath,
-                remove: request.moveInputToTrash ? trashInputFile : removeInputFile, movesToTrash: request.moveInputToTrash
-            ).run(plan: fresh, result: result, alsoEmptied: trashed)
-        } else {
-            result.cleanup = .init(requested: false, files: [])
-            if !trashed.isEmpty {
-                discard?.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: trashed, unreadable: fresh.unreadable)
-            }
+        if !trashed.isEmpty {
+            discard?.removedFolders = InboxAgentEmptyInputFolders(inputRoot: inputRoot).removeEmptied(after: trashed, unreadable: fresh.unreadable)
         }
         result.discard = discard
         return finish(result)
-    }
-
-    /// An empty input folder only means "already done" when the confirmed plan's files are still in the archive
-    /// with the same bytes and its stored measurements still have their Source; otherwise the plan is stale.
-    private func earlierRunVerified(_ request: Request) -> Bool {
-        let plan = request.confirmedPlan
-        guard plan.archive.state == "given" else { return false }
-        let writers = Self.writers(of: plan, router: previewService.archiveRouter(for: request.preview)).byPath
-        let files = Dictionary((plan.measurements.flatMap(\.files) + plan.otherFiles).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
-        let cleaned = plan.inputCleanup.filter { $0.action == "clean" }
-        guard !cleaned.isEmpty else { return false }
-        for entry in cleaned {
-            guard let file = files[entry.path], let sha = file.sha256, let writer = writers[entry.path], writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else { return false }
-        }
-        for measurement in plan.measurements where measurement.decisionForRun == "apply" {
-            guard let root = request.preview.libraryRoot, let uid = measurement.sample.sampleUID,
-                  let sha = measurement.files.first(where: { $0.role == "analysisInput" })?.sha256 else { return false }
-            let operationID = Self.ingestOperationID(libraryID: plan.library.libraryID, measurement: measurement, sampleUID: uid, sha256: sha)
-            let service = LibraryAssetService(libraryStore: previewService.libraryStore)
-            let stored = (try? service.operationExists(operationID, rootURL: root)) ?? false
-            guard stored || measurement.library.plan == "reuseExistingSource" else { return false }
-        }
-        return true
     }
 
     // MARK: - Personal archive
@@ -241,7 +208,7 @@ struct InboxAgentApplyService {
         let inputRoot = InboxAgentArchivePlanner.canonical(request.inputRoot)
         let writers = Self.writers(of: plan, router: previewService.archiveRouter(for: request)).byPath
         return InboxAgentInputCleanup.Runner(
-            inputRoot: inputRoot, writers: writers, remove: trashInputFile, movesToTrash: true
+            inputRoot: inputRoot, writers: writers, trash: trashInputFile
         ).run(plan: plan, result: result)
     }
 
@@ -265,6 +232,11 @@ struct InboxAgentApplyService {
                 detail = "Only a SpinLab V2 Library can be written by a confirmed run."
                 return
             }
+            if lease.holdsWritableLease(for: root) {
+                detail = LibraryOpenGuard.blockReason(rootURL: root)
+                state = detail == nil ? "written" : "readOnly"
+                return
+            }
             switch LibraryOpenGuard.acquire(lease, rootURL: root, as: holder) {
             case .writable:
                 state = "written"
@@ -280,7 +252,7 @@ struct InboxAgentApplyService {
             }
         }
 
-        var canWrite: Bool { holds }
+        var canWrite: Bool { state == "written" }
 
         mutating func close() {
             guard holds else { return }
@@ -289,18 +261,84 @@ struct InboxAgentApplyService {
         }
     }
 
+    private func verifiedSource(_ measurement: InboxAgentPreview.Measurement, inputRoot: URL, writer: InboxAgentArchiveWriter?) -> URL? {
+        // In-place imports use paths relative to the input subfolder. New copies use the routed archive path.
+        let inPlace = measurement.personalArchive.plan == "inputIsArchive"
+        let reader = inPlace ? InboxAgentArchiveWriter(archiveRoot: inputRoot) : writer
+        func verifiedURL(_ file: InboxAgentPreview.FileEntry) -> URL? {
+            let path = inPlace ? file.path : file.archivedAs
+            guard let reader, let sha = file.sha256, reader.holdsSameBytes(at: path, sha256: sha) else { return nil }
+            return reader.destination(for: path)
+        }
+        guard let input = measurement.files.first(where: { $0.role == "analysisInput" }),
+              let source = verifiedURL(input),
+              measurement.files.allSatisfy({ $0.path == input.path || verifiedURL($0) != nil }) else {
+            return nil
+        }
+        return source
+    }
+
+    /// A manual confirmation supplies the target and conditions. Use the same placement, writer and readback as the relay.
+    func archiveConfirmed(_ pending: SpinLabDomain.PendingImport, draft: PendingImportConfirmationDraft,
+                          libraryRoot: URL, roots: [String: URL]) throws -> SpinLabDomain.PendingImport {
+        let url = URL(fileURLWithPath: pending.sourceFilePath)
+        let folder = url.deletingLastPathComponent()
+        let library = previewService.loadLibrary(libraryRoot)
+        guard let uid = draft.v2Targets.first?.sampleUID, let sample = library.sample(uid: uid) else {
+            throw AppError.validation("The confirmed sample is unavailable.")
+        }
+        let router = InboxAgentArchiveRouter(inputRoot: folder, explicit: nil, libraryRoot: libraryRoot,
+                                             byPrefix: roots, allowed: { _ in true }, probe: previewService.scanner.probe)
+        let route = router.route(batch: sample.batchId)
+        guard let root = route.planner.archiveRoot else {
+            throw AppError.validation(route.detail ?? "Choose a personal archive before importing.")
+        }
+        var item = InboxAgentPreview.Measurement.placeholder
+        item.analysisInput = url.lastPathComponent
+        item.folder = "."
+        item.files = [InboxAgentMeasurementScanner.ScannedFile(url: url, relativePath: item.analysisInput, role: "analysisInput",
+            bytes: nil, state: previewService.scanner.probe.state(url)).plannedEntry]
+        item.sample.sampleUID = uid
+        item.workflow = .init(value: draft.workflowID, source: "answer", rule: nil)
+        item.conditions = draft.conditionValues.mapValues { .init(value: $0, source: "answer", rule: nil) }
+        if route.planner.state == "given" {
+            var questions = InboxAgentQuestionBook()
+            previewService.placeByRule(&questions, measurement: &item, archive: route.planner, library: library, answers: nil)
+            if let question = questions.questions.first { throw AppError.validation(question.why) }
+        } else {
+            item.personalArchive = route.planner.plan(for: item.files, folder: item.folder)
+        }
+        let writer = InboxAgentArchiveWriter(archiveRoot: root)
+        var summary = InboxAgentApplyResult.ArchiveSummary(state: route.planner.state)
+        let result = archiveStep(item, inputRoot: folder, writer: writer, summary: &summary)
+        guard ["done", "inputIsArchive"].contains(result.state),
+              let source = verifiedSource(item, inputRoot: folder, writer: writer) else {
+            throw AppError.validation(item.personalArchive.detail ?? "The personal archive copy could not be verified.")
+        }
+        var archived = pending
+        archived.originalFilePath = pending.originalFilePath ?? pending.sourceFilePath
+        archived.sourceFilePath = source.path
+        return archived
+    }
+
     /// One step per sample of a file that holds several, reported together: the first one that is not finished decides.
     private func librarySteps(
-        _ measurement: InboxAgentPreview.Measurement, plan: InboxAgentPreview, inputRoot: URL, run: LibraryRun,
+        _ measurement: InboxAgentPreview.Measurement, plan: InboxAgentPreview, inputRoot: URL, writer: InboxAgentArchiveWriter?, run: LibraryRun,
         summary: inout InboxAgentApplyResult.LibrarySummary
     ) -> InboxAgentApplyResult.LibraryStep {
+        guard let source = verifiedSource(measurement, inputRoot: inputRoot, writer: writer) else {
+            summary.failed += 1
+            return .init(source: "failed", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached",
+                         detail: "The archive does not hold every confirmed file with the expected bytes. Nothing was stored.")
+        }
+        let original = inputRoot.appending(path: measurement.analysisInput, directoryHint: .notDirectory)
         guard let targets = measurement.sample.channelTargets, !targets.isEmpty else {
-            return libraryStep(measurement, channels: nil, plan: plan, inputRoot: inputRoot, run: run, summary: &summary)
+            return libraryStep(measurement, channels: nil, plan: plan, original: original, source: source, run: run, summary: &summary)
         }
         let steps = targets.map { target in
             var one = measurement
             (one.sample.sampleUID, one.library) = (target.sampleUID, target.library)
-            return libraryStep(one, channels: target.channels, plan: plan, inputRoot: inputRoot, run: run, summary: &summary)
+            return libraryStep(one, channels: target.channels, plan: plan, original: original, source: source, run: run, summary: &summary)
         }
         var all = steps.first { !["stored", "alreadyStored"].contains($0.source) } ?? steps.first { $0.source == "stored" } ?? steps[0]
         all.sampleUID = measurement.sample.sampleUID
@@ -313,7 +351,7 @@ struct InboxAgentApplyService {
     }
 
     private func libraryStep(
-        _ measurement: InboxAgentPreview.Measurement, channels: [String]?, plan: InboxAgentPreview, inputRoot: URL, run: LibraryRun,
+        _ measurement: InboxAgentPreview.Measurement, channels: [String]?, plan: InboxAgentPreview, original: URL, source: URL, run: LibraryRun,
         summary: inout InboxAgentApplyResult.LibrarySummary
     ) -> InboxAgentApplyResult.LibraryStep {
         var step = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
@@ -348,20 +386,14 @@ struct InboxAgentApplyService {
             step.detail = measurement.library.detail ?? "The Library could not be checked for an existing copy."
             return step
         }
-        let url = inputRoot.appending(path: measurement.analysisInput, directoryHint: .notDirectory)
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), AssetHashing.sha256Hex(data) == sha else {
-            summary.failed += 1
-            step.source = "failed"
-            step.detail = "The original file changed or cannot be read since the plan was confirmed. Nothing was stored."
-            return step
-        }
         let answered = measurement.workflow.source == "answer" ? measurement.workflow.value : nil
-        guard let pending = previewService.pendingImport(for: url, answeredWorkflow: answered) else {
+        guard var pending = previewService.pendingImport(for: original, answeredWorkflow: answered) else {
             summary.failed += 1
             step.source = "failed"
             step.detail = "The Inbox no longer reads this file."
             return step
         }
+        pending.sourceFilePath = source.path
         var draft = previewService.draftBuilder.draft(for: pending, suggestedProjectName: nil)
         if let workflow = measurement.workflow.value { draft.workflowID = workflow }
         draft.originalOnly = measurement.originalOnly == true
@@ -449,25 +481,21 @@ struct InboxAgentApplyService {
                 (m.decision != "skip" && !["done", "doneSkippingConflicts", "inputIsArchive", "notRun"].contains(m.archive.state))
                     || (m.decision == "apply" && result.library.state != "notRun" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
             } || result.otherFiles.contains { !["added", "alreadyPresent", "notPlaced"].contains($0.outcome) }
-                || (result.cleanup?.failed ?? 0) > 0
                 || (result.discard?.failed ?? 0) > 0
             if unfinished { result.state = "partial" }
         }
         result.notes = [
             "Personal archive: files were only added. Nothing in the archive was changed, replaced, moved or deleted.",
-            result.cleanup?.requested == true
-                ? "Input folder: only files whose archive copy and Library Source were checked in this run were "
-                    + ((result.cleanup?.movedToTrash ?? 0) > 0 ? "moved to the Trash" : "deleted") + "; see cleanup."
-                : "Input folder: only read. Run again with --clean-input to delete the files the archive and the Library now hold.",
+            "Input folder: apply leaves measurements in place except for confirmed discards.",
             "A file added to a synced folder (OneDrive, iCloud) is on this Mac now; whether the cloud copy has finished syncing is not checked.",
             "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
         ]
         if result.discard != nil {
             result.notes.append("Discarded files (empty measurements, stray logs) were only moved to the Trash if they still had the planned bytes; the personal archive and the Library are never changed by it.")
         }
-        if result.state == "partial", (result.cleanup.map { $0.deleted + $0.movedToTrash } ?? 0) + (result.discard?.movedToTrash ?? 0) > 0 {
+        if result.state == "partial", (result.discard?.movedToTrash ?? 0) > 0 {
             // Input files are gone now, so this plan's digest no longer matches the input folder (#587).
-            result.detail = "Some input files were deleted and others were not. The input folder changed, so this plan no longer fits it: preview again and confirm the new plan. Running this plan again only reports it as stale."
+            result.detail = "Moving discarded files to the Trash changed the input folder. Please preview again and confirm the new plan."
             result.notes.append("Preview the input folder again and confirm the new plan to finish. Finished steps are not redone: nothing is archived or stored twice.")
         } else if result.state == "partial" {
             result.notes.append("Run the same plan again to finish what is missing. Finished steps are not redone.")

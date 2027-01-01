@@ -254,7 +254,8 @@ struct V628WorkflowDeclaredInputsTests {
         let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: sampleUID)
         let sample = try #require(store.decodeSample(from: sampleDir.appending(path: "sample.json")))
 
-        let sourceDir = root.appending(path: "_input")
+        let sourceDir = try makeTestInputFolder("dropped")
+        defer { try? FileManager.default.removeItem(at: sourceDir) }
         try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
         let file = sourceDir.appending(path: "PN80_45deg_MR_10K.dat")
         try Data("dummy data".utf8).write(to: file)
@@ -306,11 +307,22 @@ struct V628WorkflowDeclaredInputsTests {
             applyService: InboxArchiveApplyService(makeAssetService: { _ in s.service }),
             draftFor: { _ in draft }
         )
-        #expect(outcome.addedDevices == ["45deg"])
-        let summary = InboxApplySummaryFormatter.summary(
-            appliedCount: outcome.appliedIDs.count,
-            addedDevices: outcome.addedDevices
+        #expect(outcome.appliedIDs.isEmpty, "The Inbox must keep the item pending without a personal archive")
+        #expect(outcome.addedDevices.isEmpty)
+        #expect(try Data(contentsOf: file) == Data("dummy data".utf8))
+        let archive = try makeTestInputFolder("manual-archive")
+        defer { try? FileManager.default.removeItem(at: archive) }
+        try FileManager.default.createDirectory(at: archive.appending(path: "MR"), withIntermediateDirectories: true)
+        let stored = await coordinator.apply(
+            scope: .selected(pending.id), context: context, libraryStore: store,
+            applyService: InboxArchiveApplyService(makeAssetService: { _ in s.service }),
+            draftFor: { _ in draft }, workflowDefinitions: [WorkflowDefinition(id: "MR", displayName: "MR", conditionFields: [])],
+            archiveRoots: ["PN": archive]
         )
+        #expect(stored.addedDevices == ["45deg"], "\(stored)")
+        let copy = archive.appending(path: "MR/PN501 001/45deg/PN80_45deg_MR_10K.dat")
+        #expect(try Data(contentsOf: copy) == Data(contentsOf: file))
+        let summary = InboxApplySummaryFormatter.summary(appliedCount: stored.appliedIDs.count, addedDevices: stored.addedDevices)
         #expect(summary.contains("new device 45deg"))
     }
 }

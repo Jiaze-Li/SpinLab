@@ -18,7 +18,7 @@ The commands run inside the app binary, with no window and no app state:
 SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-root <folder>] \
         [--answers <answers.json>] [--out <preview.json>]
 SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> --library <folder> \
-        [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
+        [--archive-root <folder>] [--answers <answers.json>] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 SpinLab --inbox-agent plot --result <result.json> --library <folder> [--out <plots.json>]
 SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> --library <folder> [--out <run.json>]
@@ -26,9 +26,6 @@ SpinLab --inbox-agent raw-plots list [--sample <uid,…>] [--library <folder>] [
 SpinLab --inbox-agent raw-plots table [--sample <uid,…>] [--library <folder>] [--out <loops.csv>]
 SpinLab --inbox-agent relay on --watch <folder> --library <folder> | off --library <folder> | status | run --folder <name> --library <folder> [--answers <answers.json>], each with [--out <file>]
 SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> --library <folder> | remove --prefix <PN> --library <folder>
-SpinLab --inbox-agent run --input <folder> --library <folder> [--archive-root <folder>] [--answers <answers.json>] \
-        [--confirm <planDigest>] [--out <run.json>]
-SpinLab --inbox-agent trial status | reset --library <folder> [--reason <text>]
 SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 SpinLab --inbox-agent analyze options [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <options.json>]
@@ -45,8 +42,8 @@ SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <
 
 - **A command that writes needs `--library <folder>`** (which commands write is the table in
   [Scientific Operations](../../SCIENCE_OPERATIONS.md#boundaries)). Without it the command is refused with exit 2 and never
-  works on the Library the app uses instead. `--library` must be an existing folder. `archive-folders set | remove`,
-  `trial reset` and `relay on | off` change SpinLab's own records, so there it must be the Library SpinLab uses. A command
+  works on the Library the app uses instead. `--library` must be an existing folder. `archive-folders set | remove`
+  and `relay on | off` change SpinLab's own records, so there it must be the Library SpinLab uses. A command
   that only reads uses that Library when `--library` is not given.
 - **Every word is checked before a command does anything.** The first word must be `--inbox-agent`. A missing action or value,
   an unknown option, a word that belongs to no option and an option given twice are refused with exit 2, wherever they
@@ -119,7 +116,7 @@ SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <
   `discard`; `counts.discarded` counts them and `discard` is part of the plan digest. Detection is per measurement,
   never per folder, so a valid measurement nested in an empty one's folder is untouched. With the input folder inside the
   personal archive nothing is discarded (the archive is never touched). Placeholders (`notDownloaded`) are never marked. The Inbox page plans through the same scan ([CONFIRM_AND_APPLY.md](CONFIRM_AND_APPLY.md#discarded-files-page)).
-- **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
+- **inputCleanup**: for every input file, `clean` (eligible for the relay to move to the Trash after verification) or `keep`
   with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination, unreadable).
 - **otherFiles**: files that belong to no single measurement (a `.log` at a batch or measurement folder level). They are
   archived, not imported, by the nearest rule of `specs/01_PRODUCT_RULES.md`: the nearest folder level, from the file's
@@ -193,66 +190,25 @@ conditions, archive destination, which measurements are stored), not how far an 
   never gets an archive name. macOS clears the temporary folder, not the one in an archive on another volume.
 - **SpinLab Library** (measurements whose plan is `apply`, a V2 Library only): the run holds the Library write lease;
   when the app holds it, the Library part reports `readOnly` and the archive part still runs. Each file is stored
-  through `InboxArchiveApplyService` with an operation ID derived from the Library, measurement, sample, bytes and
+  from its verified personal archive location. A missing destination or a hash mismatch blocks storage even if a name
+  conflict was acknowledged. Original input names and answers determine routing and conditions. The archive path only
+  supplies the bytes. In-place inputs stay in the archive. Storage goes through `InboxArchiveApplyService` with an operation ID derived from the Library, measurement, sample, bytes and
   reading, so running the same plan again answers from the stored receipt and never stores a second Source. A
   Source stored earlier by anything else is reported as `alreadyStored` and left alone. Measurements that still
   wait for an answer are archived but not stored.
-- **Discard**: every file of `discarded` is moved to the Trash, with or without `--clean-input`, after the run checks that
+- **Discard**: every file of `discarded` is moved to the Trash after the run checks that
   it is still a regular file of the input folder with the planned bytes; a changed file is kept. The result's `discard`
   reports `movedToTrash`, `kept` and `failed` per file (with the reason). It never touches the personal archive or the
-  Library. Input folders it empties are removed under the same rules as below (`discard.removedFolders`, or
-  `cleanup.removedFolders` when cleaning ran too). A failed move makes the run `partial`.
-- **Input cleanup** (`--clean-input`, only after the researcher confirmed the preview's `inputCleanup`): an input
-  file is deleted only when, in this run, its archive copy was added or is present and reads back with the planned
-  bytes at its planned path, the input file still has those bytes, and, for a measurement that is stored, its Source is
-  in the Library (empty files and files kept only in the archive need the archive check alone). It is a plain delete of the
-  input file; the archive is never changed. Unverified, conflicting, waiting, skipped and unplaced files, and every
-  file when the input folder is inside the archive or no archive root is given, are not touched, and `cleanup` lists each
-  with its reason. After deleting, the run removes each input folder its deletions left empty or holding only
-  `.DS_Store`, up to and including the input folder itself (`cleanup.removedFolders`). A folder that still holds any
-  other file, a hidden folder (`.Trashes`, `.Spotlight-V100`) or an unreadable entry, stays with every folder above
-  it; a hidden folder is never removed; the home folder, Desktop, Downloads,
-  Documents, a cloud drive's root and a volume root are never removed. The result's `cleanup` reports `deleted`,
-  `kept` and `failed`. Running the same confirmed plan again after everything was cleaned (also when the input
-  folder itself was removed) reports `done` with nothing written; if some files remain, preview again.
+  Library. A failed move makes the run `partial`. Only folders left empty or holding just `.DS_Store` by those moves
+  can be removed, up to and including the input folder (`discard.removedFolders`). Unreadable entries and hidden
+  folders prevent removal. The home folder, Desktop, Downloads, Documents, cloud drive roots and volume roots stay.
+- **Input files**: `apply` leaves all other inputs in place. Only the [measurement relay](#measurement-relay-relay)
+  moves verified inputs to the Trash after checking the archive, stored Sources and plots.
 - The result reports the archive, Source and Dataset separately per measurement and keeps what succeeded.
   `partial` means part of it is missing; running the same plan again finishes it without redoing finished steps.
-  When the run deleted some input files and others not (a delete failed), the input folder changed and the plan no
-  longer fits it: the result says to preview again and confirm the new plan; the old plan only reports `stale`.
+  If moving discarded files changed the input folder, the old plan is `stale`. Preview again and confirm the new plan.
   The new plan finds what is archived and stored already and does not add it twice.
   New auto plots are reported as `queued`; the run does not draw them.
-
-## The one-step run (`spinlab.inbox-agent.run/v1`)
-
-`run` organizes a batch in one command: it previews the input folder, judges whether the batch may run without the
-researcher, and then either stops once with every problem or runs the plan through the confirmed run above (archive
-copy, Source and Dataset) and moves the checked input files to the Trash. It never plots and never deletes an input
-file. Without `--archive-root` the Library settings' folders decide, as for `preview`.
-
-- **Gate**: discarded files never stop a batch by themselves. A batch runs on its own only when it is entirely `ready`: every measurement `ready`, its sample one Library
-  sample found by the rules (`matched`, route `library-matched`), a new Source, an archive plan `copy` or
-  `alreadyArchived`, no warning, no open question or answer, no unplaced or unreadable file, and every input file
-  `clean` in `inputCleanup`. Anything else makes the decision `stop`; `judgment.problems` lists every reason at once.
-- **Trial record** (`inbox_agent_trial.json` next to the Library settings, the isolated config folder in an isolated
-  launch): every batch needs confirmation until 10 consecutive batches were confirmed exactly as judged; then auto mode
-  is on. The mode follows from `consecutiveMatches` alone. A record that cannot be read refuses the run.
-- **Needs confirmation** (trial): `run` writes nothing to the archive, the Library or the input folder, records the
-  batch's first judgment (by its input folder) and exits 4 with state `needsConfirmation`, the plan (`preview`), the
-  judgment and its `planDigest`. Running `run` again with the same inputs and `--confirm <planDigest>` runs that plan
-  when a fresh preview still has that digest (otherwise `stale`, nothing written), moves its checked input files to the
-  Trash, and records `match` (the first judgment was `autoApply` and this is that same plan) or `mismatch` (any answer or
-  other change in between, or a first judgment of `stop`). A match adds one to the count; a mismatch sets it to 0.
-  `--confirm` without an earlier judgment of that folder is `refused`.
-- **Auto**: a batch judged `autoApply` runs at once (state `applied` or `partial`). Any other batch stops (state
-  `stopped`, exit 4) with nothing written; confirming it later counts as a correction, sets the count to 0 and turns
-  auto mode off.
-- **Trash**: the same checks as `--clean-input` decide which input files go (`cleanup` reports them as `movedToTrash`);
-  emptied input folders are removed as there.
-- **Output**: JSON with `state`, `mode`, `consecutiveMatches`, `threshold`, `planDigest`, `judgment`, `confirmation`,
-  `preview`, `apply` (the confirmed run's result, when it ran) and `summary`, one paragraph a person can read, which is
-  also written to stderr. Exit codes: 0 applied, 1 partial, 3 stale or refused, 4 stopped for a person.
-- `trial status` prints the mode, the count, the threshold, how many batches wait for confirmation and the latest
-  events (`spinlab.inbox-agent.trial-status/v1`). `trial reset` sets the count to 0, for a batch corrected after it ran.
 
 ## Batch 3ω plots (`spinlab.inbox-agent.plot/v1`)
 
@@ -320,10 +276,16 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 `MeasurementRelay` moves a measurement folder from the Download folder to the personal archive, then into the Library, then to its raw-value plots. It is off until `relay on --watch <folder> --library <folder>` names the folder to watch; `relay off` stops it and `relay status` prints its record (`measurement_relay.json` in Application Support). It adds no import logic of its own.
 
 - **What it looks at.** Direct subfolders whose name starts with a date (`20260101_…`), once their files have stayed the same for two minutes. Nothing else in the watched folder is opened.
-- **Steps.** (1) *download*: the preview, judged by the gate of the one-step run with the input kept; one doubt anywhere stops the whole folder before anything is written. (2) *archive*: the copies, then every one read back with the planned bytes. (3) *library*: the Sources and Datasets, then every stored copy read back. (4) *plots*: drawn, then every record and picture looked up. (5) *cleaned*: when all four steps passed with no skipped, left-out or unreadable file, `InboxAgentInputCleanup.Runner` checks archive bytes, Library Source and local SHA-256 again and moves each input file to the macOS Trash, then removes emptied folders up to and including the batch root. A step starts only when the one before passed; `checked` names the last that did.
+- **Steps.** (1) *download*: the preview, checked by `InboxAgentAutoGate` with the input kept; one doubt anywhere stops the whole folder before anything is written. (2) *archive*: the copies, then every one read back with the planned bytes. (3) *library*: the Sources and Datasets, then every stored copy read back. (4) *plots*: drawn, then every record and picture looked up. (5) *cleaned*: when all four steps passed with no skipped, left-out or unreadable file, `InboxAgentInputCleanup.Runner` checks archive bytes, Library Source and local SHA-256 again and moves each input file to the macOS Trash, then removes emptied folders up to and including the batch root. A step starts only when the one before passed; `checked` names the last that did.
 - **Input.** Stopped or waiting folders stay untouched in the watched folder, and any batch that has skipped, left-out (`leftOut`), unreadable or unplotted (`withoutPlot`) files also stays where it is. Only a fully verified batch with every file eligible for `clean` has its input files moved to the Trash (never deleted directly).
 - **Folder states.** `settling`, `done`, `waiting` (the Library is open elsewhere, tried again at the next run) and `stopped` (`problems` has every reason; one notification, none at night; tried again after ten minutes, so an added Sample or archive folder is picked up). A changed folder starts over; what is archived or stored already is found and not added twice.
-- **Who runs it.** The background run ([PHONE_WRITEBACK_CONTRACT.md](../../PHONE_WRITEBACK_CONTRACT.md#who-collects-on-the-mac)), before it publishes. It also draws stored measurements that have no plot record, however they were imported. `relay run --folder <name>` moves one folder on without waiting for the next run, but never before its two quiet minutes. Exit code of `run`: 0 done, 3 waiting or settling, 4 stopped.
+- **New files in the archive.** The first complete inventory for each Library and archive pair marks existing paths
+  as historical. They are never imported by a scheduled scan. Later additions wait for two quiet minutes. The same
+  file selection, review rules, verified ingest and plotting run in place. The scan never trashes archive inputs.
+  Known Source content is not assigned again by a second name. Changed or missing files are reported in the relay
+  record and leave stored Sources untouched. Metadata scans use size and modification time, without rereading
+  unchanged file contents. Files that need an answer can be reviewed with `preview` and `apply` in place.
+- **Who runs it.** The open app uses its existing Library write session. When it is closed, the background run ([PHONE_WRITEBACK_CONTRACT.md](../../PHONE_WRITEBACK_CONTRACT.md#who-collects-on-the-mac)) checks intake before publishing. It also draws stored measurements that have no plot record, however they were imported. `relay run --folder <name>` moves one folder on without waiting for the next run, but never before its two quiet minutes. Exit code of `run`: 0 done, 3 waiting or settling, 4 stopped.
 - **A folder that stopped with a question** goes on with `relay run --folder <name> --answers <answers.json>`, the researcher's answers in the format of `preview`. They settle only the questions they answer, a remaining doubt still stops the folder, and they are kept with the folder until its files change.
 
 ## Standard 3ω figure set (`analyze figures`, `spinlab.inbox-agent.analyze-figures/v1`)

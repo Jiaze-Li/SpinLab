@@ -136,7 +136,6 @@ struct InboxAgentDiscardTests {
             let seam = TrashSeam(s.trash)
             var applier = InboxAgentApplyService(previewService: service, workflowDefinitions: WorkflowDefinitionStore().loadResult().definitions)
             applier.trashInputFile = seam.move
-            // No --clean-input: discarding does not depend on it.
             let result = applier.apply(.init(preview: s.request, confirmedPlan: plan))
 
             #expect(result.state == "done")
@@ -147,7 +146,6 @@ struct InboxAgentDiscardTests {
             for path in Self.discardedPathSet { #expect(!Self.exists(path, in: s.input)) }
             #expect(Self.exists("\(Self.empty)/nested/PN999_SRO110_90deg_123w.csv", in: s.input))
             #expect(Self.exists("good/good.log", in: s.input))
-            #expect(result.cleanup?.requested == false)
 
             // The archive holds the two valid measurements and the seed file, and nothing of the discarded.
             let archived = (FileManager.default.enumerator(atPath: s.archive.path)?.allObjects as? [String]) ?? []
@@ -213,7 +211,7 @@ struct InboxAgentDiscardTests {
         }
     }
 
-    @Test("the one-step run is not stopped by discarded files")
+    @Test("discarded files do not block automatic import")
     func runGateIgnoresDiscarded() throws {
         try withSeededRulesBook { _, _ in
             let s = try Self.scenario()
