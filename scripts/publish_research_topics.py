@@ -339,7 +339,7 @@ def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
 
 # An app opened from the Finder or the Dock has a PATH without these folders.
 NODE_FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
-PAGE_CHECK_TIMEOUT_SEC = 90  # Chrome's start (at most 30 s, start_chrome.mjs) and two pages of 25 s
+PAGE_CHECK_TIMEOUT_SEC = 90  # Chrome's start (at most 30 s, start_chrome.mjs) and two pages; the helper itself stops 10 s earlier
 
 
 def _run_page_check_helper(cmd: list[str], input_text: str, timeout: float) -> subprocess.CompletedProcess[str]:
@@ -420,9 +420,12 @@ def verify_page_readable(
                 "updateID": update,
                 "title": str(update_json.get("title") or ""),
                 "summary": str(update_json.get("summary") or ""),
+                # The page of a screening result opens with the researcher's question, not with the update's title.
+                "headings": [str((update_json.get("screening") or {}).get("question") or "")],
                 "expectFigures": expect_figures,
                 "keyFigurePaths": key_figure_paths,
                 "timeoutMs": 25000,
+                "budgetMs": (PAGE_CHECK_TIMEOUT_SEC - 10) * 1000,
             }
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
                 spec_path = Path(tmp.name)

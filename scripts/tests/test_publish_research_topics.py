@@ -1006,6 +1006,75 @@ def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch
         server.server_close()
 
 
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: no headless browser or node")
+def test_a_protected_report_with_many_figures_is_slow_not_broken(tmp_path: Path) -> None:
+    """Every file of a protected page comes through the helper. A large report was called notReadable because its files were
+    still on their way after 25 s, each over a connection of its own (#904)."""
+    import ssl
+    import time
+
+    count, delay = 60, 0.0
+    connections: set[tuple] = set()
+    gone: set[str] = set()
+
+    class Slow(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self) -> None:  # noqa: N802
+            connections.add(self.client_address)
+            path = self.path.split("?")[0]
+            body, kind = ONE_PIXEL, "image/png"
+            if path == "/topics.html":
+                images = "".join(f'<img src="./f/{i}.png">' for i in range(count))
+                body, kind = (f'<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1>{images}</main></body></html>'.encode(), "text/html")
+            else:
+                time.sleep(delay)
+                if path in gone:
+                    body, kind = b"missing", "text/plain"
+            self.send_response(404 if path in gone else 200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    cert, key = tmp_path / "test.crt", tmp_path / "test.key"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=IP:127.0.0.1", "-out", str(cert), "-keyout", str(key)], capture_output=True, check=True)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
+    server = _HTTPServer(("127.0.0.1", 0), Slow)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    origin = f"https://127.0.0.1:{server.server_port}"
+
+    def check(budget_ms: int) -> dict:
+        spec = tmp_path / "spec.json"
+        spec.write_text(json.dumps({"site": origin, "topicID": "top_1", "updateID": "upd_1", "title": "Update Title", "summary": "", "expectFigures": True,
+                                    "keyFigurePaths": [f"f/key{i}.png" for i in range(20)], "timeoutMs": 3000, "budgetMs": budget_ms}), encoding="utf-8")
+        out = subprocess.run([shutil.which("node"), str(SCRIPTS / "verify_research_page.mjs"), str(spec), "--access-stdin"],
+                             input=json.dumps({"site": origin, "id": "synthetic.id", "secret": "synthetic.secret"}),
+                             capture_output=True, text=True, timeout=60, env={**os.environ, "NODE_EXTRA_CA_CERTS": str(cert)})
+        return json.loads(out.stdout.strip().splitlines()[-1])
+
+    try:
+        assert check(40000)["status"] == "readable"
+        assert len(connections) < count / 2, "a connection is used again"
+        # One figure is really missing: the reason counts, and names no address of the site.
+        gone.add("/f/key3.png")
+        missing = check(40000)
+        assert missing["status"] == "notReadable" and missing["reason"] == "1 of 20 key figures did not load", missing
+        gone.clear()
+        delay = 1.0
+        late = check(5000)
+        assert late["status"] == "notVerified" and "still on their way" in late["reason"], late
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_verify_page_readable_timeout_cleans_up_chrome_and_profile(monkeypatch) -> None:
     """A timed-out page check must terminate Chrome and remove its profile directory (#952)."""
     import tempfile
