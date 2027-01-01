@@ -87,8 +87,10 @@ extension MeasurementRelay {
                        var moved = entries.removeValue(forKey: movedFrom) {
                         moved.signature = signature
                         moved.fileID = input.fileID ?? moved.fileID
-                        moved.warning = nil
-                        moved.warningNotifiedAt = nil
+                        if moved.warning == "missing" {
+                            moved.warning = nil
+                            moved.warningNotifiedAt = nil
+                        }
                         entries[path] = moved
                         continue
                     }
@@ -221,15 +223,17 @@ extension MeasurementRelay {
         let missingHistorical = entries.keys.sorted().filter {
             !seen.contains($0) && entries[$0]?.pending == nil
         }
-        if let fileID, let match = missingHistorical.first(where: { entries[$0]?.fileID == fileID }) {
-            return match
+        if let fileID {
+            let idMatches = missingHistorical.filter { entries[$0]?.fileID == fileID }
+            if idMatches.count == 1 { return idMatches[0] }
         }
         let fileName = URL(fileURLWithPath: newPath).lastPathComponent
-        return missingHistorical.first {
+        let fallbackMatches = missingHistorical.filter {
             guard let candidate = entries[$0] else { return false }
             return !signature.isEmpty
                 && candidate.signature == signature
                 && URL(fileURLWithPath: $0).lastPathComponent == fileName
         }
+        return fallbackMatches.count == 1 ? fallbackMatches[0] : nil
     }
 }
