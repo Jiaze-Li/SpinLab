@@ -31,7 +31,7 @@ struct AFMFinalAcceptanceTests {
     @MainActor
     private func hit(_ url: URL) -> WorkbenchSelectedHitsSnapshot {
         let h = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B", sampleKey: "B|b|S|001", sampleSubstrate: "S",
             conditions: [:], channels: [], appliedAt: .distantPast

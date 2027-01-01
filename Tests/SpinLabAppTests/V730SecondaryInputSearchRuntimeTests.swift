@@ -21,9 +21,9 @@ struct V730SecondaryInputSearchRuntimeTests {
         id: String = UUID().uuidString,
         workflowID: String = "3w"
     ) -> WorkflowMeasurementSearchHit {
-        let sidecarPath = "/tmp/\(id).spinlab.json"
+        let fileHitID = "/tmp/\(id).spinlab.json"
         return WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
+            fileHitID: fileHitID,
             measurementFilePath: "/tmp/\(id).lvm",
             sourceFilePath: "/tmp/\(id).lvm",
             workflowID: workflowID,

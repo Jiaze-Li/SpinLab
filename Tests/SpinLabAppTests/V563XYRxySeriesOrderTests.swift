@@ -184,7 +184,7 @@ struct V563XYRxySeriesOrderTests {
         store.ingestionResult = XYRotationIngestionResult(sweeps: sweeps, device: "0deg", warnings: [])
         store.cachedSearchResults = [
             WorkflowMeasurementSearchHit(
-                sidecarPath: "/tmp/xy-pack.csv.spinlab.json",
+                fileHitID: "/tmp/xy-pack.csv.spinlab.json",
                 measurementFilePath: "/tmp/xy-pack.csv",
                 sourceFilePath: "/tmp/xy-pack.csv",
                 workflowID: "xy",

@@ -213,7 +213,7 @@ struct Task11P1ParserFidelityTests {
 
         // V1 UseCases surface rejection in warnings and produce no sweeps
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/fake.json",
+            fileHitID: "/tmp/fake.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: "3w",
@@ -252,7 +252,7 @@ struct Task11P1ParserFidelityTests {
         defer { cleanup(url) }
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/fake.json",
+            fileHitID: "/tmp/fake.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: "3w",

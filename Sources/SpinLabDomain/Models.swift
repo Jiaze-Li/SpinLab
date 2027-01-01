@@ -305,7 +305,7 @@ extension SpinLabDomain {
         package var typedConditions: [String: TypedConditionValue] = [:]
         package var rotationHint: String?
         package var warnings: [String] = []
-        /// key → ruleRef string; consumed only by the sidecar write path (s3 §2.5). Not serialized.
+        /// Rule references by key. Not serialized.
         package var hintSources: [String: String] = [:]
 
         // Named accessors for built-in condition fields (callsite convenience).

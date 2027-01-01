@@ -20,7 +20,7 @@ struct WorkbenchDataPaneTreeTests {
             typed["device"] = .text(deviceName)
         }
         return WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: "/tmp/\(id).dat",
             sourceFilePath: "/tmp/\(id).dat",
             workflowID: "3omega",

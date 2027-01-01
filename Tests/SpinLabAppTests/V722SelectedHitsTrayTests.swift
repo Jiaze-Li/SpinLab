@@ -27,7 +27,7 @@ struct V722SelectedHitsTrayTests {
     ) -> WorkflowMeasurementSearchHit {
         let path = filename.map { "/data/\($0)" } ?? "/data/\(id).dat"
         return WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: path,
             sourceFilePath: path,
             workflowID: workflowID,

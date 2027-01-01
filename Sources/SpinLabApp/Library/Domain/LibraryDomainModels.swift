@@ -114,8 +114,7 @@ struct LibraryIndex: Codable, Hashable, Sendable {
 extension LibraryIndex {
     /// Looks up a sample by its key, tolerating the disk-side path sanitization
     /// that replaces `/` and `\` in batch IDs with `-` (mirrors
-    /// `LibraryStore.sanitizedPathComponent`). Search hits derived from sidecar
-    /// paths carry the sanitized key, while the index stores the original.
+    /// `LibraryStore.sanitizedPathComponent`). The index stores the original key.
     func sample(matchingDiskKey diskKey: String) -> LibrarySample? {
         if let exact = samples.first(where: { $0.id == diskKey }) {
             return exact

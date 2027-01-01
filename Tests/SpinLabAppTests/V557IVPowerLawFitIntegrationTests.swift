@@ -181,7 +181,7 @@ struct V557IVPowerLawFitIntegrationTests {
 
     private func makeZeroStackHit() -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/iv-zero-stack.csv.spinlab.json",
+            fileHitID: "/tmp/iv-zero-stack.csv.spinlab.json",
             measurementFilePath: "/tmp/iv-zero-stack.csv",
             sourceFilePath: "/tmp/iv-zero-stack.csv",
             workflowID: "iv",
@@ -341,7 +341,7 @@ struct V557IVPowerLawFitIntegrationTests {
         )
         let result = IVPackResult(ingestionResult: IVIngestionResult())
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/iv.csv.spinlab.json",
+            fileHitID: "/tmp/iv.csv.spinlab.json",
             measurementFilePath: "/tmp/iv.csv",
             sourceFilePath: "/tmp/iv.csv",
             workflowID: "iv",

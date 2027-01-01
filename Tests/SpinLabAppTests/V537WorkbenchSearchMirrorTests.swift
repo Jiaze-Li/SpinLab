@@ -31,7 +31,7 @@ struct V537WorkbenchSearchMirrorTests {
         sampleKey: String = "PN31|b|STO|111"
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: "/tmp/\(id).dat",
             sourceFilePath: "/tmp/\(id).dat",
             workflowID: workflowID,

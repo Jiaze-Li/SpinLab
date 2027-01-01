@@ -99,7 +99,7 @@ struct V557AHESeriesMetadataBuilderTests {
         let meta = try #require(result.series.first?.metadata)
 
         let equivalentHit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/PN31|o|STO|111.spinlab.json",
+            fileHitID: "/tmp/PN31|o|STO|111.spinlab.json",
             measurementFilePath: "/tmp/ahe.dat",
             sourceFilePath: "/tmp/ahe.dat",
             workflowID: "AHE",
