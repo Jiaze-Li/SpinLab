@@ -2,7 +2,7 @@
 
 Start with [CLAUDE.md](CLAUDE.md) for structure, rule owners and permissions. For measurement questions (batch analysis, what to measure next), follow [Scientific Operations](docs/SCIENCE_OPERATIONS.md) first. Specs own product and data rules. The issue or PR owns task requirements. These engineering rules apply to every agent.
 
-**Any question "which samples …" (screen, pick, find special ones) is answered only by `SpinLab --inbox-agent analyze screen`.** Never choose by looking at figures, by reading record files or with a script of your own. If the condition it needs does not exist, name the missing condition and stop. Every answer carries the run id (`screen-…`); a list without one is not a screening result. [How to ask](docs/SCIENCE_OPERATIONS.md#which-samples).
+**Any question "which samples …" (screen, pick, find special ones) is answered only by `SpinLab --inbox-agent analyze screen`.** Never choose by looking at figures, by reading record files or with a script of your own. If the condition it needs does not exist, name the missing condition and stop. Every answer carries the run id (`screen-…`); a list without one is not a screening result. For a task written in the Research Plan ("screen for task A") use `topics screen` and `topics screen-approve`; SpinLab publishes the result in the topic. [How to ask](docs/SCIENCE_OPERATIONS.md#which-samples).
 
 ## Default delivery
 

@@ -118,7 +118,7 @@ struct ResearchTopicPublisher {
             try fileManager.copyItem(at: source.appending(path: "updates/\(update)"), to: target.appending(path: "updates/\(update)"))
         }
         try stageHook?(.updatesCopied)
-        try encoder.encode(Self.status(from: shown.datasets, checkedAt: ISO8601DateFormatter().string(from: now())))
+        try encoder.encode(Self.status(from: shown.datasets, screenings: shown.screenings, checkedAt: ISO8601DateFormatter().string(from: now())))
             .write(to: target.appending(path: "status.json"))
         try encoder.encode(ResearchTopicSummary(topic: shown.topic, updates: shown.updates)).write(to: stage.appending(path: "index-entry.json"))
     }
@@ -132,11 +132,13 @@ struct ResearchTopicPublisher {
         var schema = "spinlab.research-status/v1"
         var checkedAt: String
         var datasets: [String: Entry]
+        /// By update ID; nil when no update is a screening result.
+        var screenings: [String: ResearchScreeningStatus]? = nil
     }
 
     /// `status.json` of the web copy: for each Dataset the revisions the updates used, the current one and the state.
     /// A Dataset revised after an update is `revised`; the update itself is not changed.
-    static func status(from rows: [ResearchDatasetStatus], checkedAt: String) -> WebStatus {
+    static func status(from rows: [ResearchDatasetStatus], screenings: [ResearchScreeningStatus]? = nil, checkedAt: String) -> WebStatus {
         var entries: [String: WebStatus.Entry] = [:]
         for row in rows {
             var entry = entries[row.datasetID] ?? .init(usedRevisions: [], currentRevision: row.currentRevision, state: "current")
@@ -146,7 +148,10 @@ struct ResearchTopicPublisher {
             entries[row.datasetID] = entry
         }
         for key in entries.keys { entries[key]?.usedRevisions.sort() }
-        return WebStatus(checkedAt: checkedAt, datasets: entries)
+        return WebStatus(
+            checkedAt: checkedAt, datasets: entries,
+            screenings: screenings.map { Dictionary($0.map { ($0.updateID, $0) }, uniquingKeysWith: { first, _ in first }) }
+        )
     }
 
     // MARK: helper

@@ -254,7 +254,8 @@ def build_topic(repo: Path, topic: str, staged: dict[str, bytes], entry: dict[st
         target = dest / rel
         if rel == "status.json" and target.exists():
             try:
-                if read_json(target).get("datasets") == json.loads(data).get("datasets"):
+                was, now = read_json(target), json.loads(data)
+                if all(was.get(key) == now.get(key) for key in ("datasets", "screenings")):
                     continue  # only the check time differs: no new commit for that
             except (ValueError, AttributeError):
                 pass

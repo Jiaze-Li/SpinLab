@@ -80,7 +80,8 @@ def draw_png(path: Path, fig: dict, rng: random.Random) -> dict:
         if fig.get("devices"):
             # A batch figure: every device of the Sample at this temperature, one colour and one solid line each.
             palette = ["#6b7280", "#2563eb", "#dc2626", "#16a34a"]
-            drawn = [(label, 1.0 - 0.07 * i, palette[i % len(palette)]) for i, label in enumerate(fig["devices"])]
+            scales = fig.get("scales") or [1.0 - 0.07 * i for i in range(len(fig["devices"]))]
+            drawn = [(label, scales[i], palette[i % len(palette)]) for i, label in enumerate(fig["devices"])]
         else:
             drawn = [(fig["referenceDevice"], 1.0, "#6b7280"), (fig["device"], 0.93, "#2563eb")]
         for label, scale, color in drawn:
@@ -353,6 +354,83 @@ def build(out: Path, images: bool = True) -> None:
     index = {"schema": "spinlab.research-index/v1", "topics": [entry(topic_a, a_updates), entry({"id": TOPIC_B, "title": "Coercivity against temperature",
              "question": "How fast does Hc fall between 30 K and 60 K?"}, updates_b)]}
     (root / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+SCREENING_QUESTION = "一阶各角度近似相同，二阶或三阶随角度变"
+UPD_S1, UPD_S2 = "upd_s1_screening", "upd_s2_screening"
+
+
+def build_screening(out: Path, images: bool = True) -> None:
+    """Adds two published results of screening task A to topic A of a built fixture, as `topics screen-approve` stores them.
+    The first is out of date; the second took three rounds. All numbers are invented."""
+    rng = random.Random(1113)
+    folder = out / "research" / TOPIC_A
+    topic = json.loads((folder / "topic.json").read_text(encoding="utf-8"))
+    latest = json.loads((folder / "updates" / topic["updateIDs"][-1] / "update.json").read_text(encoding="utf-8"))
+    devices = ["0deg", "30deg", "60deg"]
+    scales = {4: {1: [1, 1.01, 0.98], 2: [1, 1.04, 0.97], 3: [1, 0.62, 0.41]},
+              9: {1: [1, 0.97, 1.02], 2: [1, 0.55, 0.3], 3: [1, 0.72, 0.5]},
+              16: {1: [1, 1.03, 1.01], 2: [1, 0.96, 1.05], 3: [1, 1.5, 1.9]}}
+    ohm = {1: 3.0, 2: 0.0011, 3: 0.0021}
+
+    def write(update_id: str, previous: str, created: str, samples: list[int], rounds: list[dict], cannot: list[dict]) -> None:
+        b = UpdateBuilder(TOPIC_A, update_id, previous, created, "recomputation", f"Screening A: {SCREENING_QUESTION}",
+                          f"{len(samples)} of 20 Samples match: {', '.join(sample(n)['name'] for n in samples)}. {len(cannot)} cannot be judged. "
+                          "An AI checked this result; the researcher has not.")
+        b.u["author"] = {"kind": "spinlab", "name": "SpinLab screening, approved by an AI"}
+        b.u["synthesis"] = latest["synthesis"]
+        b.u["planRevision"] = 3
+        matches = []
+        for n in samples:
+            s = sample(n)
+            b.u["samples"].append(s)
+            figures = []
+            for harmonic in (1, 2, 3):
+                fid = f"fig_{update_id[4:6]}_{n:02d}_h{harmonic}"
+                fig = {"id": fid, "kind": "loopOverlay", "view": "processed", "sampleUID": s["uid"], "harmonic": harmonic, "temperatureK": 30,
+                       "referenceDevice": None, "device": None, "devices": devices, "conditions": {"currentRmsA": 0.002, "frequencyHz": 17.0, "method": None},
+                       "datasets": [{"id": dataset_id(n, harmonic, 30), "revision": 1}], "repeats": 1, "unit": "Ω",
+                       "caption": f"{s['name']}: R({harmonic}ω) of {', '.join(devices)} at 30 K", "image": f"figures/{fid}.png",
+                       "data": f"figures/{fid}.json", "width": 640, "height": 440, "featured": harmonic == 3}
+                if images:
+                    target = folder / "updates" / update_id
+                    data = draw_png(target / fig["image"], {**fig, "sampleName": s["name"], "scales": scales[n][harmonic]}, rng)
+                    (target / fig["data"]).write_text(json.dumps(data), encoding="utf-8")
+                b.u["figures"].append(fig)
+                figures.append(fid)
+            cells = [[f"{ohm[h] * scales[n][h][i]:.3g}" for h in (1, 2, 3)] for i in range(3)]
+            spread = {h: 1 - min(scales[n][h]) / max(scales[n][h]) for h in (1, 2, 3)}
+            matches.append({
+                "sampleUID": s["uid"], "sample": s["name"], "substrate": s["substrate"], "angles": 3, "anglesRepeated": 0,
+                "measurements": [{"at": "30 K, 2 mA, 17 Hz", "columns": [f"R_AHE {h}ω (Ω)" for h in (1, 2, 3)],
+                                  "rows": [{"angle": a, "cells": c} for a, c in zip(("0°", "30°", "60°"), cells)], "figures": figures,
+                                  "because": [f"flat(1w, 10%, HFE): yes, 1ω differs by {spread[1]:.1%} between angles"]
+                                  + [f"varies({h}w, 30%, HFE): {'yes' if spread[h] >= 0.3 else 'no'}, {h}ω differs by {spread[h]:.1%} between angles" for h in (2, 3)]}]})
+        b.u["screening"] = {
+            "task": "A", "question": SCREENING_QUESTION, "conditions": ["flat(1w, 10%, HFE)", "varies(2w, 30%, HFE)", "varies(3w, 30%, HFE)"],
+            "comparedWithin": "0.5 K, 2% of the current, 2% of the frequency", "rounds": rounds, "matches": matches, "cannotJudge": cannot,
+            "nonMatches": 20 - len(samples) - len(cannot), "measured": [{"id": dataset_id(4, 3, 30), "revision": 1}],
+            "notes": ["A difference between angles that were measured once each can also be a difference between devices."]}
+        write_update(folder, b)
+        topic["updateIDs"].append(update_id)
+
+    def one(where: str, samples: list[int], cannot: int, at: str, reason: str | None = None) -> dict:
+        names = [sample(n)["name"] for n in samples]
+        return {"conditions": where, "at": at, "matches": names, "cannotJudge": cannot, "nonMatches": 20 - len(names) - cannot, **({"reason": reason} if reason else {})}
+
+    unsure = [{"sampleUID": sample(n)["uid"], "sample": sample(n)["name"], "because": [why]} for n, why in
+              ((11, "1ω was measured at one angle only"), (13, "2ω is not recorded at 30°"), (18, "could not be read: one measurement file"))]
+    final = "flat(1w, 10%) and (varies(2w, 30%) or varies(3w, 30%))"
+    write(UPD_S1, latest["id"], "2026-12-20T09:00:00Z", [4, 9], [one(final, [4, 9], 3, "2026-12-20T08:50:00Z")], unsure)
+    write(UPD_S2, UPD_S1, "2026-12-28T09:00:00Z", [4, 9, 16], [
+        one("flat(1w, 10%) and varies(3w, 10%)", [1, 2, 4, 5, 8, 9, 16], 3, "2026-12-28T08:40:00Z"),
+        one("flat(1w, 10%) and varies(3w, 30%)", [4, 9, 16], 3, "2026-12-28T08:45:00Z", "10% lets in Samples whose 3ω differs no more than repeated sweeps of one device do."),
+        one(final, [4, 9, 16], 3, "2026-12-28T08:50:00Z", "The question also asks for 2ω; the last round looked at 3ω only.")], unsure)
+    (folder / "topic.json").write_text(json.dumps(topic, indent=1, ensure_ascii=False), encoding="utf-8")
+    status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+    status["screenings"] = {UPD_S1: {"updateID": UPD_S1, "state": "changed", "added": 4, "revised": 0, "gone": 0},
+                            UPD_S2: {"updateID": UPD_S2, "state": "current", "added": 0, "revised": 0, "gone": 0}}
+    (folder / "status.json").write_text(json.dumps(status, indent=1), encoding="utf-8")
 
 
 HOSTILE = '<img src=x onerror="window.__xss=1">'

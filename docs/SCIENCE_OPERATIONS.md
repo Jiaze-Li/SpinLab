@@ -22,6 +22,14 @@ This asks for Samples whose 1ω AHE is about the same at every angle while 2ω o
 3. **Report the run.** Give the run id, the conditions with their limits, the matches with their numbers, the Samples that cannot be judged with the reason, and the `page` to open. Never add, drop or reorder a Sample. A Sample the researcher misses in the list is explained by its line in the run, not by a look at its figures.
 4. **`--run <id>`** asks a saved run again: `same`, or `changed` with the Datasets and Samples that differ.
 
+### A Screening Task of a Topic
+
+When the researcher names a task ("screen for task A"), its question stands as one line in the Research Plan, `筛选 A：…` or `Screening A: …`, and its results are published in the topic. SpinLab does both; the agent checks.
+
+1. `topics plan` shows the task, `topics list` the topic. If the plan has no such task, say so and stop: only the researcher adds or changes one.
+2. `topics screen --topic <id> --task A --where '…' --library <folder>` shows the result. Check that the conditions ask the researcher's question and that the numbers of each match agree with it. If not, run it again with other conditions and `--reason '<why>'`. Change limits and conditions to fit the question, never to get a Sample in or out. Every round and its reason is published.
+3. `topics screen-approve --topic <id> --task A --library <folder>` publishes the result shown last. It takes no list, no numbers and no text. Never write a screening result with `topics save` or `topics submit`.
+
 Comparing only what was measured alike, repeats, missing values and the order of the list are the engine's job ([rules](architecture/inbox/AGENT_CLI.md#screening-analyze-screen-spinlabscreeningv1)); do not explain them each time. Everything below is for a question about Samples that are already named.
 
 ## Sources of Truth
@@ -45,7 +53,8 @@ This page says how to work. The science and the data rules live in their own doc
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
 | Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `growths check`, `new-samples check`, `relay status` | nothing | no |
-| Screening | `analyze screen` | the run (`result.json`, a page and the figures of the matches) in SpinLab's own data folder, never the Library | no |
+| Screening | `analyze screen`, `topics screen` | the run (`result.json`, a page and the figures of the matches) and, for a task, the list of rounds in SpinLab's own data folder, never the Library | no |
+| Screening result of a task | `topics screen-approve` | one immutable update under `records/research/` of the Library, written by SpinLab from the result it showed last | as for a research draft |
 | Temporary analysis | `analyze list`, `analyze options`, `analyze run`, `analyze figures`, `analyze extract`, `analyze recompute` | only a new `--out` file or folder, never the Library; nothing is kept | no |
 | Library write (the researcher confirms each one) | `apply` (can move confirmed discards to the Trash), `plot`, `archive-folders set`, `archive-folders remove`, `growths convert`, `new-samples create` | Library or settings | no |
 | Raw-value plots | `raw-plots draw` | only `_spinlab/raw_plots/` of the Library (pictures, curves and their record, which can be drawn again at any time); no Source, Dataset, Plot or Sample is changed | with the site's normal content, under its access rules |
