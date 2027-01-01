@@ -99,9 +99,9 @@ class CountCheckTests(unittest.TestCase):
 
 
 class SkippedTests(unittest.TestCase):
-    """A test that did not run is named; on a GitHub Mac it must be one that needs Jack's Mac."""
+    """A test that did not run is named; on a GitHub Mac only SPINLAB_ opt-in skips are allowed."""
     LOG = """\
-➜  Test "real IBW" skipped: "needs Jack's Mac: his files"
+➜  Test "real IBW" skipped: "SPINLAB_REAL_AFM_FILES=1 not set (manual real-AFM check)"
 ➜  Test noFixture() skipped.
 ➜  Test optIn(value:) skipped: "SPINLAB_REAL_VAULT not set"
 ✔  Test skippedNothing() passed after 0.001 seconds.
@@ -114,20 +114,20 @@ class SkippedTests(unittest.TestCase):
 
     def test_named_with_their_reason(self):
         skipped = mod.skipped_tests(self.LOG)
-        self.assertEqual(skipped, [["real IBW", "needs Jack's Mac: his files"], ["noFixture()", "no reason given"],
+        self.assertEqual(skipped, [["real IBW", "SPINLAB_REAL_AFM_FILES=1 not set (manual real-AFM check)"],
+                                   ["noFixture()", "no reason given"],
                                    ["optIn(value:)", "SPINLAB_REAL_VAULT not set"]])
         status, out = self.report(skipped, on_github=False)
         self.assertEqual(status, 0)
         self.assertIn(f"[tests] {mod.NOT_RUN}noFixture() (no reason given)\n", out)
-        self.assertIn(f"[tests] {mod.NOT_RUN}real IBW (needs Jack's Mac: his files)\n", out)
-        self.assertIn("1 opt-in tests skipped", out)
+        self.assertIn("2 opt-in tests skipped", out)
 
-    def test_only_marked_tests_may_wait_on_github(self):
-        marked, unmarked, opt_in = mod.skipped_tests(self.LOG)
-        self.assertEqual(self.report([marked, opt_in], on_github=True)[0], 0)
-        status, out = self.report([marked, unmarked], on_github=True)
+    def test_only_opt_in_tests_may_skip_on_github(self):
+        real_afm, unmarked, opt_in = mod.skipped_tests(self.LOG)
+        self.assertEqual(self.report([real_afm, opt_in], on_github=True)[0], 0)
+        status, out = self.report([real_afm, unmarked], on_github=True)
         self.assertEqual(status, 1)
-        self.assertIn("without `.onJacksMac`: noFixture()", out)
+        self.assertIn("without a SPINLAB_ opt-in gate: noFixture()", out)
 
 
 class RerunTests(unittest.TestCase):

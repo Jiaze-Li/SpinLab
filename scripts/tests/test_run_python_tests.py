@@ -35,7 +35,9 @@ def run(tmp_path, monkeypatch, capfd):
     def main(files, part="all", needed=None):
         for name, source in files.items():
             (tests / name).write_text(source)
-        default_needed = list(mod.MOBILE_E2E) if part == "mobile-e2e" else [*mod.MAC_ONLY, *mod.ALSO_ON_MAC]
+        default_needed = (list(mod.MOBILE_E2E) if part == "mobile-e2e"
+                          else list(mod.MAC_PYTHON) if part == "mac-python"
+                          else [*mod.MAC_ONLY, *mod.MAC_PYTHON])
         return mod.main(part, needed=default_needed if needed is None else needed), capfd.readouterr().out
     return main
 
@@ -72,7 +74,7 @@ def test_no_files_fails(run):
 
 # --- the split between GitHub and the Mac ----------------------------------------------------------
 
-LISTED = [*mod.MAC_ONLY, *mod.MOBILE_E2E, *mod.ALSO_ON_MAC, *mod.ELSEWHERE]
+LISTED = [*mod.MAC_ONLY, *mod.MOBILE_E2E, *mod.MAC_PYTHON, *mod.ELSEWHERE]
 SKIPPED = "import pytest\n@pytest.mark.skip(reason='no browser')\ndef test_x():\n    pass\n"
 
 
@@ -100,15 +102,16 @@ def test_every_test_runs_in_at_least_one_place():
     files = {p.name: p for p in tests.glob("test_*.py")}
     linux = mod.pytest_targets("linux", files, [])
     mobile = mod.pytest_targets("mobile-e2e", files, list(mod.MOBILE_E2E))
-    mac = mod.pytest_targets("mac", files, [*mod.MAC_ONLY, *mod.ALSO_ON_MAC])
+    mac_py = mod.pytest_targets("mac-python", files, list(mod.MAC_PYTHON))
     assert set(linux) == set(files)
     left_out = {t.split("scripts/tests/")[1] for targets in linux.values() for t in targets if t.startswith("--deselect=")}
     on_mobile = {str(Path(t).relative_to(tests)) for targets in mobile.values() for t in targets}
-    on_mac = {str(Path(t).relative_to(tests)) for targets in mac.values() for t in targets}
+    on_mac_py = {str(Path(t).relative_to(tests)) for targets in mac_py.values() for t in targets}
     assert left_out == set(mod.MAC_ONLY) | set(mod.MOBILE_E2E) | set(mod.ELSEWHERE)
-    assert set(mod.MOBILE_E2E) <= on_mobile and set(mod.MAC_ONLY) <= on_mac
+    assert set(mod.MOBILE_E2E) <= on_mobile and set(mod.MAC_PYTHON) <= on_mac_py
     workflow = (tests.parents[1] / ".github/workflows/python-suite.yml").read_text()
     assert "--mobile-e2e" in workflow and "--needs-mobile-e2e" in workflow
+    assert "--mac-python" in workflow and "--needs-mac-python" in workflow
     # Other jobs run the rest, and a change to what those tests check asks for them before the merge.
     checks = (tests.parent / "delivery_checks").read_text()
     for test in mod.ELSEWHERE:
@@ -116,7 +119,7 @@ def test_every_test_runs_in_at_least_one_place():
         assert test.split("::")[0] in (tests.parents[1] / ".github/workflows/controls-contract-guard.yml").read_text()
 
 
-@pytest.mark.parametrize("changed,mac_files,mobile_files", [
+@pytest.mark.parametrize("changed,mac_py_files,mobile_files", [
     (["Sources/SpinLabApp/Publish/Logic/WebLibraryPublishRun.swift", "scripts/validate_web_library.py",
       "Resources/WebLibraryTemplate/topics.js", "Resources/WebLibraryTemplate/compare.js",
       "docs/PHONE_WRITEBACK_CONTRACT.md"], set(), set()),
@@ -125,11 +128,13 @@ def test_every_test_runs_in_at_least_one_place():
     (["Resources/WebLibraryBackend/functions/api/ops.js"], set(), {"browser_e2e", "note_e2e", "result_e2e"}),
     (["scripts/test_files.py"], {"test_files"}, set()),
     (["scripts/publish_web_library.sh"], {"web_library_publish_guards"}, set()),
+    (["scripts/run_python_tests.py"], {"test_files", "web_library_publish_guards"}, {"browser_e2e", "note_e2e", "result_e2e"}),
 ])
-def test_the_mac_runs_only_what_a_changed_file_calls_for(changed, mac_files, mobile_files):
-    needed_mac = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_on_mac(changed)}
+def test_github_mac_runs_only_what_a_changed_file_calls_for(changed, mac_py_files, mobile_files):
+    assert mod.needed_on_mac(changed) == []
+    needed_mac_py = {Path(test.split("::")[0]).stem.removeprefix("test_") for test in mod.needed_mac_python(changed)}
     needed_mobile = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_mobile_e2e(changed)}
-    assert needed_mac == mac_files
+    assert needed_mac_py == mac_py_files
     assert needed_mobile == mobile_files
 
 
@@ -195,14 +200,14 @@ def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     assert status == 0, linux
     files = len(list(mod.TESTS.glob("test_*.py")))
     left_out = [*mod.MAC_ONLY, *mod.MOBILE_E2E, *mod.ELSEWHERE]
-    assert f"{len(left_out)} deselected, {files + len(mod.ALSO_ON_MAC) - 1} passed" in linux
+    assert f"{len(left_out)} deselected, {files + len(mod.MAC_PYTHON) - 1} passed" in linux
     assert all(test in linux for test in left_out)  # the log says what is left to others
     status, mobile = run({}, "mobile-e2e")
     assert status == 0, mobile
     assert "3 passed" in mobile and "test_a.py" not in mobile and "GitHub part" not in mobile
-    status, mac = run({}, "mac")
-    assert status == 0, mac
-    assert "test_a.py" not in mac and "GitHub part" not in mac
+    status, mac_py = run({}, "mac-python")
+    assert status == 0, mac_py
+    assert "2 passed" in mac_py and "test_a.py" not in mac_py and "GitHub part" not in mac_py
 
 
 def test_swiftpm_tests_never_overlap_on_the_mac(run, tmp_path, monkeypatch):
@@ -244,7 +249,7 @@ RENAMED = "def test_mobile_phase1_renamed():\n    pass\n"
     ("linux", "test_mobile_browser_e2e.py", RENAMED, "MAC_ONLY, MOBILE_E2E and ELSEWHERE name 1 of its tests, pytest found 0"),
     ("mobile-e2e", "test_mobile_browser_e2e.py", RENAMED, "failed files: test_mobile_browser_e2e.py"),
     ("linux", "test_a.py", SKIPPED, "skipped here"),
-    ("mac", "test_test_files.py", SKIPPED, "skipped here"),
+    ("mac-python", "test_test_files.py", SKIPPED, "skipped here"),
 ])
 def test_a_skip_or_an_outdated_name_fails_the_part(run, tmp_path, monkeypatch, part, name, source, why):
     monkeypatch.chdir(tmp_path)
@@ -316,11 +321,9 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
     phone_nothing = launch(script, "--final")
     assert phone_nothing.returncode == 0 and "nothing in this change needs Jack's Mac" in phone_nothing.stdout
     commit("scripts/publish_web_library.sh")
-    for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
-        result = launch(*prefix, script, "--final")
-        assert result.returncode == 0, result.stdout + result.stderr
-        assert result.stdout.count("[machine-guard] start:") == 1
-        assert "Mac part passed: 1 passed" in result.stdout and "test_fixture.py" not in result.stdout
+    mac_py_nothing = launch(script, "--final")
+    assert mac_py_nothing.returncode == 0 and "nothing in this change needs Jack's Mac" in mac_py_nothing.stdout
+    assert "[machine-guard]" not in mac_py_nothing.stdout
 
 
 def test_a_session_without_swift_names_what_still_needs_jacks_mac(monkeypatch):
@@ -329,7 +332,7 @@ def test_a_session_without_swift_names_what_still_needs_jacks_mac(monkeypatch):
     monkeypatch.setattr(guard, "candidate", lambda: "a" * 40)
     monkeypatch.setattr(delivery_evidence, "require_ready_review", lambda head: 7)
     monkeypatch.setattr(delivery_evidence, "require_linux_python", lambda head: None)
-    monkeypatch.setattr("run_python_tests.changed_files", lambda: ["scripts/test_files.py"])
+    monkeypatch.setattr("run_python_tests.needed_on_mac", lambda changed: ["test_test_files.py"])
     monkeypatch.setattr(guard.shutil, "which", lambda name: None)
     monkeypatch.chdir(mod.TESTS.parents[1])
     with pytest.raises(ValueError) as stopped:

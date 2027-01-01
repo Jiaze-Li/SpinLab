@@ -5,7 +5,8 @@ import Testing
 
 /// The AFM workspace from the file to the saved Plot, through `AFMWorkspaceStore`: Analyze, default channel,
 /// Plane Level / Line Flatten / Zero toggles without reading the file again, and pack restore.
-/// The input is a synthetic `.ibw` file, so it runs on every Mac. `AFMRealDataAcceptanceTests` reads real files.
+/// The input is a synthetic `.ibw` file, so it runs on every Mac. `AFMSyntheticDataAcceptanceTests` checks synthetic
+/// scans; `AFMRealDataAcceptanceTests` is manual opt-in (`SPINLAB_REAL_AFM_FILES=1`).
 @Suite("AFM workspace end-to-end")
 struct AFMWorkspaceEndToEndTests {
 
