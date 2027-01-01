@@ -373,6 +373,16 @@ def test_a_wait_for_the_next_window_takes_no_attempt_away(tmp_path, monkeypatch)
     assert len(asked) == 4 and all(b - a >= 18000 for a, b in zip(asked, asked[1:]))
 
 
+def test_no_more_sessions_at_once_than_the_reserve_holds(monkeypatch):
+    seen = []
+    monkeypatch.setattr(blind, "trial", lambda args: seen.append(args.jobs))
+    words = ["trial", "--round", "r", "--sessions", "s", "--client", "c", "--model", "m", "--effort", "e"]
+    blind.main(words)
+    with pytest.raises(SystemExit):
+        blind.main([*words, "--jobs", "4"])
+    assert seen == [3]
+
+
 def test_every_trial_starts_with_the_preflight_of_its_own_round_and_model(tmp_path, monkeypatch):
     folder, args = one_round(tmp_path)
     steps = []

@@ -516,6 +516,8 @@ CODEX_LOGIN = "~/.codex/auth.json"
 SUPPORT = Path("~/Library/Application Support/SpinLab").expanduser()
 GRADER = ("claude-opus-5-6", "medium")         # one grader for every model that is tested
 
+JOBS = 3          # at most this many sessions at once: in the formal round of #678 one raised the five-hour usage by 6 % at most, so three fit in the 20 % that `rest` keeps
+
 
 def quoted(paths) -> str:
     return " ".join(f"(subpath {json.dumps(str(p), ensure_ascii=False)})" for p in paths)
@@ -843,7 +845,7 @@ def ask(args, folder: Path) -> None:
         attempts, deadline = 0, time.monotonic() + args.hours * 3600
         while attempts < 4 and time.monotonic() < deadline:
             if not done.exists():
-                while (wait := resume[0] - time.time()) > 0:      # the 20 % that are left are for the sessions already running, at most --jobs
+                while (wait := resume[0] - time.time()) > 0:      # the 20 % that are left are for the sessions already running, see JOBS
                     time.sleep(wait)
                     deadline += wait                              # so that a wait never takes one of the four attempts away
                 participant(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
@@ -1097,7 +1099,7 @@ def main(argv: list[str]) -> None:
             p.add_argument("--effort", required=True)
             p.add_argument("--timeout", type=int, default=2400, help="seconds for one session")
             p.add_argument("--hours", type=float, default=12, help="how long to keep asking one session; the waits for the next five-hour window do not count")
-            p.add_argument("--jobs", type=int, default=3)
+            p.add_argument("--jobs", type=int, default=JOBS, choices=range(1, JOBS + 1), help="sessions at the same time")
     args = parser.parse_args(argv)
     args.run(args)
 
