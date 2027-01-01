@@ -1,6 +1,6 @@
 # Phone Write-Back Contract
 
-This document defines the contract for phone writes from the published Web Library (`SpinLab-Web-Library`) back into the desktop `SpinLab` application: new samples, growth, Sample Results, notes, photos and stars. SpinLab owns the canonical field definitions, required-field rules and desktop ingestion semantics. The Cloudflare Pages Functions in `SpinLab-Web-Library` act as transport and storage queues and must remain compatible with this contract.
+This document defines the contract for phone writes from the published Web Library (`SpinLab-Web-Library`) back into the desktop `SpinLab` application: new samples, growth, Sample Results, notes, photos and stars. SpinLab owns the canonical field definitions, required-field rules, desktop ingestion semantics, and Cloudflare Pages Functions backend source (`Resources/WebLibraryBackend/`). The private `SpinLab-Web-Library` repository keeps `wrangler.toml` and deploys the backend and generated static site on Cloudflare Pages.
 
 ## 1. Operation Queue
 
@@ -66,7 +66,7 @@ follow the next Synced time.
 | `scripts/export_static_library.py` (`build_new_sample_form`) | `SpinLab` | Combines `new_sample_form_schema.json` with Rules Book option lists (`labs`, `growthMaterials`, `batchPrefixes`, `substrate.{treatments,defaultTreatment,materials,orientations}`) into `<web_repo>/public/data/new_sample_form.json`. |
 | `Resources/WebLibraryTemplate/new-sample.js`, `growth.js` | `SpinLab` | Render the phone forms from `data/new_sample_form.json`, collect raw user entries (no unit conversions) and submit `newSample`, `addLayer` and `editGrowth` operations. |
 | `Resources/WebLibraryTemplate/app-notes-report.js` | `SpinLab` | Edits a Sample's note and submits it as a `noteSet` operation. |
-| `functions/api/ops.js` and `functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab-Web-Library` | The operation queue above; the legacy `functions/api/samples.js` queue (§6). |
+| `Resources/WebLibraryBackend/functions/api/ops.js` and `Resources/WebLibraryBackend/functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab` | The operation queue above; the legacy `functions/api/samples.js` queue (§6). `wrangler.toml` stays in private `SpinLab-Web-Library`. |
 | `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes New Sample fields, validates required fields and substrate choices, attaches units via `NumericFieldText`, and produces `CreateNativeSampleDraft`s. |
 | `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`, read only through the `security` tool: a direct Keychain read asks for the login password after every rebuild), applies them, creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and drains the legacy queue. |
 
@@ -150,7 +150,26 @@ The older path, kept so nothing sent by an old cached phone page is lost; it is 
 - **`GET /api/samples`**: `{ "submissions": [ { "submission_id": "...", "fields": { ... } }, ... ] }` for all rows with `received_at IS NULL`.
 - **`PUT /api/samples`**: `{ "submission_id": "<id>" }` sets `received_at`.
 
-## 7. Automated Consistency Check
+## 7. Backend Deploy and Rollback Order
+
+`Resources/WebLibraryBackend/` contains the Cloudflare Pages Functions (`functions/`), D1 migrations (`migrations/`), and Node unit tests (`tests/`). Run the backend tests locally with:
+
+```bash
+node --test Resources/WebLibraryBackend/tests/*.test.mjs
+```
+
+`wrangler.toml` contains deployment resource identifiers and stays in the private `SpinLab-Web-Library` repository. When deploying backend updates to Cloudflare Pages:
+
+1. **Desktop authentication (fail-closed, required before deploy).** `/api/desktop/*` and `PUT /api/samples` return `503` without configuration. Configure at least one of:
+   - Cloudflare Access JWT verification: `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` (optionally `DESKTOP_SERVICE_CLIENT_IDS`).
+   - Service Token verification: `DESKTOP_SERVICE_CLIENT_IDS` and `DESKTOP_SERVICE_CLIENT_SECRETS`.
+2. **Database migrations before template/desktop updates.** Apply D1 migrations (`0003_pending_operations.sql`, `0004_note_write_freeze.sql`, `0005_attachment_uploads.sql`) via `wrangler d1 migrations apply` and deploy the functions **before** publishing matching `WebLibraryTemplate` or desktop updates.
+3. **Notes freeze-first cutover.** Default `NOTE_WRITE_FROZEN` is unset. To cut over, set `NOTE_WRITE_FROZEN=true` (and/or `note_write_freeze.frozen = 1` in D1) so `PUT /api/note` returns `410 Gone` while `GET /api/note` remains readable. D1 triggers on `sample_notes` enforce the freeze across all Worker isolates. Export existing notes via Service-Auth-protected `GET /api/desktop/notes-export` (which verifies `rowCount`). Never `DROP TABLE sample_notes`.
+4. **Phone photo staging.** Private R2 buckets (Standard storage, public access off, no lifecycle rules) hold staged uploads until Desktop ACKs `applied`, `rejected` or `discarded`. Uploads without an operation are removed after 7 days. `PHOTO_STAGING_CAP_BYTES` (default 8 GB) refuses only new photo uploads (`507 photo_storage_full`); other operation kinds are unaffected. Never drop `attachment_uploads` or empty the bucket while operations are `accepted` or `held`.
+5. **Research Plan endpoint.** Serve behind the existing Cloudflare Access email policy. Optional AI drafting uses the Workers AI binding `AI` in `wrangler.toml`; no API key is involved, and removing the binding leaves the manual editor intact.
+6. **Rollback.** Never drop `pending_operations`, `sample_notes` or `attachment_uploads`; retain a compatible `/api/desktop/ops` reader or drain pending rows first, and keep `NOTE_WRITE_FROZEN=true` if unified `noteSet` clients are already in use so dual-writing cannot resume.
+
+## 8. Automated Consistency Check
 
 `scripts/tests/test_phone_writeback_contract.py` enforces field parity across:
 1. `Sources/SpinLabApp/config/new_sample_form_schema.json`

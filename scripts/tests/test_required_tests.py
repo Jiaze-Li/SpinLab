@@ -111,9 +111,12 @@ class StateTests(RequiredTestsCase):
     def test_the_macs_part_of_python_is_a_test_of_its_own(self):
         phone = "Resources/WebLibraryTemplate/app.js"
         state = self.look(checks(python=True), linux={HEAD: ["success"]}, paths=phone)
+        self.assertEqual((state[mod.PYTHON], state[mod.PYTHON_MAC]), (mod.PASSED, mod.UNNEEDED))
+        mac_file = "scripts/test_files.py"
+        state = self.look(checks(python=True), linux={HEAD: ["success"]}, paths=mac_file)
         self.assertEqual((state[mod.PYTHON], state[mod.PYTHON_MAC]), (mod.PASSED, mod.MISSING))
         for test in (mod.PYTHON_MAC, mod.PYTHON):  # the second is the whole suite, run there without a review
-            state = self.look(checks(python=True), [note(test)], linux={HEAD: ["success"]}, paths=phone)
+            state = self.look(checks(python=True), [note(test)], linux={HEAD: ["success"]}, paths=mac_file)
             self.assertEqual(state[mod.PYTHON_MAC], mod.PASSED)
         self.assertEqual(self.look(checks(python=True), linux={HEAD: ["success"]})[mod.PYTHON_MAC], mod.UNNEEDED)
 
