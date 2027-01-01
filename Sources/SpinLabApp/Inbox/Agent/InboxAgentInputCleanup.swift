@@ -31,10 +31,8 @@ enum InboxAgentInputCleanup {
             case "apply", "archiveOnly":
                 let archive = measurementArchive(measurement)
                 measurement.files.forEach { decide($0, archivePlan: measurement.personalArchive.plan, archive: archive) }
-            case "discard":
-                measurement.files.forEach { decide($0, archivePlan: "discard", archive: measurementArchive(measurement)) }
             case "skip":
-                measurement.files.forEach { keep($0, "Skipped by an answer.") }
+                measurement.files.forEach { keep($0, measurement.status == "incomplete" ? measurement.library.detail ?? "Incomplete measurement" : "Skipped by an answer.") }
             default:
                 measurement.files.forEach { keep($0, "It waits for an answer or for the file itself.") }
             }

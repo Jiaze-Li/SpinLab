@@ -25,7 +25,7 @@ struct V72InboxWorkflowPreservationTests {
         defer { try? FileManager.default.removeItem(at: s.root) }
         let url = try makeTestInputFolder("workflow-id").appending(path: "input.csv")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        try Data("test".utf8).write(to: url)
+        try Data("test\n1\n".utf8).write(to: url)
         let pending = SpinLabDomain.PendingImport(
             fileName: url.lastPathComponent, sourceFilePath: url.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints(workflowID: "RT")

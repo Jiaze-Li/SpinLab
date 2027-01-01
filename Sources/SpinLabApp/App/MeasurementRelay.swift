@@ -44,6 +44,7 @@ struct MeasurementRelay {
         var movedToTrash: Int?
         /// Files without data, stray logs and files the researcher said to skip: they stay in the input folder and go nowhere.
         var leftOut: [String] = []
+        var incompleteReasons: [String]?
         /// Stored measurements that have no plot, and why.
         var withoutPlot: [String] = []
         /// The researcher's answers for this folder as it is now (`relay run --answers`); a changed folder drops them.
@@ -52,12 +53,13 @@ struct MeasurementRelay {
         var notifiedAt: Date?
 
         func line(_ name: String) -> String {
+            let retained = incompleteReasons.map { " Left in place: " + $0.joined(separator: " / ") } ?? ""
             if state == "done" {
                 let trashed = (movedToTrash ?? 0) > 0 ? ", \(movedToTrash ?? 0) moved to Trash" : ""
                 let cleanupNote = problems.isEmpty ? "" : "; cleanup failed: " + problems.joined(separator: " ")
-                return "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)\(trashed)\(cleanupNote)"
+                return "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)\(trashed)\(cleanupNote)\(retained)"
             }
-            return "\(name): \(state) after \(checked ?? "nothing"): " + problems.joined(separator: " ")
+            return "\(name): \(state) after \(checked ?? "nothing"): " + problems.joined(separator: " ") + retained
         }
     }
 
@@ -324,6 +326,20 @@ struct MeasurementRelay {
         applier.leaseHolder = leaseHolder
         applier.trashInputFile = trashInputFile
         let plan = applier.previewService.preview(request)
+        let incomplete = plan.measurements.filter { $0.status == "incomplete" }
+        batch.incompleteReasons = incomplete.isEmpty ? nil : incomplete.map {
+            "\($0.analysisInput) — \($0.library.detail ?? "Incomplete measurement")"
+        }
+        batch.measurements = plan.measurements.count - incomplete.count
+        batch.leftOut = plan.otherFiles.filter { $0.discard != nil }.map(\.path)
+            + incomplete.flatMap { $0.files.map(\.path) }
+            + plan.measurements.filter { $0.status == "skipped" }.map(\.analysisInput)
+        if !incomplete.isEmpty && batch.measurements == 0 && plan.unreadable.isEmpty && plan.otherFiles.isEmpty,
+           incomplete.allSatisfy({ $0.files.allSatisfy { $0.state == "local" } }) {
+            batch.state = "done"
+            batch.checked = "incomplete"
+            return
+        }
         if let path = request.archiveInput {
             guard plan.archive.state == "inputIsArchive", plan.measurements.count == 1,
                   let measurement = plan.measurements.first, measurement.analysisInput == path else {
@@ -351,9 +367,6 @@ struct MeasurementRelay {
             }
         }
         let judgment = InboxAgentAutoGate.judge(plan, keepsInput: true, acceptsAnswers: batch.answers != nil)
-        batch.measurements = plan.measurements.filter { $0.status != "discard" }.count
-        batch.leftOut = (plan.measurements.flatMap(\.files) + plan.otherFiles).filter { $0.discard != nil }.map(\.path)
-            + plan.measurements.filter { $0.status == "skipped" }.map(\.analysisInput)
         guard judgment.autoApply else {
             batch.problems = judgment.problems.map { "\($0.subject): \($0.detail)" }
             return
@@ -446,7 +459,7 @@ struct MeasurementRelay {
 
     private static func problems(of result: InboxAgentApplyResult, archive: Bool) -> [String] {
         var lines = result.changes.map(\.what)
-        for m in result.measurements where m.decision != "skip" && m.decision != "discard" {
+        for m in result.measurements where m.decision != "skip" {
             if archive, !["done", "inputIsArchive"].contains(m.archive.state) {
                 let details = m.archive.files.compactMap(\.detail)
                 lines.append("\(m.analysisInput): the archive step is \(m.archive.state). " + details.joined(separator: " "))

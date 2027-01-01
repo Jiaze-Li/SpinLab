@@ -1,13 +1,27 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-/// #655: the Inbox page discards empty measurements and stray logs through the agent CLI's scan, never imports them,
+/// #655: the Inbox page discards only stray logs through the agent CLI's scan, never imports them,
 /// and trashes them only on confirmation and only when they still have the planned bytes. Synthetic folders only.
-@Suite("Inbox page discards empty measurements and stray logs", .serialized, .rulesGlobalState)
+@Suite("Inbox page discards only stray logs", .serialized, .rulesGlobalState)
 struct InboxPageDiscardTests {
+    @MainActor
+    @Test("the incomplete report grows to show the reason for each additional file")
+    func rendersReasons() {
+        func height(_ items: [String]) -> CGFloat {
+            let view = InboxIncompleteFilesBox(items: items).frame(width: 360)
+            return NSHostingView(rootView: view).fittingSize.height
+        }
+        let first = "input/empty.csv — Empty measurement (no data)"
+        let single = height([first])
+        let multiple = height([first, "another/scan.csv — loop 1 recorded 5 of 49 planned points"])
+        #expect(single > 0 && multiple > single)
+    }
+
     private static func tempFolder(_ tag: String) throws -> URL {
         try makeTestInputFolder("spinlab-page-discard-\(tag)")
     }
@@ -33,9 +47,7 @@ struct InboxPageDiscardTests {
         return input
     }
 
-    private static let expected: Set<String> = [
-        "\(empty)/PN999_SRO110_0deg_123w.csv", "\(empty)/details/PN999_SRO110_0deg_123w_full.csv", "\(empty)/run.log", "lonely/stray.log",
-    ]
+    private static let expected: Set<String> = ["lonely/stray.log"]
 
     private static func plan(_ input: URL, archiveRoots: [String: URL] = [:]) -> [InboxPageDiscardGroup] {
         let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
@@ -45,7 +57,7 @@ struct InboxPageDiscardTests {
         )
     }
 
-    @Test("the page plans the empty run and the stray log, shows reasons, and keeps the valid runs")
+    @Test("the page plans only the stray log, shows reasons, and keeps the valid runs")
     func plansDiscards() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.scenario()
@@ -55,7 +67,7 @@ struct InboxPageDiscardTests {
             let files = groups.flatMap(\.files)
             #expect(Set(files.map(\.path)) == Self.expected)
             #expect(files.first { $0.path == "lonely/stray.log" }?.discard == "strayLog")
-            #expect(files.first { $0.path == "\(Self.empty)/run.log" }?.discard == "emptyMeasurement")
+            #expect(files.first { $0.path == "\(Self.empty)/run.log" } == nil)
             #expect(files.allSatisfy { $0.sha256 != nil })
             // The valid run nested in the empty run's folder and the run with its log are not planned.
             #expect(groups[0].importPaths.contains(input.appending(path: "lonely/stray.log").standardizedFileURL.path))
@@ -86,7 +98,7 @@ struct InboxPageDiscardTests {
         }
     }
 
-    @Test("a file dropped on its own is discarded per measurement")
+    @Test("an individual empty input is kept while a stray log is offered for removal")
     func individuallyDroppedFiles() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.scenario()
@@ -99,16 +111,9 @@ struct InboxPageDiscardTests {
                     ignoredExtensions: pipeline.ignoredFileExtensions, archiveRoots: [:]
                 )
             }
-            // An empty data file and a stray log dropped alone are planned.
-            #expect(Set(plan(["\(Self.empty)/PN999_SRO110_0deg_123w.csv"]).flatMap(\.files).map(\.path)) == ["PN999_SRO110_0deg_123w.csv"])
             #expect(Set(plan(["lonely/stray.log"]).flatMap(\.files).map(\.path)) == ["stray.log"])
-            #expect(Set(plan(["\(Self.empty)/details/PN999_SRO110_0deg_123w_full.csv"]).flatMap(\.files).map(\.path)) == ["details/PN999_SRO110_0deg_123w_full.csv"])
-            // A valid measurement and a log kept with a measurement are not.
-            #expect(plan(["good/PN999_SRO110_60deg_123w.csv", "good/good.log", "\(Self.empty)/nested/PN999_SRO110_90deg_123w.csv"]).isEmpty)
-            // Two files of one folder make one group.
-            let both = plan(["\(Self.empty)/PN999_SRO110_0deg_123w.csv", "\(Self.empty)/run.log"])
-            #expect(both.count == 1 && both[0].files.count == 2)
-            #expect(both[0].importPaths.contains(input.appending(path: "\(Self.empty)/run.log").standardizedFileURL.path))
+            #expect(plan(["\(Self.empty)/PN999_SRO110_0deg_123w.csv", "\(Self.empty)/run.log",
+                          "\(Self.empty)/details/PN999_SRO110_0deg_123w_full.csv", "good/good.log"]).isEmpty)
         }
     }
 
@@ -145,11 +150,11 @@ struct InboxPageDiscardTests {
                 try FileManager.default.moveItem(at: url, to: trash.appending(path: UUID().uuidString + "-" + url.lastPathComponent))
             }
             let exists = { (path: String) in FileManager.default.fileExists(atPath: input.appending(path: path).path) }
-            #expect(!exists("\(Self.empty)/run.log") && !exists("\(Self.empty)/PN999_SRO110_0deg_123w.csv"))
+            #expect(exists("\(Self.empty)/run.log") && exists("\(Self.empty)/PN999_SRO110_0deg_123w.csv"))
             #expect(exists("lonely/stray.log") && exists("good/good.log") && exists("good/PN999_SRO110_60deg_123w.csv"))
             #expect(exists("\(Self.empty)/nested/PN999_SRO110_90deg_123w.csv"))
             #expect(outcome.remaining.isEmpty)
-            #expect(outcome.summary.contains("3 discarded") && outcome.summary.contains("1 changed"))
+            #expect(outcome.summary.contains("0 discarded") && outcome.summary.contains("1 changed"))
         }
     }
 }

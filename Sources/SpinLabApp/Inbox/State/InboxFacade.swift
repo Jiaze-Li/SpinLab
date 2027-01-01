@@ -13,7 +13,6 @@ final class InboxFacade {
 
     private let existingImportedOriginalPaths: () -> Set<String>
     private let existingImportedContentFingerprints: () -> Set<String>
-    private let existingImportedFileNames: () -> Set<String>
     private let syncInboxWorkspaceToPendingImports: () -> Void
     private let persistInteractionSnapshotIfReady: () -> Void
     private let selectFirstImportedPendingAndFocusInbox: (UUID) -> Void
@@ -35,7 +34,6 @@ final class InboxFacade {
         archiveRootsByPrefix: @escaping () -> [String: URL] = { ArchiveRootSettings.urls(LibrarySettingsStore().load()) },
         existingImportedOriginalPaths: @escaping () -> Set<String>,
         existingImportedContentFingerprints: @escaping () -> Set<String>,
-        existingImportedFileNames: @escaping () -> Set<String>,
         syncInboxWorkspaceToPendingImports: @escaping () -> Void,
         persistInteractionSnapshotIfReady: @escaping () -> Void,
         selectFirstImportedPendingAndFocusInbox: @escaping (UUID) -> Void,
@@ -56,7 +54,6 @@ final class InboxFacade {
         self.archiveRootsByPrefix = archiveRootsByPrefix
         self.existingImportedOriginalPaths = existingImportedOriginalPaths
         self.existingImportedContentFingerprints = existingImportedContentFingerprints
-        self.existingImportedFileNames = existingImportedFileNames
         self.syncInboxWorkspaceToPendingImports = syncInboxWorkspaceToPendingImports
         self.persistInteractionSnapshotIfReady = persistInteractionSnapshotIfReady
         self.selectFirstImportedPendingAndFocusInbox = selectFirstImportedPendingAndFocusInbox
@@ -74,7 +71,7 @@ final class InboxFacade {
         let sync = syncInboxWorkspaceToPendingImports
         let persist = persistInteractionSnapshotIfReady
         let select = selectFirstImportedPendingAndFocusInbox
-        // Empty measurements and stray logs are planned for discarding with the agent CLI's scan and never imported.
+        // Stray logs are planned for discarding with the agent CLI's scan and never imported.
         var companions: [String: [String]] = [:]
         let discards = discardPlanner.plan(
             folders: urls,
@@ -90,7 +87,6 @@ final class InboxFacade {
             importPipeline: importPipeline,
             excludedOriginalFilePaths: existingImportedOriginalPaths().union(discardedPaths),
             excludedContentFingerprints: existingImportedContentFingerprints(),
-            excludedFileNames: existingImportedFileNames(),
             onCompleted: { imported in
                 sync()
                 persist()

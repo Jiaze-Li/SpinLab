@@ -57,11 +57,11 @@ struct InboxAgentPreviewTests {
     /// and a measurement iCloud has not downloaded.
     private static func writeBatch(in input: URL) throws {
         try write("slim", "123w/\(run)/\(run).csv", in: input)
-        try write("full,1\n", "123w/\(run)/details/\(run)_full.csv", in: input)
+        try write("full,1\n1,2\n", "123w/\(run)/details/\(run)_full.csv", in: input)
         try write("log", "123w/\(run)/details/\(run).log", in: input)
         try write("png", "123w/\(run)/\(run)_plots_snapshot.png", in: input)
-        try write("a,1\n", "flat/PN999_001_0deg_3w_FT_100K.csv", in: input)
-        try write("b,2\n", "flat/PN999_001_30deg_3w_FT_100K.csv", in: input)
+        try write("a,1\n1,2\n", "flat/PN999_001_0deg_3w_FT_100K.csv", in: input)
+        try write("b,2\n1,2\n", "flat/PN999_001_30deg_3w_FT_100K.csv", in: input)
         try write("note", "flat/notes.pdf", in: input)
         try write("", "flat/.PN999_001_60deg_3w_FT_100K.csv.icloud", in: input)
     }
@@ -124,7 +124,7 @@ struct InboxAgentPreviewTests {
             let first = service.preview(request)
             let second = service.preview(request)
             #expect(first.planDigest == second.planDigest)
-            try Self.write("full,changed\n", "123w/\(Self.run)/details/\(Self.run)_full.csv", in: input)
+            try Self.write("full,changed\n1,2\n", "123w/\(Self.run)/details/\(Self.run)_full.csv", in: input)
             #expect(service.preview(request).planDigest != first.planDigest)
         }
     }
@@ -134,7 +134,7 @@ struct InboxAgentPreviewTests {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
             defer { try? FileManager.default.removeItem(at: input) }
-            try Self.write("x,1\n", "run/PN501_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("x,1\n1,2\n", "run/PN501_001_0deg_3w_FT_5K.csv", in: input)
             let file = input.appending(path: "run/PN501_001_0deg_3w_FT_5K.csv")
             // Unreadable on disk: if the preview tried to read it, the state would become "unreadable".
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
@@ -198,9 +198,9 @@ struct InboxAgentPreviewTests {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
             defer { try? FileManager.default.removeItem(at: input) }
-            try Self.write("same,1\n", "a/PN501_001_0deg_3w_FT_5K.csv", in: input)
-            try Self.write("same,1\n", "b/PN501_001_0deg_3w_FT_5K.csv", in: input)
-            try Self.write("other,2\n", "c/PN501_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("same,1\n1,2\n", "a/PN501_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("same,1\n1,2\n", "b/PN501_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("other,2\n1,2\n", "c/PN501_001_0deg_3w_FT_5K.csv", in: input)
 
             let preview = Self.makeService().preview(.init(inputRoot: input, libraryRoot: nil, archiveRoot: nil, answers: nil, rulesBook: "seeded"))
 
@@ -216,8 +216,8 @@ struct InboxAgentPreviewTests {
             let input = try Self.tempFolder("input")
             let scenario = try AssetTestSupport.makeScenario()
             defer { [input, scenario.root].forEach { try? FileManager.default.removeItem(at: $0) } }
-            try Self.write("same,1\n", "a/PN999_001_0deg_3w_FT_5K.csv", in: input)
-            try Self.write("same,1\n", "b/PN501_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("same,1\n1,2\n", "a/PN999_001_0deg_3w_FT_5K.csv", in: input)
+            try Self.write("same,1\n1,2\n", "b/PN501_001_0deg_3w_FT_5K.csv", in: input)
             let service = Self.makeService()
             var request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: nil, answers: nil, rulesBook: "seeded")
             let first = service.preview(request)
@@ -238,7 +238,7 @@ struct InboxAgentPreviewTests {
         try withSeededRulesBook { _, _ in
             let archive = try Self.tempFolder("archive")
             defer { try? FileManager.default.removeItem(at: archive) }
-            try Self.write("x,1\n", "2026/run/PN501_001_0deg_3w_FT_5K.csv", in: archive)
+            try Self.write("x,1\n1,2\n", "2026/run/PN501_001_0deg_3w_FT_5K.csv", in: archive)
             let service = Self.makeService()
 
             let reuse = service.preview(.init(inputRoot: archive.appending(path: "2026"), libraryRoot: nil, archiveRoot: archive, answers: nil, rulesBook: "seeded"))

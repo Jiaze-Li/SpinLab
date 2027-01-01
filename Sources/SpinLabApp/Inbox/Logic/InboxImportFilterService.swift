@@ -14,8 +14,7 @@ struct InboxImportFilterService: Sendable {
         from urls: [URL],
         allowedFileExtensions: Set<String>,
         ignoredFileExtensions: Set<String> = [],
-        excludedOriginalFilePaths: Set<String> = [],
-        excludedFileNames: Set<String> = []
+        excludedOriginalFilePaths: Set<String> = []
     ) -> [URL] {
         let sourceFiles = expandMeasurementSourceFiles(
             from: urls,
@@ -23,8 +22,7 @@ struct InboxImportFilterService: Sendable {
             ignoredFileExtensions: ignoredFileExtensions
         )
         var duplicateGuard = DuplicateGuard(
-            excludedOriginalPaths: excludedOriginalFilePaths,
-            excludedFileNames: excludedFileNames
+            excludedOriginalPaths: excludedOriginalFilePaths
         )
         return sourceFiles.filter { sourceURL in
             duplicateGuard.accepts(originalPath: sourceURL.path)

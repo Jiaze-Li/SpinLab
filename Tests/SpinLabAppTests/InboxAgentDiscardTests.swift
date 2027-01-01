@@ -4,9 +4,9 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-/// #638: a measurement with no data and a log with no measurement are discarded (moved to the Trash by a confirmed run),
+/// #638: only logs without measurements are discarded (moved to the Trash by a confirmed run),
 /// never archived or stored. Synthetic folders and a test Library only; the Trash is a test folder.
-@Suite("InboxAgent discards empty measurements and stray logs", .serialized, .rulesGlobalState, .isolatedWriteLease)
+@Suite("InboxAgent keeps empty measurements and discards stray logs", .serialized, .rulesGlobalState, .isolatedWriteLease)
 struct InboxAgentDiscardTests {
     private static func tempFolder(_ tag: String) throws -> URL {
         try makeTestInputFolder("spinlab-agent-discard-\(tag)")
@@ -88,11 +88,29 @@ struct InboxAgentDiscardTests {
         return s
     }
 
-    private static let discardedPathSet: Set<String> = [
+    private static let discardedPathSet: Set<String> = ["lonely/stray.log", "BATCH/batch.log"]
+    private static let keptPaths: Set<String> = [
         "\(empty)/PN999_SRO110_0deg_123w.csv", "\(empty)/details/PN999_SRO110_0deg_123w_full.csv", "\(empty)/run.log",
-        "\(empty)/details/run.log", "\(empty)/run_plots_snapshot.png", "flat/PN999_SRO110_30deg_123w.csv", "flat/flat.log", "lonely/stray.log",
-        "BATCH/batch.log",
+        "\(empty)/details/run.log", "\(empty)/run_plots_snapshot.png", "flat/PN999_SRO110_30deg_123w.csv", "flat/flat.log",
     ]
+
+    @Test("Incomplete and header-only files stay in place without blocking independent repeats")
+    func incompleteInputs() throws {
+        try withSeededRulesBook { _, _ in
+            let s = try Self.scenario()
+            defer { s.remove() }
+            let name = "PN999_SRO110_0deg_123w.csv"
+            try Self.write("loop,point,points_per_loop\n1,1,49\n", "short/" + name, in: s.input)
+            try Self.write("loop,point,points_per_loop\n", "header/" + name, in: s.input)
+            let plan = Self.makeService().preview(s.request)
+            let skipped = plan.measurements.filter { $0.status == "incomplete" }
+            #expect(skipped.count == 4)
+            #expect(skipped.allSatisfy { $0.decisionForRun == "skip" && $0.questionIDs.isEmpty })
+            #expect(skipped.contains { $0.library.detail?.contains("1 of 49") == true })
+            #expect(plan.counts.ready == 2)
+            #expect(plan.inputCleanup.filter { $0.action == "keep" }.count == 9)
+        }
+    }
 
     private static func markedPaths(_ plan: InboxAgentPreview) -> Set<String> {
         Set((plan.measurements.flatMap(\.files) + plan.otherFiles).filter { $0.discard != nil }.map(\.path))
@@ -109,14 +127,14 @@ struct InboxAgentDiscardTests {
             let all = plan.measurements.flatMap(\.files) + plan.otherFiles
             let reasons = Dictionary(uniqueKeysWithValues: all.compactMap { f in f.discard.map { (f.path, $0) } })
             #expect(reasons["lonely/stray.log"] == "strayLog")
-            #expect(reasons["flat/flat.log"] == "emptyMeasurement" && reasons["\(Self.empty)/run_plots_snapshot.png"] == "emptyMeasurement")
+            #expect(reasons["flat/flat.log"] == nil && reasons["\(Self.empty)/run_plots_snapshot.png"] == nil)
             #expect(all.filter { $0.discard != nil }.allSatisfy { $0.sha256 != nil && $0.bytes != nil && $0.state == "local" })
-            #expect(plan.counts.discarded == 9)
-            let empties = plan.measurements.filter { $0.status == "discard" }
-            #expect(empties.count == 2 && empties.allSatisfy { $0.personalArchive.plan == "discard" && $0.library.plan == "discard" && $0.library.detail?.contains("no data") == true })
-            #expect(empties.allSatisfy { $0.decisionForRun == "discard" && $0.questionIDs.isEmpty })
+            #expect(plan.counts.discarded == 2)
+            let empties = plan.measurements.filter { $0.status == "incomplete" }
+            #expect(empties.count == 2 && empties.allSatisfy { $0.personalArchive.plan == "skipped" && $0.library.plan == "skipped" && $0.library.detail?.contains("no data") == true })
+            #expect(empties.allSatisfy { $0.decisionForRun == "skip" && $0.questionIDs.isEmpty })
             // (c) and (e) are measurements as before; (e)'s log is its companion; the batch log has no measurement in its own folder, so it is a stray log (d).
-            let valid = plan.measurements.filter { $0.status != "discard" }
+            let valid = plan.measurements.filter { $0.status != "incomplete" }
             #expect(Set(valid.map(\.analysisInput)) == ["\(Self.empty)/nested/PN999_SRO110_90deg_123w.csv", "good/PN999_SRO110_60deg_123w.csv"])
             #expect(valid.first { $0.folder == "good" }?.files.map(\.path).contains("good/good.log") == true)
             #expect(plan.otherFiles.first { $0.path == "BATCH/batch.log" }?.discard == "strayLog")
@@ -140,9 +158,10 @@ struct InboxAgentDiscardTests {
 
             #expect(result.state == "done")
             let discard = try #require(result.discard)
-            #expect(discard.movedToTrash == 9 && discard.kept == 0 && discard.failed == 0)
+            #expect(discard.movedToTrash == 2 && discard.kept == 0 && discard.failed == 0)
             #expect(Set(discard.files.map(\.path)) == Self.discardedPathSet)
-            #expect(result.measurements.filter { $0.decision == "discard" }.allSatisfy { $0.archive.state == "notRun" })
+            #expect(result.measurements.filter { $0.decision == "skip" }.allSatisfy { $0.archive.state == "notRun" })
+            for path in Self.keptPaths { #expect(Self.exists(path, in: s.input)) }
             for path in Self.discardedPathSet { #expect(!Self.exists(path, in: s.input)) }
             #expect(Self.exists("\(Self.empty)/nested/PN999_SRO110_90deg_123w.csv", in: s.input))
             #expect(Self.exists("good/good.log", in: s.input))
@@ -155,7 +174,7 @@ struct InboxAgentDiscardTests {
             }
             #expect(result.measurements.filter { $0.decision == "apply" }.count == 2 && result.library.stored == 2)
             // The trash seam holds the moved files; the planned bytes are the ones trashed.
-            #expect(seam.trashed.count == 9)
+            #expect(seam.trashed.count == 2)
         }
     }
 
@@ -219,7 +238,7 @@ struct InboxAgentDiscardTests {
             let preview = Self.makeService().preview(s.request)
             #expect(!Self.markedPaths(preview).isEmpty)
             let judgment = InboxAgentAutoGate.judge(preview)
-            #expect(!judgment.problems.contains { Self.discardedPathSet.contains($0.subject) })
+            #expect(!judgment.problems.contains { Self.discardedPathSet.union(Self.keptPaths).contains($0.subject) })
         }
     }
 
@@ -237,45 +256,16 @@ struct InboxAgentDiscardTests {
         }
     }
 
-    @Test("a PPMS run is empty only when its full and slim CSV are both empty")
-    func slimCopyDecidesEmpty() throws {
+    @Test("A zero-byte full export cannot cause its valid slim copy to be trashed")
+    func preservesSlim() throws {
         try withSeededRulesBook { _, _ in
-            let input = try Self.tempFolder("input")
-            defer { try? FileManager.default.removeItem(at: input) }
-            let name = "PN999_SRO110_0deg_123w"
-            try Self.write("", "A/\(name).csv", in: input)
-            try Self.write("", "A/details/\(name)_full.csv", in: input)
-            try Self.write("t,v\n1,2\n", "B/\(name).csv", in: input)
-            try Self.write("", "B/details/\(name)_full.csv", in: input)
-            let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
-            let scan = InboxAgentMeasurementScanner().scan(
-                inputRoot: input, supportedExtensions: pipeline.supportedFileExtensions, ignoredExtensions: pipeline.ignoredFileExtensions
-            )
-            let marked = scan.measurements.filter { $0.analysisInput.discard != nil }
-            #expect(marked.map(\.folder) == ["A"])
-            #expect(marked.first?.files.count == 2 && marked.first?.files.allSatisfy { $0.discard == "emptyMeasurement" } == true)
-        }
-    }
-
-    @Test("the slim copy of an empty measurement is discarded with it when the folder holds several inputs")
-    func slimCopyOfEmptyMeasurementInSharedFolder() throws {
-        try withSeededRulesBook { _, _ in
-            let input = try Self.tempFolder("input")
-            defer { try? FileManager.default.removeItem(at: input) }
-            let empty = "PN999_SRO110_0deg_123w", good = "PN999_SRO110_90deg_123w"
-            try Self.write("", "A/\(empty).csv", in: input)
-            try Self.write("", "A/details/\(empty)_full.csv", in: input)
-            try Self.write("t,v\n1,2\n", "A/\(good).csv", in: input)
-            try Self.write("t,v\n1,2\n", "A/details/\(good)_full.csv", in: input)
-            let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
-            let scan = InboxAgentMeasurementScanner().scan(
-                inputRoot: input, supportedExtensions: pipeline.supportedFileExtensions, ignoredExtensions: pipeline.ignoredFileExtensions
-            )
-            let marked = scan.measurements.flatMap(\.files).filter { $0.discard != nil }.map(\.relativePath).sorted()
-            #expect(marked == ["A/\(empty).csv", "A/details/\(empty)_full.csv"])
-            let valid = scan.measurements.first { $0.analysisInput.discard == nil }
-            #expect(valid?.files.map(\.relativePath).contains("A/\(good).csv") == true)
-            #expect(scan.otherFiles.isEmpty)
+            let s = try Self.scenario()
+            defer { s.remove() }
+            let slim = "\(Self.empty)/PN999_SRO110_0deg_123w.csv"
+            try Self.write("t,v\n1,2\n", slim, in: s.input)
+            let plan = Self.makeService().preview(s.request)
+            #expect(plan.inputCleanup.contains { $0.path == slim && $0.action == "keep" })
+            #expect(plan.measurements.contains { $0.folder == Self.empty && $0.status == "incomplete" })
         }
     }
 }

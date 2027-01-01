@@ -48,7 +48,7 @@ struct InboxAgentPreviewService {
             inputRoot: request.inputRoot,
             supportedExtensions: importPipeline.supportedFileExtensions,
             ignoredExtensions: importPipeline.ignoredFileExtensions,
-            discardsEmpty: !router.inputIsInsideArchive, shallow: request.archiveInput != nil
+            discardsStrayLogs: !router.inputIsInsideArchive, shallow: request.archiveInput != nil
         )
         if let path = request.archiveInput, router.inputIsInsideArchive {
             scan.measurements = scan.measurements.filter { $0.analysisInput.relativePath == path }
@@ -64,17 +64,18 @@ struct InboxAgentPreviewService {
             let files = scanned.files.map(\.plannedEntry)
             let input = files.first { $0.role == "analysisInput" } ?? scanned.analysisInput.plannedEntry
             let id = Self.measurementID(for: scanned.analysisInput.relativePath)
-            if let reason = scanned.analysisInput.discard {
-                // No data: nothing is read, asked, archived or stored; the files are marked and a confirmed run trashes them.
-                var empty = InboxAgentPreview.Measurement.placeholder
-                (empty.id, empty.folder, empty.analysisInput, empty.files, empty.status) = (id, scanned.folder, scanned.analysisInput.relativePath, files, "discard")
-                let detail = "The measurement has no data (\(reason)): it and all its files are discarded, not archived and not stored."
-                empty.library = .init(plan: "discard", detail: detail)
-                empty.personalArchive = .init(plan: "discard", destination: nil, detail: detail)
-                measurements.append(empty)
+            guard var pending = pendingImport(for: scanned.analysisInput.url) else { continue }
+            if input.state == "local", let reason = MeasurementCompleteness.importIssue(
+                at: scanned.analysisInput.url, workflowID: pending.parsedHints.workflowID
+            ) {
+                var skipped = InboxAgentPreview.Measurement.placeholder
+                (skipped.id, skipped.folder, skipped.analysisInput, skipped.files) = (id, scanned.folder, scanned.analysisInput.relativePath, files)
+                skipped.status = "incomplete"
+                skipped.library = .init(plan: "skipped", detail: reason)
+                skipped.personalArchive = .init(plan: "skipped", destination: nil, detail: reason)
+                measurements.append(skipped)
                 continue
             }
-            guard var pending = pendingImport(for: scanned.analysisInput.url) else { continue }
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
             let snapshot = routing.pendingRoutingSnapshot(for: pending)
             let presentation = presentationBuilder.build(pending: pending, routingSnapshot: snapshot)
@@ -167,7 +168,7 @@ struct InboxAgentPreviewService {
     /// "given" when any measurement has one.
     static func summaryState(measurements: [InboxAgentPreview.Measurement], explicit: Bool, other: InboxAgentArchivePlanner) -> String {
         if explicit { return other.state }
-        let placed = measurements.filter { !["noArchiveRoot", "discard"].contains($0.personalArchive.plan) }
+        let placed = measurements.filter { !["noArchiveRoot", "skipped"].contains($0.personalArchive.plan) }
         if placed.isEmpty { return "notGiven" }
         if placed.contains(where: { !["blocked", "inputIsArchive"].contains($0.personalArchive.plan) }) { return "given" }
         return placed.allSatisfy { $0.personalArchive.plan == "inputIsArchive" } ? "inputIsArchive" : "given"

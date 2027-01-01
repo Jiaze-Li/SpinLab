@@ -54,24 +54,6 @@ extension SpinLabAppState {
         return fingerprints
     }
 
-    func existingImportedFileNames() -> Set<String> {
-        var names: Set<String> = []
-
-        for pending in inboxFeatureStore.pendingImports {
-            names.insert(pending.fileName.lowercased())
-        }
-
-        for record in workbenchFeatureStore.archivedRecords {
-            let path = record.measurement.sourceFilePath
-            let fileName = URL(fileURLWithPath: path).lastPathComponent.lowercased()
-            if !fileName.isEmpty {
-                names.insert(fileName)
-            }
-        }
-
-        return names
-    }
-
     private func normalizedPath(_ path: String) -> String {
         URL(fileURLWithPath: path).standardizedFileURL.path
     }

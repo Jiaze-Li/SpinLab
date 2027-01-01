@@ -20,7 +20,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
     var library: LibrarySummary
     var measurements: [Measurement]
     var otherFiles: [ArchivedFile]
-    /// What happened to the files the plan discards (empty measurements, stray logs); nil when it discards none.
+    /// What happened to the files the plan discards (stray logs); nil when it discards none.
     var discard: Discard? = nil
     var notes: [String]
 
@@ -55,7 +55,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
     struct Measurement: Codable, Equatable, Identifiable {
         var id: String
         var analysisInput: String
-        /// The preview's decision: "apply", "archiveOnly", "discard", "skip" or "wait".
+        /// The preview's decision: "apply", "archiveOnly", "skip" or "wait".
         var decision: String
         var archive: ArchiveStep
         var library: LibraryStep
@@ -105,7 +105,7 @@ struct InboxAgentApplyResult: Codable, Equatable {
 
         struct Entry: Codable, Equatable {
             var path: String
-            /// "emptyMeasurement" or "strayLog".
+            /// "strayLog".
             var reason: String
             /// "movedToTrash", "kept" or "failed".
             var outcome: String
