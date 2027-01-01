@@ -79,6 +79,15 @@ struct ScreeningTaskTests {
         #expect(screening.matches.count == 1 && match.columns == ["R_AHE 1ω (Ω)", "R_AHE 2ω (Ω)", "R_AHE 3ω (Ω)"] && match.rows.map(\.angle) == ["0°", "30°", "60°"])
         #expect(!match.figures.isEmpty && Set(match.figures).isSubset(of: Set(update.figures.map(\.id))) && update.figures.allSatisfy { $0.origin != nil })
         #expect(try w.service.figureProblems(of: [update]).isEmpty)
+        #expect(!screening.notes.contains { $0.contains("could not draw") })
+        // Every figure stands at the match whose Sample and sweeps it shows; a match without one says so.
+        let report = try ScreeningRun.run(question: "flat(1w) and varies(3w)", sampleUIDs: [], rootURL: w.root, service: w.w.e.service)
+        let rounds = ScreeningTaskRounds(topicID: w.topicID, task: .init(label: "A", question: Self.asked))
+        let foreign = update.figures.map { figure in var other = figure; other.sampleUID = w.w.e.s.uidB; return other }
+        for figures in [[], foreign] {
+            let bare = rounds.published(report, figures: figures, measured: [])
+            #expect(bare.matches.first?.measurements.first?.figures == [] && bare.notes.contains { $0.contains("could not draw a figure") })
+        }
         #expect(after.screenings == [.init(updateID: update.id, state: "current", added: 0, revised: 0, gone: 0)])
 
         // The same approval again stores nothing twice.

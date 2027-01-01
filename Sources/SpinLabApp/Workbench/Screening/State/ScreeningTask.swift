@@ -78,19 +78,25 @@ extension ScreeningTaskRounds {
         )))
     }
 
-    /// The approved result as it is stored. `figures` are those SpinLab drew for it.
+    /// The approved result as it is stored. `figures` are those SpinLab drew for it, from the Datasets of the matching groups
+    /// only. A group that ended without a figure is said in the notes.
     func published(_ report: ScreeningRun.Report, figures: [ResearchFigure], measured: [ResearchDatasetRef]) -> ResearchScreening {
-        ResearchScreening(
+        var screening = ResearchScreening(
             task: task.label, question: task.question, conditions: report.conditions, comparedWithin: report.comparedWithin, rounds: rounds.map(\.shown),
             matches: report.matches.map { match in
                 .init(sampleUID: match.sampleUID, sample: match.sample, substrate: match.substrate, angles: match.angles, anglesRepeated: match.anglesRepeated,
-                      measurements: match.groups.filter { $0.verdict == .yes }.map { Self.measurement($0, figures: figures) })
+                      measurements: match.groups.filter { $0.verdict == .yes }.map { Self.measurement($0, figures: figures.filter { $0.sampleUID == match.sampleUID }) })
             },
             cannotJudge: report.cannotJudge.map { .init(sampleUID: $0.sampleUID, sample: $0.sample, because: $0.because) },
             nonMatches: report.nonMatches.count, notes: report.notes, measured: measured
         )
+        screening.notes += screening.matches.flatMap { match in
+            match.measurements.filter(\.figures.isEmpty).map { "SpinLab could not draw a figure of \(match.sample) at \($0.at); its numbers stand." }
+        }
+        return screening
     }
 
+    /// `figures` are those of the group's Sample. A figure belongs to the group whose sweeps it shows.
     private static func measurement(_ group: ScreeningSampleResult.Group, figures: [ResearchFigure]) -> ResearchScreening.Measurement {
         let (harmonics, rows) = ScreeningTable.rows(group)
         let datasets = Set(group.values.map(\.datasetID))
