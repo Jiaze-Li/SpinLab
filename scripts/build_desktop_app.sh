@@ -21,7 +21,7 @@ fi
 
 cd "${ROOT_DIR}"
 
-# Only Jack installs into /Applications, with his own command, which sets SPINLAB_OWNER_INSTALL and builds a clean,
+# The owner installer (including the local release updater) sets SPINLAB_OWNER_INSTALL and builds a clean,
 # up-to-date main checkout (#566). Any other branch checkout builds the isolated test bundle instead and never
 # touches the installed app. SPINLAB_INSTALL_GATE_PATH exists for the isolated script tests.
 INSTALL_GATE_PATH="${SPINLAB_INSTALL_GATE_PATH:-/Applications/${APP_BUNDLE_NAME}}"
@@ -29,7 +29,7 @@ if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && ( "${SPINLAB_OWNER_INSTA
   if [[ "${SPINLAB_OWNER_INSTALL:-}" == "1" ]]; then
     INSTALL_STATE="$("${BUILD_STATE}" install-checkout)"
   else
-    INSTALL_STATE="no: only Jack installs, with his own install command"
+    INSTALL_STATE="no: owner installer required"
   fi
   if [[ "${INSTALL_STATE}" != yes ]]; then
     # On main (or detached) the caller meant to install: a refusal is a failure, never a quiet success.
@@ -43,7 +43,7 @@ if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && ( "${SPINLAB_OWNER_INSTA
     echo "Building the isolated test bundle instead (see docs/architecture/ISOLATED_LAUNCH.md)..."
     mkdir -p "${ISOLATED_DIR}"
     "${ROOT_DIR}/scripts/gui_validation/build_test_bundle.sh" "${ISOLATED_DIR}"
-    echo "Isolated build only; the installed app is unchanged. Jack installs from main after the merge."
+    echo "Isolated build only; the installed app is unchanged. The owner-managed updater handles verified releases."
     exit 0
   fi
 fi

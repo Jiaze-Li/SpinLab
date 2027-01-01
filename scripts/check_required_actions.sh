@@ -89,11 +89,12 @@ esac
 signature="$(./scripts/app_build_state.sh signature "$app_path")"
 if [[ "$signature" == broken:* ]]; then
   echo "App signature: $signature"
+  echo "Signature repair required: report the damaged app to Jack. The updater verifies the installed signature."
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
   if [[ "$build_state" != "no: branch-unaffected" && "$current_branch" != "main" && "$current_branch" != "HEAD" ]]; then
     echo "Error: the installed app was changed after it was signed. Find out what wrote the file named above." >&2
-    echo "  If this branch or main still does that, fix it before the review. Then Jack installs the" >&2
-    echo "  app again from main. Run this check again after that." >&2
+    echo "  If this branch or main still does that, fix it before the review. Then have Jack repair the" >&2
+    echo "  installed app and repeat this check." >&2
     exit 1
   fi
 fi
@@ -105,8 +106,12 @@ fi
 if [[ "$requires_build" == true ]]; then
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
   if [[ "$current_branch" == "main" || "$current_branch" == "HEAD" ]]; then
-    # Never a command for an agent to run: the task ends here and says that the installation is still open.
-    echo "Pending for Jack: install the app with his own install command (agents never install)"
+    # A local build difference cannot prove that a release is queued or installed.
+    case "$signature" in
+      none:*) echo "App missing: owner setup required before automatic updates can run." ;;
+      broken:*) ;; # Reported above.
+      *) echo "Release installation: owner-managed updater checks verified releases automatically. Agents never install." ;;
+    esac
   else
     # Off main this makes the isolated build and installs nothing (#566).
     echo "Required: ./scripts/build_desktop_app.sh debug (isolated build only: this is not a clean main checkout, so nothing is installed)"
