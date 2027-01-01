@@ -67,10 +67,11 @@ SWIFTPM = {"test_mobile_browser_e2e.py", "test_mobile_note_e2e.py",
            "test_mobile_result_e2e.py"}
 
 
-def changed_files() -> list[str]:
+def changed_files(base: str | None = None) -> list[str]:
     def git(*args: str) -> str:
         return subprocess.check_output(["git", *args], text=True)
-    return git("diff", "--name-only", "--no-renames", git("merge-base", "origin/main", "HEAD").strip(), "HEAD").splitlines()
+    ref = base if base is not None else git("merge-base", "origin/main", "HEAD").strip()
+    return git("diff", "--name-only", "--no-renames", ref, "HEAD").splitlines()
 
 
 def needed_on_mac(changed: list[str]) -> list[str]:
@@ -234,6 +235,9 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--needs-mobile-e2e"]:
         print("true" if needed_mobile_e2e(changed_files()) else "false")
+        sys.exit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == "--needs-mobile-e2e" and sys.argv[2] == "--base":
+        print("true" if needed_mobile_e2e(changed_files(sys.argv[3])) else "false")
         sys.exit(0)
     if sys.argv[1:] == ["--spinlab-guarded"]:
         # Only this process may read them, never pytest or a runner that a test starts.

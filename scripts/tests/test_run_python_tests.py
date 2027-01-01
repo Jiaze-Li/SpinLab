@@ -164,6 +164,30 @@ def test_the_backend_lives_in_the_repo():
     assert not (mod.TESTS / "web_library_repo.py").exists()
 
 
+def test_needs_mobile_e2e_uses_explicit_base_without_origin_main(tmp_path):
+    script = Path(mod.__file__).resolve()
+    git = ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org"]
+    subprocess.run([*git, "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "notes.txt").write_text("base\n")
+    subprocess.run([*git, "add", "notes.txt"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-qm", "base"], cwd=tmp_path, check=True)
+    # Unrelated change
+    (tmp_path / "notes.txt").write_text("updated\n")
+    subprocess.run([*git, "add", "notes.txt"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-qm", "unrelated"], cwd=tmp_path, check=True)
+    res_false = subprocess.run([sys.executable, str(script), "--needs-mobile-e2e", "--base", "HEAD^1"],
+                               cwd=tmp_path, capture_output=True, text=True, check=True)
+    assert res_false.stdout.strip() == "false"
+    # Phone/backend change
+    (tmp_path / "Resources/WebLibraryBackend/functions/api").mkdir(parents=True)
+    (tmp_path / "Resources/WebLibraryBackend/functions/api/ops.js").write_text("// changed\n")
+    subprocess.run([*git, "add", "Resources/WebLibraryBackend/functions/api/ops.js"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-qm", "backend"], cwd=tmp_path, check=True)
+    res_true = subprocess.run([sys.executable, str(script), "--needs-mobile-e2e", "--base", "HEAD^1"],
+                              cwd=tmp_path, capture_output=True, text=True, check=True)
+    assert res_true.stdout.strip() == "true"
+
+
 def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     stand_ins(mod.TESTS)
