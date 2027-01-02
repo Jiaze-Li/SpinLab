@@ -345,6 +345,33 @@ try {
       const overflow = await run(`return document.documentElement.scrollWidth - window.innerWidth`);
       assert.ok(overflow <= 0, `horizontal overflow: ${overflow}px`);
     });
+    await check('simplified controls: 2 modes, Filter popover, + New sample menu, and >=14px typography', async () => {
+      const state = await run(`
+        const tabs = $$('#library-mode-tabs button').map(b => b.textContent.trim());
+        const hasCompare = Boolean($('[data-view="compare"]'));
+        const hasWorkspace = Boolean($('.workspace'));
+        const links = $$('#ov-new-sample-menu a').map(a => a.getAttribute('href'));
+        const minFont = Math.min(...$$('.ov-bar button, .ov-bar input, #ov-count, .ov-row-name, .ov-row-growth span, .ov-row-coverage')
+          .filter(el => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0)
+          .map(el => parseFloat(getComputedStyle(el).fontSize)));
+        $('#ov-new-sample-toggle').click();
+        const menuOpen = !$('#ov-new-sample-menu').hidden;
+        $('#ov-new-sample-toggle').click();
+        $('#ov-filters-toggle').click();
+        const filterOpen = !$('#ov-filters-panel').hidden;
+        const filterHasControls = Boolean($('#ov-filters-panel #ov-material') && $('#ov-filters-panel #ov-orientations') && $('#ov-filters-panel #ov-sort'));
+        $('#ov-filters-toggle').click();
+        return { tabs, hasCompare, hasWorkspace, links, minFont, menuOpen, filterOpen, filterHasControls };
+      `);
+      assert.deepEqual(state.tabs, ['List', 'Plots']);
+      assert.equal(state.hasCompare, false);
+      assert.equal(state.hasWorkspace, false);
+      assert.deepEqual(state.links, ['./new-sample.html', './growth.html']);
+      assert.equal(state.menuOpen, true);
+      assert.equal(state.filterOpen, true);
+      assert.equal(state.filterHasControls, true);
+      assert.ok(state.minFont >= 14, `expected >=14px font size, got ${state.minFont}px`);
+    });
     await check('multi-frequency switch avoids silent fallback when 0deg lacks 137 Hz and allows explicit device switch', async () => {
       await run(`$('.ov-card[data-uid="smp_freq"] .ov-toggle').click();`);
       await until(`$('.ov-card[data-uid="smp_freq"][data-open] [data-fig-id="ang-1"] svg')`, 'multi-freq ang-1 SVG');

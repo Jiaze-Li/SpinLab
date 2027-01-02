@@ -153,13 +153,15 @@ def test_validator_reports_override_in_exported_output(tmp_path: Path) -> None:
 
 
 def test_removed_compare_scripts_are_not_shipped_and_are_cleaned_up(tmp_path: Path) -> None:
-    assert "compare-overview.js" not in exporter.WEB_TEMPLATE_FILES
-    assert "compare-scope.js" not in exporter.WEB_TEMPLATE_FILES
+    for retired in ("compare-overview.js", "compare-scope.js", "compare.js", "compare.css", "compare-overview.css"):
+        assert retired not in exporter.WEB_TEMPLATE_FILES
     out = tmp_path / "public"
     out.mkdir()
-    (out / "compare-scope.js").write_text("old", encoding="utf-8")
+    for retired in ("compare-scope.js", "compare.js", "compare.css", "compare-overview.css"):
+        (out / retired).write_text("old", encoding="utf-8")
     exporter.clean_generated_output(out)
-    assert not (out / "compare-scope.js").exists()
+    for retired in ("compare-scope.js", "compare.js", "compare.css", "compare-overview.css"):
+        assert not (out / retired).exists()
 
 
 # --- asset versions and cache (AC-11) --------------------------------------------------------------
@@ -203,9 +205,13 @@ def test_asset_check_flags_unversioned_scripts_placeholder_and_missing_headers(t
 
 GOOD_RESULT = {
     "stage": "done", "errors": [],
-    "samples": {"cards": 9, "groupHeads": 2, "flatRows": 0, "syncHidden": False, "syncText": "Synced 11-16 08:00", "newSampleHref": "./new-sample.html"},
-    "compare": {"modeTabs": 3, "activeMode": "compare", "groupHeads": 0, "compareEmpty": 1},
-    "restored": {"activeMode": "samples", "groupHeads": 2, "flatRows": 0},
+    "samples": {
+        "cards": 9, "modeTabs": 2, "activeView": "list", "hasCompareTab": False, "hasWorkspace": False,
+        "scanBarHidden": True, "syncHidden": False, "syncText": "Synced 11-16 08:00",
+        "newSampleHref": "./new-sample.html", "growthHref": "./growth.html",
+    },
+    "plots": {"activeView": "scan", "scanBarHidden": False, "cards": 9},
+    "restored": {"activeView": "list", "scanBarHidden": True, "cards": 9},
 }
 
 
@@ -215,19 +221,27 @@ def test_page_check_evaluation_rules() -> None:
     empty = json.loads(json.dumps(good))
     empty["samples"]["cards"] = 0
     assert any("no sample card" in f for f in page_check.evaluate(empty))
-    flat = json.loads(json.dumps(good))
-    flat["samples"]["groupHeads"] = 0
-    flat["samples"]["flatRows"] = 5
-    assert any("group headers" in f for f in page_check.evaluate(flat))
+    with_compare = json.loads(json.dumps(good))
+    with_compare["samples"]["hasCompareTab"] = True
+    assert any("Compare tab" in f for f in page_check.evaluate(with_compare))
+    with_ws = json.loads(json.dumps(good))
+    with_ws["samples"]["hasWorkspace"] = True
+    assert any(".workspace" in f for f in page_check.evaluate(with_ws))
     no_sync = json.loads(json.dumps(good))
     no_sync["samples"]["syncHidden"] = True
     assert any("sync time" in f for f in page_check.evaluate(no_sync))
     no_new = json.loads(json.dumps(good))
     no_new["samples"]["newSampleHref"] = None
     assert any("New sample" in f for f in page_check.evaluate(no_new))
+    no_growth = json.loads(json.dumps(good))
+    no_growth["samples"]["growthHref"] = None
+    assert any("Add Layer / Edit" in f for f in page_check.evaluate(no_growth))
+    bad_plots = json.loads(json.dumps(good))
+    bad_plots["plots"]["scanBarHidden"] = True
+    assert any("Plots mode" in f for f in page_check.evaluate(bad_plots))
     stuck = json.loads(json.dumps(good))
-    stuck["restored"]["groupHeads"] = 0
-    assert any("restore" in f for f in page_check.evaluate(stuck))
+    stuck["restored"]["activeView"] = "scan"
+    assert any("restore List mode" in f for f in page_check.evaluate(stuck))
 
 
 def _library_dom(result: dict) -> str:
@@ -235,7 +249,7 @@ def _library_dom(result: dict) -> str:
 
 
 GOOD_PAGE = _library_dom(GOOD_RESULT)
-WRONG_PAGE = _library_dom({**GOOD_RESULT, "samples": {**GOOD_RESULT["samples"], "groupHeads": 0}})
+WRONG_PAGE = _library_dom({**GOOD_RESULT, "samples": {**GOOD_RESULT["samples"], "hasCompareTab": True}})
 TOPICS_PAGE = '<main id="topics-root" data-state="empty">'
 STUCK_TOPICS_PAGE = '<main id="topics-root" data-state="loading">'
 TOO_SLOW = subprocess.TimeoutExpired("chrome", 90)
@@ -245,7 +259,7 @@ TOO_SLOW = subprocess.TimeoutExpired("chrome", 90)
     ([TOO_SLOW, GOOD_PAGE, TOO_SLOW, TOPICS_PAGE], 0, "PASS"),  # one slow start per page is tried again
     ([TOO_SLOW, TOO_SLOW], 4, "NOT VERIFIED: Chrome did not finish the Library page in 2 tries of 90 s each (load average "),
     ([GOOD_PAGE, TOO_SLOW, TOO_SLOW], 4, "NOT VERIFIED: Chrome did not finish topics.html in 2 tries of 90 s each (load average "),
-    ([WRONG_PAGE, TOO_SLOW, TOO_SLOW], 1, "FAIL: sample list shows no prefix group headers"),  # slowness never hides a wrong page
+    ([WRONG_PAGE, TOO_SLOW, TOO_SLOW], 1, "FAIL: retired Compare tab is still present"),  # slowness never hides a wrong page
     ([GOOD_PAGE, STUCK_TOPICS_PAGE], 1, "FAIL: topics.html ended in state 'loading'"),  # a wrong page gets no second try
 ])
 def test_page_check_tells_a_slow_chrome_from_a_wrong_page(
@@ -292,7 +306,7 @@ def test_page_check_does_not_wait_for_a_program_chrome_left_running(tmp_path: Pa
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")
-def test_real_chrome_sees_grouped_list_sync_time_new_sample_and_compare(tmp_path: Path) -> None:
+def test_real_chrome_sees_list_plots_sync_time_and_new_sample_menu(tmp_path: Path) -> None:
     library = tmp_path / "lib"
     _make_library(library)
     out = tmp_path / "out"
@@ -305,19 +319,21 @@ def test_real_chrome_sees_grouped_list_sync_time_new_sample_and_compare(tmp_path
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.startswith("PASS")
     page = json.loads(dump.read_text(encoding="utf-8"))
-    assert page["samples"]["groupNames"] == ["PN", "LNO"] or sorted(page["samples"]["groupNames"]) == ["LNO", "PN"]
+    assert page["samples"]["cards"] > 0
+    assert page["samples"]["modeTabs"] == 2
+    assert page["samples"]["hasCompareTab"] is False
+    assert page["samples"]["hasWorkspace"] is False
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")
-def test_real_chrome_fails_when_a_script_breaks_the_grouped_list(tmp_path: Path) -> None:
+def test_real_chrome_fails_when_a_script_breaks_the_library_page(tmp_path: Path) -> None:
     library = tmp_path / "lib"
     _make_library(library)
     out = tmp_path / "out"
     _export(library, out)
-    # The exact failure PR 210 hit: a later script overwrites the list renderer with the old flat one.
-    (out / "compare.js").write_text(
-        (out / "compare.js").read_text(encoding="utf-8")
-        + '\nrenderSampleList = function () { els.sampleList.innerHTML = filteredSamples().map((s) => `<div class="sample-row">${s.id}</div>`).join(""); };\n',
+    (out / "overview.js").write_text(
+        (out / "overview.js").read_text(encoding="utf-8")
+        + '\nfeatures.push({ renderSampleList: (base) => { base(); const el = document.getElementById("ov-list"); if (el) el.innerHTML = ""; } });\n',
         encoding="utf-8",
     )
     result = subprocess.run(
@@ -384,8 +400,8 @@ def test_publish_script_runs_real_page_check_and_stops_before_git_when_it_fails(
     broken = tmp_path / "broken-root"
     for rel in ("scripts", "Resources/WebLibraryTemplate", "Sources/SpinLabApp/config"):
         shutil.copytree(ROOT / rel, broken / rel, ignore=shutil.ignore_patterns("__pycache__"))
-    app = broken / "Resources" / "WebLibraryTemplate" / "compare.js"
-    app.write_text(app.read_text(encoding="utf-8") + "\nfeatures.unshift({ renderSampleList: () => { els.sampleList.innerHTML = '<div class=\"sample-row\">x</div>'; } });\n", encoding="utf-8")
+    app = broken / "Resources" / "WebLibraryTemplate" / "overview.js"
+    app.write_text(app.read_text(encoding="utf-8") + '\nfeatures.push({ renderSampleList: (base) => { base(); const el = document.getElementById("ov-list"); if (el) el.innerHTML = ""; } });\n', encoding="utf-8")
     new_library = tmp_path / "lib2"
     _make_library(new_library)
     _write_json(new_library / "extra.json", {"changed": True})
