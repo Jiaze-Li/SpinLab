@@ -86,9 +86,23 @@ struct ResearchTopicCommandTests {
         let listed = try run(["list"], library: f.root, lease: f.lease)
         let list = try JSONDecoder().decode(ResearchTopicList.self, from: Data(try #require(listed.output).utf8))
         #expect(list.topics.map(\.id) == [result.topicID])
-        let shown = try run(["show", "--topic", try #require(result.topicID)], library: f.root, lease: f.lease)
-        let show = try JSONDecoder().decode(ResearchTopicShow.self, from: Data(try #require(shown.output).utf8))
+        // What is printed is where the topic stands; the whole topic goes to a file.
+        let whole = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Research_show_\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: whole) }
+        let (topicID, updateID) = (try #require(result.topicID), try #require(result.updateID))
+        let shown = try run(["show", "--topic", topicID, "--out", whole.path], library: f.root, lease: f.lease)
+        let show = try JSONDecoder().decode(ResearchTopicShow.self, from: Data(contentsOf: whole))
         #expect(show.updates.map(\.id) == [result.updateID] && show.datasets.allSatisfy { $0.state == "current" })
+        let brief = try JSONDecoder().decode(ResearchTopicBrief.self, from: Data(try #require(shown.output).utf8))
+        let week1 = f.week1()
+        #expect(brief.updates.map(\.id) == [updateID] && brief.datasetsChanged.isEmpty && brief.datasetsCurrent > 0 && brief.library == f.root.path)
+        #expect(brief.standing.known.map(\.ref) == ["\(updateID)/c1"] && brief.standing.known.first?.text == week1.claims.first { $0.id == "c1" }?.text)
+        #expect(brief.standing.next == week1.synthesis.next && shown.output?.contains("fig_1") == false)
+        let one = try run(["show", "--topic", topicID, "--update", updateID], library: f.root, lease: f.lease)
+        let update = try JSONDecoder().decode(ResearchUpdateBrief.self, from: Data(try #require(one.output).utf8))
+        #expect(update.update.claims == show.updates[0].claims && update.update.evidence.map(\.value) == show.updates[0].evidence.map(\.value))
+        #expect(update.figures == show.updates[0].figures.count && update.update.figures.isEmpty && !show.updates[0].figures.isEmpty)
+        #expect(throws: AppError.self) { _ = try run(["show", "--topic", topicID, "--update", "upd_nope"], library: f.root, lease: f.lease) }
 
         // Strict words: nothing is guessed or ignored.
         #expect(throws: AppError.self) { _ = try run(["save"], library: f.root, lease: f.lease) }

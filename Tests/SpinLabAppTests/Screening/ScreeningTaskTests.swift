@@ -42,9 +42,16 @@ struct ScreeningTaskTests {
             return try InboxAgentCommandLine.run(command: "topics", arguments: ["SpinLab", "--inbox-agent", "topics"] + words + ["--library", root.path], environment: environment)
         }
 
-        func screen(_ conditions: String, reason: String? = nil, task: String = "A") throws -> ResearchScreenRound {
-            let out = try run(["screen", "--topic", topicID, "--task", task, "--where", conditions] + (reason.map { ["--reason", $0] } ?? []))
-            return try JSONDecoder().decode(ResearchScreenRound.self, from: Data(try #require(out.output).utf8))
+        func screen(_ conditions: String, reason: String? = nil, task: String = "A") throws -> ResearchScreenRound<ScreeningSummary> {
+            try whole(["--task", task, "--where", conditions] + (reason.map { ["--reason", $0] } ?? [])).list
+        }
+
+        /// The whole list, which the command writes to `--out`, and the page it prints.
+        func whole(_ words: [String]) throws -> (list: ResearchScreenRound<ScreeningSummary>, shown: ResearchScreenRound<ScreeningDigest>) {
+            let file = w.scratch.appending(path: "screen.json")
+            let out = try run(["screen", "--topic", topicID] + words + ["--out", file.path])
+            return (try JSONDecoder().decode(ResearchScreenRound<ScreeningSummary>.self, from: Data(contentsOf: file)),
+                    try JSONDecoder().decode(ResearchScreenRound<ScreeningDigest>.self, from: Data(try #require(out.output).utf8)))
         }
 
         func approve() throws -> ResearchSubmitResult {
@@ -141,12 +148,9 @@ struct ScreeningTaskTests {
         }
         func tasks() throws -> [ResearchScreeningTask]? {
             let out = try w.run(["show", "--topic", w.topicID])
-            return try JSONDecoder().decode(ResearchTopicShow.self, from: Data(try #require(out.output).utf8)).screeningTasks
+            return try JSONDecoder().decode(ResearchTopicBrief.self, from: Data(try #require(out.output).utf8)).screeningTasks
         }
-        func screen(_ words: [String] = []) throws -> ResearchScreenRound {
-            let out = try w.run(["screen", "--topic", w.topicID, "--task", "A"] + words)
-            return try JSONDecoder().decode(ResearchScreenRound.self, from: Data(try #require(out.output).utf8))
-        }
+        func screen(_ words: [String] = []) throws -> ResearchScreenRound<ScreeningSummary> { try w.whole(["--task", "A"] + words).list }
         #expect(try tasks() == nil, "a task that names no topic is given to none")
         #expect(throws: (any Error).self, "no rule and no conditions") { try screen() }
 
@@ -185,7 +189,7 @@ struct ScreeningTaskTests {
         for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.lastPathComponent.hasPrefix("5-") {
             try Data("edited".utf8).write(to: file)
         }
-        let shown = try JSONDecoder().decode(ResearchTopicShow.self, from: Data(try #require(w.run(["show", "--topic", w.topicID]).output).utf8))
+        let shown = try JSONDecoder().decode(ResearchTopicBrief.self, from: Data(try #require(w.run(["show", "--topic", w.topicID]).output).utf8))
         #expect(shown.updates.count == 3 && shown.screeningTasks == nil && shown.screeningTasksUnread != nil)
     }
 
@@ -220,6 +224,41 @@ struct ScreeningTaskTests {
         let again = try w.submit(draft)
         #expect(again.save?.state == "alreadyStored" && again.updateID == result.updateID && again.screeningUpdateID == result.screeningUpdateID, "\(again)")
         #expect(try w.show().updates.count == 3)
+    }
+
+    @Test("What is shown names the changes since the published result, and the numbers of one Sample without screening again")
+    func changesAndDetail() throws {
+        let w = try World.make(); defer { w.w.cleanup() }
+        #expect(throws: (any Error).self, "nothing was shown yet") { try w.run(["screen", "--topic", w.topicID, "--task", "A", "--detail", w.w.e.s.uidA]) }
+        let first = try w.whole(["--task", "A", "--where", "flat(1w) and varies(3w)"])
+        #expect(first.shown.changes == nil && first.shown.result.run == nil && first.shown.result.page == nil && first.shown.result.matches.count == 1)
+        #expect(first.list.changes == nil && first.list.result.matches.count == 1)
+        let published = try #require(try w.approve().updateID)
+
+        // The same again; then other data: a repeat of 30° that makes 1ω differ, and Sample B, which is a match now.
+        let same = try #require(try w.whole(["--task", "A", "--where", "flat(1w) and varies(3w)"]).shown.changes)
+        #expect(same.since == published && same.stayed == 1 && same.added.isEmpty && same.gone.isEmpty && same.otherNumbers.isEmpty && same.datasetsAdded == 0 && same.conditionsThen == nil)
+        for (salt, device, factor) in [(21, "0deg", 1.0), (22, "30deg", 0.5)] {
+            _ = try T().add(w.w.e, device: device, csv: ScreeningRunTests.thirdScaled(T.csv(salt: salt), by: factor), sampleUID: w.w.e.s.uidB)
+        }
+        _ = try T().add(w.w.e, device: "30deg", csv: ScreeningRunTests.thirdScaled(T.csv(salt: 23), by: 0.9))
+        let later = try w.whole(["--task", "A", "--where", "flat(1w) and varies(3w)", "--reason", "new data"])
+        let changes = try #require(later.shown.changes)
+        #expect(changes.added.count == 1 && changes.stayed == 1 && changes.gone.isEmpty && changes.otherNumbers.count == 1 && changes.datasetsAdded == 3, "\(changes)")
+        #expect(later.list.changes == changes)
+        let strict = try #require(try w.whole(["--task", "A", "--where", "flat(1w) and varies(3w, 90%)", "--reason", "stricter"]).shown.changes)
+        #expect(strict.gone.count == 1 && strict.gone[0].contains("no now") && strict.added.isEmpty && strict.conditionsThen != nil, "\(strict)")
+
+        let rounds = try ScreeningTaskStore(runs: ScreeningStore(folder: w.w.scratch.appending(path: "screenings", directoryHint: .isDirectory)))
+            .load(topicID: w.topicID, task: .init(label: "A", question: Self.asked))
+        let out = try w.run(["screen", "--topic", w.topicID, "--task", "A", "--detail", w.w.e.s.uidA, "--temperature", "30"])
+        let detail = try JSONDecoder().decode(ScreeningDetail.self, from: Data(try #require(out.output).utf8))
+        #expect(detail.run == nil && detail.samples.map(\.sampleUID) == [w.w.e.s.uidA] && detail.samples[0].conditions[0].datasets.count == 4)
+        #expect(try ScreeningTaskStore(runs: ScreeningStore(folder: w.w.scratch.appending(path: "screenings", directoryHint: .isDirectory)))
+            .load(topicID: w.topicID, task: .init(label: "A", question: Self.asked)) == rounds, "looking is no round")
+        for words in [["--detail", "PN999"], ["--detail", w.w.e.s.uidA, "--where", "varies(3w)"], ["--temperature", "30"]] {
+            #expect(throws: (any Error).self, "\(words)") { try w.run(["screen", "--topic", w.topicID, "--task", "A"] + words) }
+        }
     }
 
     @Test("Figures of a run that are no longer as SpinLab drew them are drawn again, never published")

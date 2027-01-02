@@ -39,6 +39,10 @@ struct ResearchSubmitResult: Codable, Equatable {
         var topicCreated = false
         var filesWritten = 0
         var problems: [String] = []
+        /// Items taken over from the update before that nobody looked at again; the update marks them so.
+        var carriedOver: [String]? = nil
+        /// Items of the update before that are nowhere in this one.
+        var leftOut: [String]? = nil
     }
 
     var schema = "spinlab.research-submit/v1"
@@ -57,6 +61,8 @@ struct ResearchSubmitResult: Codable, Equatable {
     /// What the calculation of this run came to, apart from `state`, which only says where the update is: `notRun` (nothing
     /// was selected), `done`, `partial` (an input could not be read), `nothingToDraw` or `failed`.
     var analysis = "notRun"
+    /// Where the selection came from: `given` with the command, `evidence` (the Samples the draft names) or nil without one.
+    var selection: String? = nil
     var figures: Figures?
     var inputs: Inputs?
     var coverage: Coverage?
@@ -73,6 +79,8 @@ struct ResearchSubmitResult: Codable, Equatable {
     var retryable: Bool?
     /// What can be done next, in words an agent can pass on.
     var next: [String] = []
+    /// How long each step of this run took: `screening`, `figures`, `save`, `publish`.
+    var stepSeconds: [String: Double]? = nil
 
     struct EvidenceWithoutFigure: Codable, Equatable {
         var evidenceID: String
@@ -110,7 +118,7 @@ enum ResearchSubmitCommand {
         func ids(_ name: String) -> [String] {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
-        let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
+        var selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
         let request = try ThreeOmegaStandardFigureRun.parseRequest(views: words["--views"], with: words["--with"], offset: words["--offset"])
         let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics submit", words: words, writes: true, environment: environment)
         let given = try words["--draft"].map(InboxAgentCommandLine.readDraft)
@@ -120,6 +128,7 @@ enum ResearchSubmitCommand {
         try InboxAgentCommandLine.removeEarlierResult(at: output)
 
         var result = ResearchSubmitResult(state: "notSaved", step: "figures")
+        result.selection = selection.isEmpty ? nil : "given"
         var figuresFolder: URL?
         let work = FileManager.default.temporaryDirectory.appending(path: "spinlab-research-submit-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -132,30 +141,44 @@ enum ResearchSubmitCommand {
                 return try send(.init(state: "refused", topicID: given.topic.id, problems: problems), keptLocal: false, result: result, service: service, environment: environment, output: output)
             }
         }
+        // The evidence names its Samples, so they need not be listed again. A draft without evidence stays judgement only, and one
+        // that `topics save` stored before is that update: only its sending is finished.
+        if selection.isEmpty, let given, !given.evidence.isEmpty, try !service.savedWithoutFigures(given) {
+            selection.sampleUIDs = Set(given.evidence.map(\.sampleUID)).sorted()
+            result.selection = "evidence"
+        }
         // The screening and the figures can take minutes, so first whether the app that has the Library open would take the update.
         if let reason = try appObstacle(libraryRoot: libraryRoot, environment: environment) {
             return try send(.init(state: "noAnswer", topicID: given?.topic.id ?? words["--topic"], problems: [reason]), keptLocal: false, result: result, service: service, environment: environment, output: output)
         }
+        let progress = AgentProgress(
+            steps(approving: words["--approve"] != nil, drawing: given != nil && !selection.isEmpty), write: environment.progress
+        )
         var approval: ResearchScreenCommand.Approval?
         if let label = words["--approve"] {
             guard let topicID = given?.topic.id ?? words["--topic"] else { throw misused("--approve needs the topic: topic.id in the draft, or --topic <id> without one") }
+            progress.begin("screening")
             approval = try ResearchScreenCommand.approval(
-                of: label, topicID: topicID, service: service, environment: environment, work: work.appending(path: "screening-run", directoryHint: .isDirectory)
+                of: label, topicID: topicID, service: service, environment: environment, work: work.appending(path: "screening-run", directoryHint: .isDirectory),
+                counting: progress.count
             )
         }
         guard var draft = given else {
             guard let approval else { throw misused("topics submit needs --draft <draft.json>, --approve <label> or both") }
             result.analysis = approval.analysis
+            progress.begin("save")
             let saved = try saveAlone(approval, service: service, environment: environment)
-            return try send(saved, keptLocal: false, result: result, service: service, environment: environment, output: output)
+            return try send(saved, keptLocal: false, result: result, service: service, environment: environment, progress: progress, output: output)
         }
 
         // 1. Figures and coverage. Without a selection the update is judgement only: nothing is analysed for the agent.
         if !selection.isEmpty {
+            progress.begin("figures")
             do {
                 let drawn = try drawFigures(
                     selection: selection, request: request, parameters: ["views": words["--views"] ?? "default", "with": words["--with"] ?? "none", "offset": words["--offset"] ?? "default"],
-                    libraryRoot: libraryRoot, service: service, into: work.appending(path: "figures-run", directoryHint: .isDirectory)
+                    libraryRoot: libraryRoot, service: service, into: work.appending(path: "figures-run", directoryHint: .isDirectory),
+                    counting: progress.count
                 )
                 let (set, report, folder) = (drawn.set, drawn.report, drawn.folder)
                 draft.evidence = attachingFigures(to: draft.evidence, from: set.figures)
@@ -181,12 +204,20 @@ enum ResearchSubmitCommand {
         }
 
         // 2. Save: directly, or through the app that holds the Library. 3. Send.
+        progress.begin("save")
         let saved = try InboxAgentCommandLine.saveResearch(
             draft: draft, figures: figuresFolder, screening: approval?.toSave, libraryRoot: libraryRoot, service: service, environment: environment
         )
         try approval?.markPublished(saved.screeningUpdateID)
         result.screeningUpdateID = saved.screeningUpdateID ?? approval?.published
-        return try send(saved, keptLocal: draft.localOnly == true, result: result, service: service, environment: environment, output: output)
+        return try send(saved, keptLocal: draft.localOnly == true, result: result, service: service, environment: environment, progress: progress, output: output)
+    }
+
+    private static func steps(approving: Bool, drawing: Bool) -> [AgentProgress.Step] {
+        var steps: [AgentProgress.Step] = []
+        if approving { steps.append(.init(key: "screening", text: "正在核对筛选结果")) }
+        if drawing { steps.append(.init(key: "figures", text: "正在画图")) }
+        return steps + [AgentProgress.Step(key: "save", text: "正在保存"), AgentProgress.Step(key: "publish", text: "正在发布并检查网页")]
     }
 
     /// Asked before anything is calculated: why the app that has this Library open would not save the result; nil when nothing
@@ -219,23 +250,26 @@ enum ResearchSubmitCommand {
     /// The end of every command that saved an update: reports the save and sends the topic when an authorization matches.
     static func send(
         _ saved: ResearchSaveResult, keptLocal: Bool, result started: ResearchSubmitResult, service: ResearchTopicService,
-        environment: InboxAgentCommandLine.Environment, output: URL?
+        environment: InboxAgentCommandLine.Environment, progress: AgentProgress? = nil, output: URL?
     ) throws -> (output: String?, exitCode: Int32) {
         let libraryRoot = service.rootURL
         var result = started
         result.step = "save"
         result.save = .init(
-            state: saved.state, writer: saved.writer, topicCreated: saved.topicCreated, filesWritten: saved.written.count, problems: saved.problems
+            state: saved.state, writer: saved.writer, topicCreated: saved.topicCreated, filesWritten: saved.written.count, problems: saved.problems,
+            carriedOver: saved.carriedOver, leftOut: saved.leftOut
         )
         result.topicID = saved.topicID
         result.updateID = saved.updateID
         guard ["saved", "alreadyStored"].contains(saved.state), let topicID = saved.topicID else {
             result.reason = saved.problems.first ?? "The update was not saved (\(saved.state))."
+            result.stepSeconds = progress?.finish()
             return try finish(result, output: output)
         }
 
         // Sync when eligible: if the open app saved it, observe the app's sync; otherwise run the one coordinator here.
         result.step = "publish"
+        progress?.begin("publish")
         let syncStore = InboxAgentCommandLine.syncStore(environment)
         var published: ResearchPublishResult
         if saved.writer == "app" {
@@ -272,6 +306,7 @@ enum ResearchSubmitCommand {
                 publisher: InboxAgentCommandLine.topicPublisher(library: libraryRoot, service: service, environment: environment)
             )
         }
+        result.stepSeconds = progress?.finish()
         result.publish = published
         result.pageReadable = published.pageReadable ?? "notVerified"
         result.syncState = published.syncState ?? ResearchTopicPublisher.syncState(for: published.state, pageReadable: result.pageReadable)
@@ -306,6 +341,9 @@ enum ResearchSubmitCommand {
                 }
             }
         default: break
+        }
+        if let leftOut = saved.leftOut, !leftOut.isEmpty {
+            result.next.append("The update before held items this one does not name (`save.leftOut`). If that was not meant, save a correction that carries them.")
         }
         if let link = published.topicLink, let updateID = saved.updateID {
             result.topicLink = link
@@ -402,10 +440,10 @@ enum ResearchSubmitCommand {
     /// (tool, method, parameters, hashes and seal). The one place that makes a figure folder the save step accepts.
     static func drawFigures(
         selection: ThreeOmegaReadOnlyAnalysis.Selection, request: ThreeOmegaStandardFigureSet.Request, parameters: [String: String],
-        libraryRoot: URL, service: ResearchTopicService, into folder: URL
+        libraryRoot: URL, service: ResearchTopicService, into folder: URL, counting: ((Int, Int) -> Void)? = nil
     ) throws -> (set: ResearchFigureSet, report: ThreeOmegaStandardFigureContract.Report, folder: URL) {
         let report = try ThreeOmegaStandardFigureRun.run(
-            selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder
+            selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder, counting: counting
         )
         return (try seal(folder, parameters: parameters, keyURL: service.figureSealKeyURL), report, folder)
     }

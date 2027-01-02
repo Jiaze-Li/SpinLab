@@ -134,6 +134,16 @@ struct ScoreHigherConditionTests {
         #expect(ScreeningEngine.ordered([low, high]).map(\.score) == [88, 12])
     }
 
+    @Test("The reason is plain text, the same each time, with and without a closed loop")
+    func reasonIsPlainText() throws {
+        let closed = group(flatOne + [loop(3, 0, 2.0), loop(3, 30, 1.0)]), open = group(flatOne + [loop(3, 0, nil, wa: 2.0), loop(3, 30, nil, wa: 1.0)])
+        let (first, again) = (try judge([closed]), try judge([closed]))
+        let text = try #require(first.because.first)
+        #expect(text.hasSuffix("SNR 200.0)"), "\(text)")
+        #expect(try #require(try judge([open]).because.first).hasSuffix("SNR 200.0, open/no HFE)"))
+        #expect(text.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) } && again.because == first.because)
+    }
+
     // MARK: 3-way structural partition
 
     @Test("Samples with zero or one readable angle enter notMultiAngle and never cannotJudge")

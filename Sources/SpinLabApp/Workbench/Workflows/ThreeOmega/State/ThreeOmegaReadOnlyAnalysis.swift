@@ -246,15 +246,19 @@ enum ThreeOmegaReadOnlyAnalysis {
         var others: [OtherMeasurement] = []
     }
 
-    static func run(selection: Selection, rootURL: URL, service: LibraryAssetService) throws -> Report {
+    /// `counting` is told after every Dataset how many of them are read.
+    static func run(
+        selection: Selection, rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil
+    ) throws -> Report {
         let started = Date()
         let plan = try plan(selection: selection, rootURL: rootURL, service: service)
         var inputs = plan.settled
         var sweeps: [Sweep] = []
         var results: [String: [(Sweep, ThreeOmegaFieldSweepResult)]] = [:]
         let resolver = ThreeOmegaWorkspaceStore.libraryResolver(rootPath: rootURL.path)
-        for entry in plan.entries {
+        for (index, entry) in plan.entries.enumerated() {
             let analyzed = analyze(entry, rootURL: rootURL, service: service, resolver: resolver)
+            counting?(index + 1, plan.entries.count)
             inputs.append(analyzed.input)
             for pair in analyzed.sweeps {
                 sweeps.append(pair.0)

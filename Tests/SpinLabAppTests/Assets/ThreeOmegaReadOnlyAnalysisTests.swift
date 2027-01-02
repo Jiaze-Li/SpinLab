@@ -213,14 +213,51 @@ struct ThreeOmegaReadOnlyAnalysisTests {
         #expect(hfe.comparableGroups.isEmpty && !hfe.missingFits.isEmpty && hfe.noComparisonReason != nil)
     }
 
+    @Test("A large Library is listed on a page, with what a topic has not seen; a broad question names how many there are")
+    func listOfManyDatasets() throws {
+        let rows = (0..<770).map { n in
+            A.ListedDataset(
+                datasetID: "ds_\(n)", sourceID: "src_\(n)", sampleUID: "smp_\(n / 8)", sample: "PN\(100 + n / 8)", batchID: "PN\(100 + n / 40)", substrate: "STO (111)",
+                fileName: "PPMS_\(n).csv", measuredAt: String(format: "2026-%02d-10T00:00:00Z", 1 + n / 80), conditions: ["temperature": n % 2 == 0 ? "30 K" : "70 K", "current": "2 mA"]
+            )
+        }
+        let listing = A.Listing(datasets: rows, sourcesWithoutDataset: [], otherDatasets: 0, otherByType: [:])
+        let new = ThreeOmegaListingDigest.NewToTopic(topicID: "top_1", latestUpdateID: "upd_1", known: Set(rows.dropLast(3).map(\.datasetID)), listing: listing)
+        let digest = ThreeOmegaListingDigest(listing, newToTopic: new, more: "")
+        let (short, long) = (try ScreeningRun.encode(digest).count, try ScreeningRun.encode(listing).count)
+        #expect(digest.datasets == 770 && digest.samples == 97 && digest.batches.count == 20 && short * 20 < long, "\(short) of \(long) bytes")
+        #expect(digest.batches[0].hasPrefix("PN118 |") && digest.batches[0].hasSuffix("| measured 2026-10-10 | 30, 70 K"), "the newest measurement first: \(digest.batches)")
+        #expect(digest.newToTopic?.datasets == 3 && digest.newToTopic?.samples == ["PN196: 2 (ds_768, ds_769)", "PN195: 1 (ds_767)"].sorted(), "\(String(describing: digest.newToTopic))")
+        let many = ThreeOmegaListedRows(rows.map { .init(datasetID: $0.datasetID, sample: $0.sample, sampleUID: $0.sampleUID, fileName: $0.fileName, conditions: $0.conditions) }, sources: [])
+        #expect(many.found == 770 && many.datasets.count == ThreeOmegaListedRows.limit && many.more != nil)
+    }
+
     @Test("The command lists, analyses only what is named, and reports a Library it cannot read as an error, not as empty")
     func commandLine() throws {
         let e = try R.env(); defer { R.P.cleanup(e) }
         let a = try add(e, device: "0deg", csv: Self.csv())
         let before = try snapshot(e.root)
 
-        let listed = try cli(["list"], library: e.root)
-        #expect(listed.exitCode == 0 && listed.output?.contains(a.dataset) == true)
+        // The whole Library is one line for each Batch; every Dataset stands in the file.
+        let file = FileManager.default.temporaryDirectory.appending(path: "list-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let listed = try cli(["list", "--out", file.path], library: e.root)
+        let digest = try JSONDecoder().decode(ThreeOmegaListingDigest.self, from: Data(try #require(listed.output).utf8))
+        #expect(listed.exitCode == 0 && digest.datasets == 1 && digest.samples == 1 && digest.batches.count == 1 && digest.batches[0].contains("1 Datasets") && digest.batches[0].contains("30 K"), "\(digest)")
+        #expect(listed.output?.contains(a.dataset) == false)
+        let whole = try JSONDecoder().decode(A.Listing.self, from: Data(contentsOf: file))
+        #expect(whole == (try A.list(rootURL: e.root, service: e.service)) && whole.datasets.map(\.datasetID) == [a.dataset])
+        // A few of them are asked for by Sample, Batch, temperature and harmonic.
+        func rows(_ words: [String]) throws -> ThreeOmegaListedRows {
+            try JSONDecoder().decode(ThreeOmegaListedRows.self, from: Data(try #require(cli(["list"] + words, library: e.root).output).utf8))
+        }
+        let one = try rows(["--sample", whole.datasets[0].sample.lowercased(), "--temperature", "30", "--harmonic", "3"])
+        #expect(one.found == 1 && one.datasets.map(\.datasetID) == [a.dataset] && one.datasets[0].harmonics == [1, 2, 3], "\(one)")
+        #expect(try rows(["--sample", whole.datasets[0].batchID]).found == 1)
+        #expect(try rows(["--temperature", "70"]).found == 0 && rows(["--sample", "PN999"]).found == 0 && rows(["--temperature", "30", "--harmonic", "5"]).found == 0)
+        #expect(throws: (any Error).self, "every Dataset would be read") { try cli(["list", "--harmonic", "3"], library: e.root) }
+        #expect(throws: (any Error).self) { try cli(["list", "--temperature", "warm"], library: e.root) }
+        #expect(throws: (any Error).self) { try cli(["list", "--topic", "top_nope"], library: e.root) }
         let ran = try cli(["run", "--dataset", a.dataset], library: e.root)
         #expect(ran.exitCode == 0)
         let report = try JSONDecoder().decode(A.Report.self, from: Data(try #require(ran.output).utf8))

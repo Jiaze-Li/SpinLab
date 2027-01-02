@@ -272,7 +272,8 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
       return { status: 'notReadable', reason: `page returned HTTP ${mainDocStatus}`, failedAssets, failedFigures };
     }
     if (!info || info.__error || ['', 'loading'].includes(info.state) && info.hasRoot) {
-      const slow = unfinished();
+      // A script the site answered with an error stays missing, whatever else is still on its way.
+      const slow = failedAssets.some((asset) => asset.status) && !unreachable ? null : unfinished();
       if (slow) return slow;
     }
     if (!info || info.__error) {
