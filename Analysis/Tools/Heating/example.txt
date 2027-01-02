@@ -12,7 +12,7 @@ heating · device a · current 0.002 A
 前提：1ω 和 3ω 在同一个标度上，3ω 取的是和电流同相的分量，符号没有接反
 能分清发热和别的来源的数据：同一个器件的纵向 1ω 和 3ω，或者改变频率的 3ω（发热随频率升高变小）
 方法：R3 = -½ ΔT dR1/dT（Furuta et al., Phys. Rev. B 110, 174402 (2024), Eq. 9，doi:10.1103/PhysRevB.110.174402）
-heating 版本 1
+heating 版本 2
 
 heating · device b · current 0.002 A
 发热最多能解释 3ω 的 94%，剩下最多的在 10–30 K：测到 0.122 mΩ，剩 0.0552 mΩ
@@ -28,7 +28,7 @@ heating · device b · current 0.002 A
 前提：1ω 和 3ω 在同一个标度上，3ω 取的是和电流同相的分量，符号没有接反
 能分清发热和别的来源的数据：同一个器件的纵向 1ω 和 3ω，或者改变频率的 3ω（发热随频率升高变小）
 方法：R3 = -½ ΔT dR1/dT（Furuta et al., Phys. Rev. B 110, 174402 (2024), Eq. 9，doi:10.1103/PhysRevB.110.174402）
-heating 版本 1
+heating 版本 2
 
 heating · device c · current 0.002 A
 发热能解释 3ω 的 99% 以上，剩下最多的在 70–90 K：测到 0.0622 mΩ，剩 0.00258 mΩ
@@ -43,4 +43,4 @@ heating · device c · current 0.002 A
 前提：1ω 和 3ω 在同一个标度上，3ω 取的是和电流同相的分量，符号没有接反
 没有检查的：纵向 3ω 本身有没有别的来源
 方法：R3 = -½ ΔT dR1/dT（Furuta et al., Phys. Rev. B 110, 174402 (2024), Eq. 9，doi:10.1103/PhysRevB.110.174402）
-heating 版本 1
+heating 版本 2

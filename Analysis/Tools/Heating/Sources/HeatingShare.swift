@@ -4,6 +4,8 @@ import AnalysisFramework
 struct Heating {
     let steps: [HeatingStep]
     let unpaired: [Double]
+    /// Harmonics that were recorded as well and are not used.
+    let others: [Double]
     /// ΔT of each step follows from the longitudinal 3ω; otherwise one ΔT is fitted to all.
     let predicted: Bool
     /// The size of the 2ω temperature oscillation: of all steps, or the largest predicted one.
@@ -18,7 +20,7 @@ struct Heating {
     let share: Double
 
     init(_ curve: HeatingCurve) throws {
-        (steps, unpaired) = (curve.steps, curve.unpaired)
+        (steps, unpaired, others) = (curve.steps, curve.unpaired, curve.others)
         let measured = steps.map(\.third), slopes = steps.map(\.slope)
         let total = Self.square(measured), steep = Self.square(slopes)
         guard total > 0 else { throw AnalysisRefusal("Every 3ω value is 0, so there is nothing to explain") }
@@ -89,6 +91,7 @@ struct Heating {
         words.append("前提：1ω 和 3ω 在同一个标度上，3ω 取的是和电流同相的分量，符号没有接反")
         if steps.count < 4 { words.append("只有 \(steps.count + 1) 个温度，能拟合上也说明不了多少") }
         if !unpaired.isEmpty { words.append("这些温度缺 1ω 或 3ω，没有用：\(unpaired.map { "\(significant($0)) K" }.joined(separator: "、"))") }
+        if !others.isEmpty { words.append("表里还有 \(others.map(HeatingCurve.name).joined(separator: "、"))，没有用到：这里只算发热给 3ω 的部分，只要 1ω 和 3ω") }
         words.append(predicted ? "没有检查的：纵向 3ω 本身有没有别的来源" : unused != nil ? "能分清发热和别的来源的数据：每个温度都有、符号核对过的纵向 1ω 和 3ω，或者改变频率的 3ω（发热随频率升高变小）" : "能分清发热和别的来源的数据：同一个器件的纵向 1ω 和 3ω，或者改变频率的 3ω（发热随频率升高变小）")
         return words
     }

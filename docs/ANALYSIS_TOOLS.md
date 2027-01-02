@@ -6,7 +6,7 @@ When an AI agent uses a SpinLab analysis, which data it feeds it and how it repo
 
 ## Use
 
-**For a Sample or a topic, one command does it:** `tool <name> --sample <name, uid or batch>` or `--topic <id>`, where needed with `--harmonic`, `--temperature` or `--method WA`. SpinLab reads the values, keeps apart what was measured differently (temperature, current and frequency by the tolerances of the sample comparison; a current or frequency is the same one at every temperature of the Sample), and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
+**For a Sample or a topic, one command does it:** `tool <name> --sample <name, uid or batch>` or `--topic <id>`, where needed with `--by <parameter>` (for analyses that compare Samples across a growth parameter or variable, such as `tool compare --sample … --by frontEnergy`), `--harmonic`, `--temperature` or `--method WA`. SpinLab reads the values, keeps apart what was measured differently (temperature, current and frequency by the tolerances of the sample comparison; a current or frequency is the same one at every temperature of the Sample), and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
 
 **When somebody asks whether the data of a Sample can be trusted**, run every analysis whose title begins with 数据体检 and read their reports together: each looks for one fault and knows nothing of the others, so one that finds nothing does not clear the data. They read whole sweeps as they were measured, give numbers and draw no line. Which sweeps are set aside is your judgement or the researcher's, and is said with its reason; no data is changed or deleted.
 
@@ -39,14 +39,6 @@ The first part is the answer of the analysis and nothing else. The second is you
 - a crystal symmetry, point group, space group or inversion from a curve: the curve has the symmetry, the crystal may have another one;
 - a mirror plane because one fold order has mirror axes;
 - that a suspect is a bad measurement: it is suspected until it is repeated or the same device shows it in another temperature or harmonic.
-
-## Compare
-
-**For Samples or a topic:** `SpinLab --inbox-agent analyze compare --sample <name, uid or batch,…> | --topic <id> --by <variable>` (e.g. `frontEnergy`, `oxygenPressure`, `temperature`), optionally with `--harmonic`, `--method HFE|WA`, `--quantity R_AHE|Hc`, `--temperature <K>`, `--device <name>`, and `--figures <folder>`. SpinLab verifies comparability (same substrate, harmonic, excitation current and frequency, and temperature when comparing a growth variable), computes deterministic group summaries, pairwise differences and trends with a stable `cmp-…` id, and lists what was excluded in `leftOut`.
-
-**For values outside the Library:** use `--in <compare.json>` or re-check a kept result with `--result <cmp-id>`. Publish a Library-backed result through `toolResults` or `topics submit --tool-result <cmp-…> --topic <id>`; SpinLab recalculates it and verifies every point against its Dataset before showing it under `SpinLab Computed` in the Research `Analyses` tab.
-
-It is the one calculation that is not in `Analysis/` yet ([#1175](https://github.com/Jiaze-Li/SpinLab/issues/1175)): it has its own input and command, and the same way out as every analysis.
 
 ## Adding a Tool
 

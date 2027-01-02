@@ -41,17 +41,49 @@ It cannot tell a bad contact from a current source at its limit, nor these from 
 from a 3ω of the film itself that does not change with the field. A small D says nothing about noise, a wrong scale of 1ω or swapped leads.
 ```
 
+## compare
+
+```
+compare (对比), version 1
+answers: 按生长参数或条件对比多个样品的趋势、组间差异与范围重叠；compare samples or conditions across a controlled growth parameter or variable
+example: 不同激光能量（或氧气压）下，这几个样品的 3ω R_AHE 怎么变化？
+method:  ρ = 1 − 6Σdᵢ² / (n(n²−1)), OLS slope; Spearman, Am. J. Psychol. 15, 72 (1904), doi:10.2307/1412159
+
+Columns of the table:
+  parameter_<unit> (needed): The controlled growth parameter or variable to compare by, with its unit (e.g. parameter_mJ, parameter_mTorr, parameter_K, or parameter_1)
+  value_<unit> (needed): The measured quantity to compare, with its unit (e.g. value_ohm or value_T)
+  sample (needed): The name of the Sample each row belongs to
+  by (if known; each value gets its own result): The name of the parameter being compared (e.g. frontEnergy, oxygenPressure)
+  substrate (if known; each value gets its own result): The substrate of the Sample; Samples on different substrates are never mixed
+  harmonic (if known; each value gets its own result): Which harmonic this row is (1, 2, or 3)
+  device (if known; each value gets its own result): The name of the device
+  temperature_K (if known; each value gets its own result): The measurement temperature in K
+  current_A (if known; each value gets its own result): The rms current in A
+  frequency_Hz (if known; each value gets its own result): The frequency of the current in Hz
+
+Groups aligned rows that share all conditions by the controlled numeric parameter, summarizes each group, compares every pair of groups, and
+describes the monotonic trend across the group means. At least two distinct parameter values are required in a series; a single group is refused.
+
+`state`:
+  compared  two or more distinct parameter groups were compared.
+`score` is the ordinary least squares R² (from 0 to 1) of the linear fit across group means when defined.
+
+Taken for granted: rows in one series share the same substrate, harmonic, device, excitation current and frequency, and (for growth parameters)
+temperature. Repeated measurements are kept as separate entries and never dropped. A monotonic trend or slope across a few samples is a
+description of the given data, not proof of causation or statistical significance.
+```
+
 ## heating
 
 ```
-heating (发热), version 1
+heating (发热), version 2
 answers: 3ω（三阶）里有多少可能是电流发热，热贡献、热效率贡献有多大，剩下多少，在哪个温度；how much of the third harmonic Hall resistance Joule heating can explain
 example: 这批数据的 3ω 里，发热可能贡献多少？
 method:  R3 = -½ ΔT dR1/dT; Furuta et al., Phys. Rev. B 110, 174402 (2024), Eq. 9, doi:10.1103/PhysRevB.110.174402
 
 Columns of the table:
   temperature_K (needed): The temperature of the film. At least three different ones. Only whoever measured can say them
-  harmonic (needed): 1 or 3: which harmonic this row is. Each temperature needs both. Only whoever measured can say it. Never tell it from the size of the values: a 2ω taken for the 3ω gives a number that means nothing
+  harmonic (needed): Which harmonic this row is. 1 and 3 are used, and each temperature needs both; others may be there. Only whoever measured can say it. Never tell it from the size of the values: a 2ω taken for the 3ω gives a number that means nothing
   R_AHE_ohm (needed): The Hall resistance of that harmonic, V/I: rms voltage by rms current. The 3ω one is the part in phase with the current (lock-in X), with its sign
   R_xx_ohm (if known): The longitudinal resistance of that harmonic of the same device, V/I in the same way. With it the heating is predicted and not fitted
   device (if known; each value gets its own result): The name of the device
