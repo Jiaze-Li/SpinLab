@@ -237,7 +237,6 @@ extension SpinLabAppState {
     func pickUpPhoneSamples(
         manual: Bool,
         tokenProvider: (any PhoneAccessTokenProviding)? = nil,
-        makeTransport: ((PhoneAccessToken) -> any PendingSampleTransport)? = nil,
         makeOpsTransport: ((PhoneAccessToken) -> any PhoneOperationTransport)? = nil
     ) {
         guard !isIsolatedLaunch() else {
@@ -255,7 +254,6 @@ extension SpinLabAppState {
             return
         }
         let resolvedTokenProvider = tokenProvider ?? phoneAccessTokenProvider()
-        let resolvedMakeTransport = makeTransport ?? makePendingSampleTransport
         let resolvedMakeOpsTransport = makeOpsTransport ?? makePhoneOperationTransport
         guard let token = resolvedTokenProvider.token() else {
             if manual {
@@ -265,7 +263,6 @@ extension SpinLabAppState {
             return
         }
         phonePickupInFlight = true
-        let transport = resolvedMakeTransport(token)
         let opsTransport = resolvedMakeOpsTransport(token)
         let choices = NativeSampleSubstrateChoices.current()
         let capturedRootPath = rootPath
@@ -279,7 +276,6 @@ extension SpinLabAppState {
             choices: choices,
             growthApplier: phoneGrowthApplier(choices: choices, store: store),
             opsTransport: opsTransport,
-            legacyTransport: transport,
             callerStopReason: { [libraryFeatureStore] in
                 guard libraryFeatureStore.librarySettings.rootPath == capturedRootPath else {
                     return "Active Library changed during phone pickup; aborted safely."

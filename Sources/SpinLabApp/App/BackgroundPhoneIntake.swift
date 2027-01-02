@@ -53,7 +53,6 @@ enum BackgroundPhoneIntake {
         var libraryStore = LibraryStore()
         var tokenProvider: any PhoneAccessTokenProviding = KeychainPhoneAccessTokenStore()
         var makeOpsTransport: (PhoneAccessToken) -> any PhoneOperationTransport = { URLSessionPhoneOperationTransport(token: $0) }
-        var makeLegacyTransport: (PhoneAccessToken) -> any PendingSampleTransport = { URLSessionPendingSampleTransport(token: $0) }
         var choices: () -> NativeSampleSubstrateChoices = { NativeSampleSubstrateChoices.current() }
         var growthRules: () -> Result<GrowthRules, Error> = { GrowthRulesSource.current() }
         var lease: LibraryWriteLease = .shared
@@ -157,10 +156,9 @@ enum BackgroundPhoneIntake {
         let token = env.tokenProvider.token()
         if let token {
             let opsTransport = env.makeOpsTransport(token)
-            let legacyTransport = env.makeLegacyTransport(token)
             do {
-                if try await hasWaitingSubmissions(ops: opsTransport, legacy: legacyTransport) {
-                    try await collect(rootURL: rootURL, settings: settings, ops: opsTransport, legacy: legacyTransport, env: env, record: &record)
+                if try await hasWaitingSubmissions(ops: opsTransport) {
+                    try await collect(rootURL: rootURL, settings: settings, ops: opsTransport, env: env, record: &record)
                 }
             } catch {
                 env.lease.release()
@@ -219,19 +217,13 @@ enum BackgroundPhoneIntake {
     }
 
     /// Only submissions the collector can apply count; held ones wait for a person in the app.
-    static func hasWaitingSubmissions(ops: any PhoneOperationTransport, legacy: any PendingSampleTransport) async throws -> Bool {
-        do {
-            let waiting = try await ops.fetchOperations(statuses: ["accepted"])
-            if !waiting.isEmpty { return true }
-        } catch PhonePickupTransportError.unexpectedResponse(let message) where message == "status 404" {
-            // A server without /api/desktop/ops: only the legacy queue exists.
-        }
-        let legacyWaiting = try await legacy.fetchPending()
-        return !legacyWaiting.isEmpty
+    static func hasWaitingSubmissions(ops: any PhoneOperationTransport) async throws -> Bool {
+        let waiting = try await ops.fetchOperations(statuses: ["accepted"])
+        return !waiting.isEmpty
     }
 
     private static func collect(
-        rootURL: URL, settings: LibrarySettings, ops: any PhoneOperationTransport, legacy: any PendingSampleTransport,
+        rootURL: URL, settings: LibrarySettings, ops: any PhoneOperationTransport,
         env: Environment, record: inout Record
     ) async throws {
         guard takeLease(env.lease, rootURL: rootURL) else {
@@ -245,7 +237,7 @@ enum BackgroundPhoneIntake {
             rootURL: rootURL, libraryStore: env.libraryStore, settings: settings, choices: choices,
             growthApplier: PhoneIntakeRun.growthApplier(rootPath: rootURL.path, store: env.libraryStore, settings: settings,
                                                         choices: choices, rules: env.growthRules()),
-            opsTransport: ops, legacyTransport: legacy, lease: env.lease
+            opsTransport: ops, lease: env.lease
         )
         let outcome = try await intake.run()
         let summary = outcome.summary

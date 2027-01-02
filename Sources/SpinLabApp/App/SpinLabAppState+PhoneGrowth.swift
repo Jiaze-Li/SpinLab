@@ -118,12 +118,7 @@ extension SpinLabAppState {
                         problem = "Applied locally, but could not record operation journal: \(error.localizedDescription)"
                     }
                 } else {
-                    libraryFeatureStore.growthRevision += 1
-                    loadExistingDrawers()
-                    heldPhoneSubmissions.removeAll { $0.id == held.id }
-                    libraryFeatureStore.libraryDrawerMessage = "Applied the phone submission."
-                    markPhoneSubmissionReceived(held.submissionId)
-                    return nil
+                    problem = "Not applied: this held phone submission is missing its unified operation record."
                 }
             case let .held(reason):
                 problem = reason.message
@@ -154,17 +149,8 @@ extension SpinLabAppState {
                 libraryFeatureStore.libraryDrawerError = "Could not discard phone submission: \(error.localizedDescription)"
             }
         } else {
-            heldPhoneSubmissions.removeAll { $0.id == held.id }
-            markPhoneSubmissionReceived(held.submissionId)
-            libraryFeatureStore.libraryDrawerMessage = "Discarded the phone submission."
+            libraryFeatureStore.libraryDrawerError = "Could not discard phone submission: missing unified operation record."
         }
-    }
-
-    private func markPhoneSubmissionReceived(_ submissionId: String) {
-        guard !isIsolatedLaunch() else { return }
-        guard let token = phoneAccessTokenProvider().token() else { return }
-        let transport = makePendingSampleTransport(token)
-        Task { try? await transport.markReceived(submissionId: submissionId) }
     }
 
     private func recordUnifiedHeldJournal(

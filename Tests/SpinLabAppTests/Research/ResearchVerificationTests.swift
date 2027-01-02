@@ -12,7 +12,7 @@ struct ResearchVerificationTests {
             }
         }
         let store = Store()
-        let origin = URLSessionPendingSampleTransport.defaultSiteURL.absoluteString
+        let origin = URLSessionPhoneOperationTransport.defaultSiteURL.absoluteString
         for site in [origin + ".example.org", origin + ":8443", origin + "@example.org", origin + "/path",
                      origin.replacingOccurrences(of: "https:", with: "http:")] {
             #expect(try ResearchTopicPublisher.accessInput(site: site, confirmed: true, store: store) == nil)

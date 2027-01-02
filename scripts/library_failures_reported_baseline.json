@@ -13,7 +13,7 @@
   "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift": 2,
   "Sources/SpinLabApp/Library/Logic/NewSampleFormSchema.swift": 2,
   "Sources/SpinLabApp/Library/Phone/PhoneOpsTransport.swift": 2,
-  "Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift": 2,
+  "Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift": 1,
   "Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift": 3,
   "Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift": 1,
   "Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift": 1,

@@ -74,15 +74,22 @@ struct LibraryRecordFlowTests {
             #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.compactMap(\.sampleUID) == [f.uidA])
 
             // Phone: a New Sample submitted from the phone page lands in the existing Library.
+            let libraryId = try LibraryIdentityService.ensureLibraryId(rootURL: root, libraryStore: store)
             let envelope = try #require(PhoneGrowthEnvelope.decode(fromFields: Data(Self.phoneNewSample.utf8)))
             let choices = NativeSampleSubstrateChoices(treatments: ["o"], materials: ["STO"], orientations: ["001"], defaultTreatment: "o")
             let applier = PhoneGrowthApplier(rootURL: root, store: store, settings: .default, rules: .builtin, choices: choices)
-            let transport = PhoneTransport(PendingPhoneSample(submissionId: "22222222-cccc", fields: nil, envelope: envelope))
-            let summary = try await PhoneSamplePickup.pickUp(
-                transport: transport, choices: choices,
-                applyGrowth: { id, env in applier.apply(submissionId: id, envelope: env) }, create: { _ in .failure(error: .missingLibraryRoot) }
+            let op = PhonePendingOperation(
+                operationId: "22222222-cccc", kind: "newSample", schemaVersion: 1, targetLibraryId: libraryId,
+                operationHash: "sha256:22222222-cccc", status: "accepted", envelope: nil, growthEnvelope: envelope,
+                newSampleFields: nil, receipt: nil
             )
-            #expect(summary.created == 1 && summary.held.isEmpty, "\(summary)")
+            let transport = PhoneTransport(op)
+            let summary = try await PhoneSamplePickup.pickUpOperations(
+                transport: transport, rootURL: root, libraryStore: store, libraryId: libraryId, lease: app, choices: choices,
+                applyGrowth: { id, env in applier.apply(submissionId: id, envelope: env) },
+                create: { _ in .failure(error: .missingLibraryRoot) }
+            )
+            #expect(summary.created == 1 && summary.held.isEmpty && transport.acked == .applied, "\(summary)")
             #expect(try store.readOnlyCompleteIndex(rootURL: root).batches.map(\.id).sorted() == ["PN501", "PN502", "PN901"])
 
             // Publish: the static Web Library export the Publish step runs reads the copy (built-in Growth rules, no Rules Book).
@@ -129,11 +136,21 @@ struct LibraryRecordFlowTests {
 
     static let phoneNewSample = #"{"kind":"newSample","growthContract":2,"batch":"PN901","growthType":"pld","growth":{"material":"SRO","growthTemperature":"700","oxygenPressure":"100 mT","growthPulseCount":"2000"},"rulesVersion":"growth-tags-1+e8170b968f98","substrateTreatment":"","substrateMaterial":"STO","substrateOrientation":"001","purpose":"","note":"","growthMaterial":"SRO"}"#
 
-    final class PhoneTransport: PendingSampleTransport, @unchecked Sendable {
-        let row: PendingPhoneSample; var received = false
-        init(_ row: PendingPhoneSample) { self.row = row }
-        func fetchPending() async throws -> [PendingPhoneSample] { received ? [] : [row] }
-        func markReceived(submissionId: String) async throws { received = true }
+    final class PhoneTransport: PhoneOperationTransport, @unchecked Sendable {
+        var op: PhonePendingOperation
+        var acked: PhoneOperationAckStatus?
+        init(_ op: PhonePendingOperation) { self.op = op }
+        func fetchOperations(statuses: [String]) async throws -> [PhonePendingOperation] {
+            acked == nil && statuses.contains(op.status) ? [op] : []
+        }
+        func ackOperation(operationId: String, status: PhoneOperationAckStatus, receipt: PhoneOperationReceipt?) async throws {
+            acked = status
+            op.status = status.rawValue
+            op.receipt = receipt
+        }
+        func fetchAttachmentData(operationId: String) async throws -> Data {
+            throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
+        }
     }
 }
 

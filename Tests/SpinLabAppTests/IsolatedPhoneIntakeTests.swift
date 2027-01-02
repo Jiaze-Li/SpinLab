@@ -15,20 +15,6 @@ struct IsolatedPhoneIntakeTests {
         }
     }
 
-    private final class SpyLegacyTransport: PendingSampleTransport, @unchecked Sendable {
-        var fetchCount = 0
-        var markReceivedCount = 0
-
-        func fetchPending() async throws -> [PendingPhoneSample] {
-            fetchCount += 1
-            return []
-        }
-
-        func markReceived(submissionId: String) async throws {
-            markReceivedCount += 1
-        }
-    }
-
     private final class SpyOpsTransport: PhoneOperationTransport, @unchecked Sendable {
         var fetchCount = 0
         var ackCount = 0
@@ -48,7 +34,6 @@ struct IsolatedPhoneIntakeTests {
     }
 
     private final class TransportFactoryCounters: @unchecked Sendable {
-        var legacyCreated = 0
         var opsCreated = 0
     }
 
@@ -56,7 +41,6 @@ struct IsolatedPhoneIntakeTests {
     private func makeAppState(
         isIsolated: Bool,
         tokenProvider: SpyTokenProvider,
-        legacyTransport: SpyLegacyTransport,
         opsTransport: SpyOpsTransport,
         factoryCounters: TransportFactoryCounters
     ) throws -> (appState: SpinLabAppState, rootURL: URL) {
@@ -78,10 +62,6 @@ struct IsolatedPhoneIntakeTests {
         var env = AppEnvironment.live()
         env.isIsolatedLaunch = { isIsolated }
         env.phoneAccessTokenProvider = { tokenProvider }
-        env.makePendingSampleTransport = { _ in
-            factoryCounters.legacyCreated += 1
-            return legacyTransport
-        }
         env.makePhoneOperationTransport = { _ in
             factoryCounters.opsCreated += 1
             return opsTransport
@@ -107,14 +87,12 @@ struct IsolatedPhoneIntakeTests {
     @Test("Isolated launch blocks background and manual phone pickup before credential read or transport creation")
     func isolatedBlocksPickup() throws {
         let tokenSpy = SpyTokenProvider()
-        let legacySpy = SpyLegacyTransport()
         let opsSpy = SpyOpsTransport()
         let factories = TransportFactoryCounters()
 
         let (appState, _) = try makeAppState(
             isIsolated: true,
             tokenProvider: tokenSpy,
-            legacyTransport: legacySpy,
             opsTransport: opsSpy,
             factoryCounters: factories
         )
@@ -128,24 +106,20 @@ struct IsolatedPhoneIntakeTests {
         #expect(appState.libraryFeatureStore.libraryDrawerError == nil)
 
         #expect(tokenSpy.readCount == 0)
-        #expect(factories.legacyCreated == 0)
         #expect(factories.opsCreated == 0)
-        #expect(legacySpy.fetchCount == 0)
         #expect(opsSpy.fetchCount == 0)
     }
 
     @MainActor
-    @Test("Isolated launch blocks held-submission cloud mark/ack on discard")
+    @Test("Isolated launch blocks held-submission cloud ack on discard")
     func isolatedBlocksHeldSubmissionDiscardCloudCalls() throws {
         let tokenSpy = SpyTokenProvider()
-        let legacySpy = SpyLegacyTransport()
         let opsSpy = SpyOpsTransport()
         let factories = TransportFactoryCounters()
 
         let (appState, rootURL) = try makeAppState(
             isIsolated: true,
             tokenProvider: tokenSpy,
-            legacyTransport: legacySpy,
             opsTransport: opsSpy,
             factoryCounters: factories
         )
@@ -157,12 +131,6 @@ struct IsolatedPhoneIntakeTests {
             growthType: "PLD",
             growth: [:],
             rulesVersion: nil
-        )
-        let legacyHeld = HeldPhoneSubmission(
-            submissionId: "legacy-1",
-            envelope: envelope,
-            reason: .targetInvalid("PN100"),
-            unifiedOperation: nil
         )
         let unifiedOp = PhonePendingOperation(
             operationId: "op-held-1",
@@ -182,16 +150,13 @@ struct IsolatedPhoneIntakeTests {
             reason: .targetInvalid("PN100"),
             unifiedOperation: unifiedOp
         )
-        appState.heldPhoneSubmissions = [legacyHeld, unifiedHeld]
+        appState.heldPhoneSubmissions = [unifiedHeld]
 
-        appState.discardHeldPhoneSubmission(legacyHeld)
         appState.discardHeldPhoneSubmission(unifiedHeld)
 
         #expect(appState.heldPhoneSubmissions.isEmpty)
         #expect(tokenSpy.readCount == 0)
-        #expect(factories.legacyCreated == 0)
         #expect(factories.opsCreated == 0)
-        #expect(legacySpy.markReceivedCount == 0)
         #expect(opsSpy.ackCount == 0)
     }
 
@@ -199,14 +164,12 @@ struct IsolatedPhoneIntakeTests {
     @Test("Ordinary launch preserves phone pickup credential read and transport invocation")
     func ordinaryLaunchPreservesPickup() async throws {
         let tokenSpy = SpyTokenProvider()
-        let legacySpy = SpyLegacyTransport()
         let opsSpy = SpyOpsTransport()
         let factories = TransportFactoryCounters()
 
         let (appState, _) = try makeAppState(
             isIsolated: false,
             tokenProvider: tokenSpy,
-            legacyTransport: legacySpy,
             opsTransport: opsSpy,
             factoryCounters: factories
         )
@@ -217,9 +180,7 @@ struct IsolatedPhoneIntakeTests {
         }
 
         #expect(tokenSpy.readCount == 1)
-        #expect(factories.legacyCreated == 1)
         #expect(factories.opsCreated == 1)
-        #expect(legacySpy.fetchCount == 1)
         #expect(opsSpy.fetchCount == 1)
     }
 
@@ -264,7 +225,7 @@ struct IsolatedPhoneIntakeTests {
         override func stopLoading() {}
     }
 
-    @Test("URLSession transports refuse requests in isolated mode before network access")
+    @Test("URLSession transport refuses requests in isolated mode before network access")
     func urlSessionTransportsRefuseIsolatedRequests() async {
         let beforeRequests = SpyNetworkURLProtocol.requestCount
         let config = URLSessionConfiguration.ephemeral
@@ -272,12 +233,6 @@ struct IsolatedPhoneIntakeTests {
         let spySession = URLSession(configuration: config)
         let dummySiteURL = URL(string: "https://example.test")!
         let token = PhoneAccessToken(clientId: "id", clientSecret: "sec")
-        let legacyTransport = URLSessionPendingSampleTransport(
-            siteURL: dummySiteURL,
-            token: token,
-            session: spySession,
-            isIsolated: { true }
-        )
         let opsTransport = URLSessionPhoneOperationTransport(
             siteURL: dummySiteURL,
             token: token,
@@ -285,12 +240,6 @@ struct IsolatedPhoneIntakeTests {
             isIsolated: { true }
         )
 
-        await #expect(throws: PhonePickupTransportError.isolatedLaunchDisabled) {
-            try await legacyTransport.fetchPending()
-        }
-        await #expect(throws: PhonePickupTransportError.isolatedLaunchDisabled) {
-            try await legacyTransport.markReceived(submissionId: "sub-1")
-        }
         await #expect(throws: PhonePickupTransportError.isolatedLaunchDisabled) {
             try await opsTransport.fetchOperations(statuses: ["accepted"])
         }

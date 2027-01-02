@@ -50,7 +50,7 @@ Settings, interaction snapshot, logs, pending imports, projects, archive scan an
 - **Production phone intake is disabled by construction:** Whenever `IsolatedLaunch.active != nil`,
   background polling, manual refresh, and held-submission confirmations/discards must not read
   production Keychain credentials (`KeychainPhoneAccessTokenStore`) or construct/invoke live
-  queue transports (`URLSessionPendingSampleTransport`, `URLSessionPhoneOperationTransport`).
+  queue transport (`URLSessionPhoneOperationTransport`).
   Background triggers are silent no-ops; manual refresh reports that production phone intake is
   disabled in isolated test mode.
 - **Publishing Rules Book:** an isolated launch hands the publish script the Rules Book of its own configuration. Without one the export stops with a reason; it never falls back to the user's Rules Book.

@@ -9,8 +9,6 @@ import { onRequestPost as postOp } from '../functions/api/ops.js';
 import { onRequestGet as getStatus } from '../functions/api/ops/status.js';
 import { onRequestGet as getDesktopOps } from '../functions/api/desktop/ops.js';
 import { onRequestPost as postDesktopAck } from '../functions/api/desktop/ops/ack.js';
-import { onRequestGet as getDesktopSamples, onRequestPut as putDesktopSamples } from '../functions/api/desktop/samples.js';
-import { onRequestPut as putLegacySamples } from '../functions/api/samples.js';
 
 function makeEnv() {
   const db = new DatabaseSync(':memory:');
@@ -133,23 +131,6 @@ test('Desktop endpoints reject browser sessions and unauthenticated callers with
         method: 'POST',
         headers: BROWSER_HEADERS,
         body: JSON.stringify({ operation_id: 'op-11111111', status: 'applied' }),
-      }),
-    }),
-    getDesktopSamples({ env, request: new Request('https://x/api/desktop/samples', { headers: BROWSER_HEADERS }) }),
-    putDesktopSamples({
-      env,
-      request: new Request('https://x/api/desktop/samples', {
-        method: 'PUT',
-        headers: BROWSER_HEADERS,
-        body: JSON.stringify({ submission_id: 'sub-11111111' }),
-      }),
-    }),
-    putLegacySamples({
-      env,
-      request: new Request('https://x/api/samples', {
-        method: 'PUT',
-        headers: BROWSER_HEADERS,
-        body: JSON.stringify({ submission_id: 'sub-11111111' }),
       }),
     }),
   ];
