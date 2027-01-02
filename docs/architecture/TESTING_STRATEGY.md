@@ -539,3 +539,21 @@ universal per-task merge gates.
 The dated baseline and reproduction method are in
 [test-run-cost-2026-12-04](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/README.md) (Git history).
 Technical-debt lifecycle state lives only in `tech-debt` GitHub issues (AGENTS.md, Technical debt governance).
+
+### Optional comparisons on historical tasks
+
+For an isolated comparison of coding instructions, keep the protocol and results
+in the task PR. This adds no delivery check. Freeze the task, fixtures, scoring
+and resource limits before either arm starts. Check the fixtures on the old and
+fixed versions. Keep the fix and evaluator outside the worker's checkout.
+
+Change one input per pair. Use fresh contexts, the same starting tree and
+equivalent test environments. To measure maintainability, give a new worker
+only the resulting tree and a follow-up request under identical instructions
+in both arms. Score the follow-up separately and include the initial cost.
+
+Compare first submissions on the same behavior, including failure paths.
+Count time and model usage through verification, separate waiting from active
+work, and label missing measurements. Terminal text is not billed usage.
+Treat a single pair as a case study. A skipped check or an exhausted budget
+is an incomplete result.
