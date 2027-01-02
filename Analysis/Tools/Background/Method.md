@@ -20,7 +20,7 @@ V₁、V₃ 是同时读的 1ω 和 3ω 霍尔电压，没有去掉偏移。⟨ 
 ## 出处
 
 - 接触会产生三次谐波：E. P. Vandamme, L. K. J. Vandamme, Microelectron. Reliab. **40**, 1847 (2000)，doi:10.1016/S0026-2714(00)00091-3。多点接触处电流拥挤，局部温升正比于接触电压的平方，于是有三次谐波。
-- 用三次谐波检验接触好坏：K. Hajek, J. Sikula, IEEE Trans. Compon. Packag. Technol. (2005)，doi:10.1109/TCAPT.2005.859756。
+- 用三次谐波检验接触好坏：K. Hajek, J. Sikula, IEEE Trans. Compon. Packag. Technol. **28**, 717 (2005)，doi:10.1109/TCAPT.2005.859756。
 - V = aI + bI³ 这样的非线性给出三次谐波：P. L. Kirby, The Non-linearity of Fixed Resistors (1965)，式 (1) 和表 1。
 - 发热给的底子：S. Furuta et al., Phys. Rev. B **110**, 174402 (2024)，doi:10.1103/PhysRevB.110.174402，式 (9)。用在混进来的纵向电阻上就是 b = −½ ΔT (dR/dT)/R。
 - 发热能有多大：C. Dames, Measuring the Thermal Conductivity of Thin Films: 3 Omega and Related Electrothermal Methods, Annual Review of Heat Transfer (2013)，7–49 页，第 4 节：3ω 法专门加热薄膜时，1ω 一般是 3ω 的 100 到 1000 倍。
