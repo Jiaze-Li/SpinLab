@@ -3,11 +3,19 @@ import Foundation
 import SpinLabCore
 
 /// SpinLab's one adapter to the analyses: what is in the Library, as the table any analysis takes. R_AHE of every harmonic as `analyze run`
-/// gives it, one row for each Dataset and harmonic. An analysis that needs something else gets a column here and nowhere else.
+/// gives it, one row for each Dataset and harmonic; or, for an analysis that asks for the `voltage`, the sweep itself as it was read, one
+/// row for each reading. An analysis that needs something else gets a column here and nowhere else.
 struct AnalysisLibraryTable {
     typealias Sweep = ThreeOmegaReadOnlyAnalysis.Sweep
 
-    static let quantity = "R_AHE", methods = ["HFE", "WA"]
+    static let methods = ["HFE", "WA"]
+
+    /// One reading of a sweep: nothing taken off, nothing fitted.
+    struct Reading {
+        /// Its row in the Dataset, the same for all harmonics.
+        var point: Int
+        var fieldT: Double, voltage: Double
+    }
 
     struct Row {
         var sweep: Sweep
@@ -17,7 +25,13 @@ struct AnalysisLibraryTable {
         var absence = ""
         /// As the group has them that was measured alike: a few millikelvin do not make two temperatures.
         var temperatureK: Double, currentRmsA: Double, frequencyHz: Double?
+        /// For an analysis of whole sweeps only.
+        var reading: Reading?
     }
+
+    /// Whether this analysis reads whole sweeps and not their R_AHE.
+    static func readsSweeps(_ analysis: Analysis) -> Bool { analysis.columns.contains { $0.name == "voltage" } }
+    static func quantity(for analysis: Analysis) -> String { readsSweeps(analysis) ? "V(H)" : "R_AHE" }
 
     /// What an analysis can ask for, by name: the heading and the cell.
     private static let columns: [String: (header: String, cell: @Sendable (Row, _ same: Bool) -> String)] = [
@@ -28,6 +42,10 @@ struct AnalysisLibraryTable {
         "device": ("device", { row, _ in row.sweep.device.replacingOccurrences(of: ",", with: " ") }),
         "temperature": ("temperature_K", { row, same in "\(same ? row.temperatureK : row.sweep.temperatureK)" }),
         "current": ("current_A", { row, same in "\(same ? row.currentRmsA : abs(row.sweep.currentRmsA))" }),
+        "sweep": ("sweep", { row, _ in row.sweep.datasetID }),
+        "point": ("point", { row, _ in row.reading.map { "\($0.point)" } ?? "" }),
+        "field": ("field_T", { row, _ in row.reading.map { "\($0.fieldT)" } ?? "" }),
+        "voltage": ("voltage_V", { row, _ in row.reading.map { "\($0.voltage)" } ?? "" }),
         "frequency": ("frequency_Hz", { row, same in (same ? row.frequencyHz : row.sweep.frequencyHz).map { "\($0)" } ?? "" }),
     ]
     /// Rows that differ in one of these may not be mixed without the analysis knowing.
@@ -49,6 +67,19 @@ struct AnalysisLibraryTable {
                                temperatureK: temperature, currentRmsA: current, frequencyHz: frequencies.isEmpty ? nil : mean(frequencies))
                 }
             }
+        }
+    }
+
+    /// The readings of the sweep this row stands for, each as a row; none where that harmonic was not recorded.
+    static func readings(_ row: Row, rootURL: URL, assets: LibraryAssetService) throws -> [Row] {
+        let resolved = try assets.resolveMeasurementInput(datasetID: row.sweep.datasetID, expectedSampleUID: row.sweep.sampleUID, rootURL: rootURL)
+        let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: row.sweep.harmonic), signals = reading.signals
+        let voltages = row.harmonic == 1 ? signals.v1 : signals.vN, leftOut = Set(reading.omittedRows)
+        let points = (0..<(signals.field.count + leftOut.count)).filter { !leftOut.contains($0) }
+        return zip(points, zip(signals.field, voltages)).filter(\.1.1.isFinite).map { point, values in
+            var row = row
+            row.reading = Reading(point: point, fieldT: values.0, voltage: values.1)
+            return row
         }
     }
 
