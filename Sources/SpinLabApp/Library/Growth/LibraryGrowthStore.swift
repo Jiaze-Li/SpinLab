@@ -197,12 +197,24 @@ struct LibraryGrowthStore {
         }
         guard let rawGrowths = object[Self.growthsKey] else { return GrowthBatchRecord(schemaVersion: schema, growths: []) }
         // Growths without the contract marker, or undecodable Growths, are never overwritten.
-        guard schema != nil, JSONSerialization.isValidJSONObject(rawGrowths),
-              let data = try? JSONSerialization.data(withJSONObject: rawGrowths) else {
+        guard schema != nil, JSONSerialization.isValidJSONObject(rawGrowths) else {
+            throw GrowthCommitError.batchUnreadable(batchID)
+        }
+        let data: Data
+        do {
+            data = try JSONSerialization.data(withJSONObject: rawGrowths)
+        } catch {
+            store.logger.error(.library, "Failed to serialize batch growths for decoding", metadata: ["batchID": batchID, "reason": error.localizedDescription])
             throw GrowthCommitError.batchUnreadable(batchID)
         }
         let decoder = LibraryJSON.decoder()
-        guard let growths = try? decoder.decode([LibraryGrowth].self, from: data) else { throw GrowthCommitError.batchUnreadable(batchID) }
+        let growths: [LibraryGrowth]
+        do {
+            growths = try decoder.decode([LibraryGrowth].self, from: data)
+        } catch {
+            store.logger.error(.library, "Failed to decode batch growths", metadata: ["batchID": batchID, "reason": error.localizedDescription])
+            throw GrowthCommitError.batchUnreadable(batchID)
+        }
         return GrowthBatchRecord(schemaVersion: schema, growths: growths)
     }
 }
