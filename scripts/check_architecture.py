@@ -6,7 +6,7 @@ top-level type names, reverse dependencies between areas (ratcheted by scripts/a
 skipped or reversed layers inside an area (UI -> State -> Logic -> Storage; skipping a layer counts
 only for types that do work, i.e. classes, actors, protocols and structs or enums named like a service
 (...Service, ...Store, ...Loader, see BEHAVIOUR_SUFFIXES); other structs and enums may be passed up; ratcheted by
-scripts/architecture_layer_baseline.json), the governance deadline, and that the check itself still
+scripts/architecture_layer_baseline.json), folders that take no new file, the governance deadline, and that the check itself still
 sees what it is meant to see.
 With --base-ref it also refuses rule or baseline loosening compared with that ref. CI runs the
 copy of this script found on the base branch, so a PR cannot relax the check applied to itself.
@@ -247,7 +247,8 @@ def check_placement(rules, files, errors):
             match = rel
         if match is None:
             violation(path, f"folder '{rel or '.'}' is not allowed in {name}. Use one of: "
-                            f"{', '.join(d or '.' for d in allowed)}; a lasting new folder goes into {RULES}.")
+                            f"{', '.join(d or '.' for d in allowed)}; a lasting new folder goes into {RULES}."
+                            + "".join(f" {closed['instead']}" for closed in rules.get("closed_folders", []) if layer["name"] in closed["folder"].split("/")))
         else:
             used_dirs.add((name, match))
         if workflow_dir:
@@ -385,6 +386,35 @@ def write_layer_baseline(root, keep):
         handle.write('{"in_area_dependencies": [\n' + ",\n".join("  " + r for r in rows) + "\n]}\n")
 
 
+def check_closed_folders(root, rules, files, errors):
+    """A folder that takes no new file: every file in it is listed, and one listed with a number of lines may only shrink."""
+    for closed in rules.get("closed_folders", []):
+        folder, listed = closed["folder"], closed["files"]
+        found = {path[len(folder):]: path for path in files if path.startswith(folder)}
+        for name, path in found.items():
+            if name not in listed:
+                errors.append(f"{path}: {folder} takes no new file. {closed['instead']}")
+            elif listed[name] is not None:
+                with open(os.path.join(root, path), encoding="utf-8") as handle:
+                    lines = sum(1 for _ in handle)
+                if lines > listed[name]:
+                    errors.append(f"{path}: {lines} lines, and it may only shrink from {listed[name]}. {closed['instead']}")
+        for name in sorted(set(listed) - set(found)):
+            errors.append(f"{RULES}: {folder}{name} no longer exists; remove it from 'closed_folders'.")
+
+
+def loosened_folders(old, rules):
+    """Which closed folders let in more than before."""
+    now = {closed["folder"]: closed["files"] for closed in rules.get("closed_folders", [])}
+    out = []
+    for closed in old.get("closed_folders", []):
+        folder, files = closed["folder"], now.get(closed["folder"])
+        if files is None or any(name not in closed["files"] or (closed["files"][name] is not None and (lines is None or lines > closed["files"][name]))
+                                for name, lines in files.items()):
+            out.append(f"closed_folders ({folder})")
+    return out
+
+
 def check_tree(root, rules):
     errors = []
     files = swift_files(root, rules["source_root"])
@@ -392,6 +422,7 @@ def check_tree(root, rules):
         return [f"self-check: no Swift file under {rules['source_root']}/."], {}, {}, set()
     check_sublayer_rules(rules, errors)
     classified = check_placement(rules, files, errors)
+    check_closed_folders(root, rules, files, errors)
     found, inside = dependencies(rules, root, classified, errors)
     return errors, found, inside, set(classified)
 
@@ -499,6 +530,7 @@ def compare_with_base(root, base_ref, rules, baseline, layer_baseline, labels, e
         directional.append("forbidden_dir_names (removal)")
     if set(rules["workflow_name_exempt_dirs"]) - set(old["workflow_name_exempt_dirs"]):
         directional.append("workflow_name_exempt_dirs (addition)")
+    directional += loosened_folders(old, rules)
     if directional and APPROVAL_LABEL not in labels:
         errors.append(f"{RULES}: changing {', '.join(directional)} needs the '{APPROVAL_LABEL}' PR label, "
                       "added only with Jack's explicit say-so.")
