@@ -433,7 +433,7 @@ enum LibraryReadOnlyQuery {
             if let cached = growthCache[sample.batchId] { growth = cached } else {
                 let loaded: GrowthBatchRecord?
                 do {
-                    loaded = try store.loadGrowthRecord(batchID: sample.batchId, rootURL: rootURL)
+                    loaded = try store.growth.loadGrowthRecord(batchID: sample.batchId, rootURL: rootURL)
                 } catch {
                     decodeIssues.append("growth record decode failed for batch '\(sample.batchId)': \(error.localizedDescription)")
                     loaded = nil
