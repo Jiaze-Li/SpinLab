@@ -81,7 +81,7 @@ struct InboxAgentCommandWordsTests {
         "growths convert --plan J", "new-samples create --plan J",
     ]
     static let reads = [
-        "preview --input F", "samples", "raw-plots list", "relay status", "archive-folders list", "analyze list",
+        "preview --input F", "samples", "raw-plots list", "relay status", "archive-folders list", "analyze list", "library query",
         "topics list", "topics publish-scope show", "growths check --plan J", "new-samples check --plan J",
     ]
 
