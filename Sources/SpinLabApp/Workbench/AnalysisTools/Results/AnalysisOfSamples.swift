@@ -70,8 +70,9 @@ struct AnalysisOfSamples {
         return names.map { Sample(uid: $0.key, name: $0.value) }.sorted { ($0.name, $0.uid) < ($1.name, $1.uid) }
     }
 
-    /// The answer, and each result as it is kept. A result holds the rows of its own series and no others, and `harmonics` and `temperatureK`
-    /// only leave out whole series. So its id is the same with and without them, and publishing, which asks without them, finds it again.
+    /// The answer, and each result as it is kept. A result holds the rows of its own series and no others, its conditions are made from these
+    /// rows or, for one Sample, from that Sample, and `harmonics` and `temperatureK` only leave out whole series. So its id is the same with
+    /// and without them and whichever other Samples were chosen, and publishing, which asks for the Samples in it alone, finds it again.
     func run(_ samples: [Sample], counting: ((Int, Int) -> Void)? = nil) throws -> (answer: Answer, kept: [AnalysisToolResult]) {
         let takesParameter = AnalysisLibraryTable.takesParameter(analysis)
         let resolvedParam: (canonical: String, unit: String, tagIDs: [String])?
@@ -134,7 +135,18 @@ struct AnalysisOfSamples {
                 }
                 return row
             }
-            let filtered = enriched.filter { row in
+            /// Why a row cannot be in any result.
+            func absence(_ row: AnalysisLibraryTable.Row) -> String? {
+                if AnalysisLibraryTable.readsSweeps(analysis) { return nil }
+                if row.value == nil { return "no value by \(method): \(row.absence)" }
+                if needsAngle, row.sweep.deviceAngleDeg == nil { return "the device name \"\(row.sweep.device)\" gives no angle" }
+                if needsSubstrate, row.substrate.isEmpty { return "sample has no recorded substrate" }
+                if resolvedParam != nil, !isTempParam, let problem = growthByUID[row.sweep.sampleUID]?.problem { return problem }
+                if takesParameter, row.parameterValue == nil { return "missing parameter \(resolvedParam?.canonical ?? "")" }
+                return nil
+            }
+            let alike = pooled ? AnalysisLibraryTable.bySeries(enriched, for: analysis) { absence($0) == nil } : enriched
+            let filtered = alike.filter { row in
                 (harmonics.isEmpty || harmonics.contains(row.harmonic)) && (isTempParam || temperatureK.map { abs($0 - row.temperatureK) <= limit } != false)
             }
             let usable = try filtered.flatMap { row -> [AnalysisLibraryTable.Row] in
@@ -143,19 +155,8 @@ struct AnalysisOfSamples {
                     if readings.isEmpty { leave(row, "the Dataset records no \(row.harmonic)ω signal") }
                     return readings
                 }
-                if row.value == nil {
-                    leave(row, "no value by \(method): \(row.absence)")
-                } else if needsAngle, row.sweep.deviceAngleDeg == nil {
-                    leave(row, "the device name \"\(row.sweep.device)\" gives no angle")
-                } else if needsSubstrate, row.substrate.isEmpty {
-                    leave(row, "sample has no recorded substrate")
-                } else if resolvedParam != nil, !isTempParam, let problem = growthByUID[row.sweep.sampleUID]?.problem {
-                    leave(row, problem)
-                } else if takesParameter, row.parameterValue == nil {
-                    leave(row, "missing parameter \(resolvedParam?.canonical ?? "")")
-                } else {
-                    return [row]
-                }
+                guard let reason = absence(row) else { return [row] }
+                leave(row, reason)
                 return []
             }
             guard !usable.isEmpty else { return }

@@ -49,6 +49,27 @@ struct CompareTests {
         #expect(nonMono.reports.first?.summary.first?.contains("non-monotonic") == true)
     }
 
+    /// A line goes through any two points, and equal means leave nothing to explain: full marks there would rank the weakest comparisons first.
+    @Test func givesNoScoreWhereALineCannotBeJudged() throws {
+        func report(_ values: [(Double, Double)]) throws -> AnalysisReport {
+            let rows = values.enumerated().map { "\($1.0),\($1.1),S\($0),frontEnergy,LSAT(001),3,0deg,30,0.001,100" }
+            return try #require(try analysis.run(.init(csv: Self.head + rows.joined(separator: "\n"))).reports.first)
+        }
+        let two = try report([(1, 2), (2, 5)])
+        #expect(two.score == nil && two.state == "compared")
+        #expect(two.summary.first?.contains("increasing across 2 groups") == true && two.summary.first?.contains("slope = 3 ohm/mJ") == true)
+        // Two groups stay two with repeats.
+        #expect(try report([(1, 2), (1, 2.5), (2, 5), (2, 5.5)]).score == nil)
+        // Equal means, exactly and but for the rounding of the computer: 0.1 + 0.2 is not 0.3.
+        #expect(try report([(1, 2), (2, 2), (3, 2)]).score == nil)
+        let equal = try report([(1, 0.15), (2, 0.1), (2, 0.2), (3, 0.15), (4, 0.3), (4, 0)])
+        #expect(equal.score == nil && equal.summary.first?.contains("flat") == true && equal.summary.first?.contains("ρ") == false, "\(equal.summary)")
+        #expect(try report([(1, 0), (2, 0), (3, 0)]).score == nil)
+        // Three groups that differ have one, also a bad one.
+        #expect(try report([(1, 2), (2, 4), (3, 6)]).score == 1)
+        #expect(try report([(1, 1), (2, 4), (3, 1)]).score == 0)
+    }
+
     @Test func handlesTiesInSpearmanRank() throws {
         let csv = Self.head + """
         1.0,2.0,S1,frontEnergy,LSAT(001),3,0deg,30,0.001,100

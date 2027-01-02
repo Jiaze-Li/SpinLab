@@ -210,6 +210,52 @@ struct AnalysisOfSamplesTests {
         #expect(answer.leftOut.contains { $0.sampleUID == uidMissing && $0.reason.contains("missing growth parameter") })
     }
 
+    @Test("A comparison has the same id whichever other Samples were chosen with its own, so it can be published")
+    func comparisonStandsAlone() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        typealias T = ThreeOmegaReadOnlyAnalysisTests
+        let store = LibraryStore(), root = lab.world.e.root, a = lab.world.e.s.uidA
+        let first = try #require(lab.world.e.service.activeSample(a, rootURL: root)), same = first.substrateDisplay
+        let b = try addSample(batchID: "PN2", substrate: same, root: root, store: store)
+        let withoutThird = try addSample(batchID: "PN3", substrate: same, root: root, store: store)
+        let otherSubstrate = try addSample(batchID: "PN4", substrate: "STO(111)", root: root, store: store)
+        let unknownGrowth = try addSample(batchID: "PN5", substrate: same, root: root, store: store)
+        for (uid, batch, energy) in [(a, first.batchId, "1.5"), (b, "PN2", "2.5"), (withoutThird, "PN3", "3"), (otherSubstrate, "PN4", "3.5")] {
+            try addGrowth(uid, batchID: batch, fields: [.init("frontEnergy", energy)], root: root, store: store)
+        }
+        var salt = 0
+        func measure(_ uid: String, _ temperature: String, device: String = "0deg", instruments: Set<String> = ["8", "9", "10"], frequency: Double = 317.3, current: Double = 2) throws {
+            salt += 1
+            let csv = T.csv(instruments: instruments, salt: salt, temperature: temperature, current: current, scale: 1 + Double(salt) / 10)
+            _ = try T().add(lab.world.e, device: device, csv: ThreeOmegaAnalysisFactsTests.edit(csv, set: ["6221_frequency_hz": { _ in frequency }]), temperature: temperature, sampleUID: uid)
+        }
+        // All within the tolerances of one condition, and only the first two are in the comparison of 3ω at 30 K.
+        try measure(a, "30.01"); try measure(b, "30.03", frequency: 317.2)
+        try measure(withoutThird, "30.2", instruments: ["8", "9"], frequency: 316, current: 1.99)
+        try measure(otherSubstrate, "30.3", frequency: 315, current: 1.98)
+        try measure(unknownGrowth, "30.35", frequency: 314, current: 1.97)
+        try measure(unknownGrowth, "30.4", device: "30deg", frequency: 314, current: 1.97)
+        // At 60 K the third Sample takes part with 3ω too.
+        try measure(a, "60.01"); try measure(b, "60.02"); try measure(withoutThird, "60.2", frequency: 316, current: 1.99)
+
+        func compare(_ uids: [String], _ words: [String] = []) throws -> [AnalysisOfSamples.Result] {
+            try ask(lab, ["--sample", uids.joined(separator: ","), "--by", "frontEnergy"] + words, of: "compare").answer.results
+        }
+        let all = try compare([a, b, withoutThird, otherSubstrate, unknownGrowth])
+        #expect(all.count == 6, "\(all.map(\.conditions))")
+        let third = try #require(all.first { $0.conditions.contains("harmonic 3") && Set($0.sampleUIDs ?? []) == [a, b] })
+        #expect(third.conditions.suffix(3) == ["temperature 30.02 K", "current 0.002 A", "frequency 317.2 Hz"], "\(third.conditions)")
+        for result in all {
+            let own = try compare(result.sampleUIDs ?? [])
+            #expect(own.contains { $0.id == result.id }, "\(result.conditions) against \(own.map(\.conditions))")
+        }
+        #expect(try Set(compare([a, b, withoutThird, otherSubstrate, unknownGrowth], ["--harmonic", "3", "--temperature", "30"]).map(\.id)) == [third.id])
+
+        let saved = try lab.save(all.map(\.id))
+        #expect(saved.problems.isEmpty, "\(saved.problems)")
+        #expect(try lab.world.update(saved).toolResults?.map(\.id) == all.map(\.id))
+    }
+
     @Test("tool compare works across temperatures and recomputes by result id")
     func compareTemperatureAndRecomputeByID() throws {
         let lab = Lab(world: try .make()); defer { lab.world.cleanup() }

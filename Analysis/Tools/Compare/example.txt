@@ -5,4 +5,4 @@ Largest difference: 3 mJ − 1 mJ = 4 ohm (+66.7%).
 Note: One or more groups have a single observation; spread cannot be estimated.
 Note: Repeated measurements are kept as separate entries and never silently dropped.
 方法：ρ = 1 − 6Σdᵢ² / (n(n²−1)), OLS slope（Spearman, Am. J. Psychol. 15, 72 (1904)，doi:10.2307/1412159）
-compare 版本 1
+compare 版本 2
