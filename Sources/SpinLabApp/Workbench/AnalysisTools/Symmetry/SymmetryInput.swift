@@ -9,6 +9,12 @@ struct SymmetryInput: Codable, Equatable, Sendable {
         var error: Double?
         /// Where the value comes from (a Dataset id, a file); carried through, never used in the calculation.
         var source: String?
+        /// What was measured at this angle: points with the same name are repeats of one device, others are other devices.
+        var device: String?
+        /// Set while the tool calculates, never given or written: the point was moved by half a turn (`HalfTurn`).
+        var turned = false
+
+        private enum CodingKeys: String, CodingKey { case angleDeg, value, error, source, device }
 
         /// The angle on one turn in thousandths of a degree: points with the same key are repeats of one angle.
         var key: Int {
@@ -17,7 +23,17 @@ struct SymmetryInput: Codable, Equatable, Sendable {
         }
     }
 
+    /// What half a turn does to the quantity. Nothing in the values can tell, so the caller has to know it; the tool never assumes one.
+    enum HalfTurn: String, Codable, Sendable, CaseIterable {
+        /// θ and θ+180° are one measurement with the same value.
+        case same
+        /// They are one measurement, and the value changes its sign.
+        case opposite
+    }
+
     var points: [Point]
+    /// nil: nobody said, and θ and θ+180° are different directions.
+    var halfTurn: HalfTurn?
 
     struct Refusal: LocalizedError, Equatable {
         var errorDescription: String?
@@ -36,12 +52,16 @@ struct SymmetryInput: Codable, Equatable, Sendable {
         }
         let withError = points.filter { $0.error != nil }.count
         guard withError == 0 || withError == points.count else { throw Refusal("Give an error for every point or for none") }
-        return points.sorted { ($0.key, $0.value, $0.error ?? 0, $0.source ?? "") < ($1.key, $1.value, $1.error ?? 0, $1.source ?? "") }
+        return points.sorted { Self.inOrder($0, $1) }
+    }
+
+    static func inOrder(_ a: Point, _ b: Point) -> Bool {
+        (a.key, a.value, a.error ?? 0, a.source ?? "", a.device ?? "") < (b.key, b.value, b.error ?? 0, b.source ?? "", b.device ?? "")
     }
 
     /// Reads `0:100, 120:90±10, 30:60`: angle in degrees, value and, after `±` or `+-`, its error.
     /// `commonError` is the error of every point that names none.
-    static func parse(_ text: String, commonError: Double? = nil) throws -> SymmetryInput {
+    static func parse(_ text: String, commonError: Double? = nil, halfTurn: HalfTurn? = nil) throws -> SymmetryInput {
         let points = try text.split(whereSeparator: { ",;\n".contains($0) }).compactMap { part -> Point? in
             let word = part.replacingOccurrences(of: "+-", with: "±").replacingOccurrences(of: " ", with: "")
             guard !word.isEmpty else { return nil }
@@ -54,6 +74,6 @@ struct SymmetryInput: Codable, Equatable, Sendable {
             guard let error = Double(numbers[1]) else { throw Refusal("\"\(numbers[1])\" is not an error") }
             return Point(angleDeg: angle, value: value, error: error)
         }
-        return SymmetryInput(points: points)
+        return SymmetryInput(points: points, halfTurn: halfTurn)
     }
 }

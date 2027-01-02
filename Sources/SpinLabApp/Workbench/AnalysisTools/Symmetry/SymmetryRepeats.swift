@@ -33,12 +33,18 @@ struct SymmetryAnalysis {
     /// Of many angles only the ones farthest from the best fit are looked at as outliers.
     private static let outliersTried = 12
 
-    /// `points` in the order of `SymmetryInput.checked`.
-    init(_ points: [SymmetryInput.Point]) {
-        evidence = SymmetryEvidence(points)
+    /// The distance between the values; differences are judged against it when there are no errors.
+    private(set) var range: Double
+    private let halfTurn: SymmetryInput.HalfTurn?
+
+    /// `points` in the order of `SymmetryInput.checked`, and on half a turn when there is a rule for it.
+    init(_ points: [SymmetryInput.Point], halfTurn: SymmetryInput.HalfTurn? = nil) {
+        self.halfTurn = halfTurn
+        evidence = SymmetryEvidence(points, halfTurn: halfTurn)
         verdict = SymmetryVerdict()
         let values = points.map(\.value)
         let range = max((values.max() ?? 0) - (values.min() ?? 0), 0.1 * abs(values.reduce(0, +) / Double(values.count)))
+        self.range = range
         let byAngle = Dictionary(grouping: points, by: \.key)
         let keys = byAngle.keys.sorted()
         // Values of one angle in groups that agree among themselves.
@@ -59,27 +65,33 @@ struct SymmetryAnalysis {
             lookForOutlier(points, keys: keys)
         } else {
             disputed = open.map { Double($0.key) / 1000 }
+            // When most angles disagree, choosing among their values would only pick the nicest curve.
+            guard open.count * 2 <= keys.count else {
+                giveUp()
+                return
+            }
             settle(open, rest: points.filter { point in !open.contains { $0.key == point.key } }, all: points)
         }
     }
 
-    private static func allowed(_ a: SymmetryInput.Point, _ b: SymmetryInput.Point, range: Double) -> Double {
+    /// How far two values of one angle may be apart and still agree.
+    static func allowed(_ a: SymmetryInput.Point, _ b: SymmetryInput.Point, range: Double) -> Double {
         guard let first = a.error, let second = b.error else { return agreement * range }
         return 3 * (first * first + second * second).squareRoot()
     }
 
     /// How far a value may be from what a fit to the other points expects.
     private static func tolerance(_ point: SymmetryInput.Point, variance: Double, fit: SymmetryFit, evidence: SymmetryEvidence, probability: Double, known: Double) -> Double {
-        let times = evidence.errorsHold ? known : SymmetryStatistics.quantile(probability, freedom: max(evidence.used.count - 1 - fit.rank, 1))
+        let times = evidence.errorsHold ? known : SymmetryStatistics.quantile(probability, freedom: max(fit.freedom, 1))
         let own = point.error.map { $0 * $0 } ?? 1
         return times * (evidence.noise(of: fit) * (variance + own)).squareRoot()
     }
 
     private mutating func settle(_ open: [(key: Int, values: [[SymmetryInput.Point]])], rest: [SymmetryInput.Point], all: [SymmetryInput.Point]) {
         // 1. The other angles decide by themselves and then tell which repeat is off.
-        let others = rest.count >= 3 ? SymmetryEvidence(rest) : nil
+        let others = rest.count >= 3 ? SymmetryEvidence(rest, halfTurn: halfTurn) : nil
         if let others, case let base = SymmetryJudge.judge(others), base.state == .conclusion {
-            let fit = SymmetryFit(others.used, folds: base.parts)
+            let fit = others.fit(base.parts)
             var off: [SymmetryInput.Point] = []
             for angle in open {
                 let (expected, variance) = fit.expected(at: Double(angle.key) / 1000)
@@ -93,7 +105,7 @@ struct SymmetryAnalysis {
                 suspects += wrong
                 off += wrong.map(\.point)
             }
-            evidence = SymmetryEvidence(Self.without(off, all))
+            evidence = SymmetryEvidence(Self.without(off, all), halfTurn: halfTurn)
             verdict = SymmetryJudge.judge(evidence)
             if verdict.says(base) {
                 // The repeats were chosen to fit, so they may not raise the support.
@@ -113,7 +125,7 @@ struct SymmetryAnalysis {
         for angle in open { picks = picks.flatMap { pick in angle.values.map { pick + $0 } } }
         let tried = picks.map { pick -> (points: [SymmetryInput.Point], evidence: SymmetryEvidence, verdict: SymmetryVerdict) in
             let left = Self.without(open.flatMap { $0.values.joined() }.filter { !pick.contains($0) }, all)
-            let evidence = SymmetryEvidence(left)
+            let evidence = SymmetryEvidence(left, halfTurn: halfTurn)
             return (left, evidence, SymmetryJudge.judge(evidence))
         }
         if tried.allSatisfy({ $0.verdict.says(whole) }) {
@@ -142,17 +154,17 @@ struct SymmetryAnalysis {
         guard keys.count >= 7 else { return }
         var tried = keys
         if keys.count > Self.outliersTried {
-            let fit = SymmetryFit(evidence.used, folds: evidence.likeliest(1).first?.folds ?? [])
+            let fit = evidence.fit(evidence.likeliest(1).first?.folds ?? [])
             func miss(_ key: Int) -> Double { points.filter { $0.key == key }.map { abs($0.value - fit.expected(at: $0.angleDeg).value) / ($0.error ?? 1) }.max() ?? 0 }
             let misses = Dictionary(uniqueKeysWithValues: keys.map { ($0, miss($0)) })
             tried = keys.sorted { (-(misses[$0] ?? 0), $0) < (-(misses[$1] ?? 0), $1) }.prefix(Self.outliersTried).sorted()
         }
         var best: (evidence: SymmetryEvidence, verdict: SymmetryVerdict, suspects: [Suspect])?
         for key in tried {
-            let others = SymmetryEvidence(points.filter { $0.key != key })
+            let others = SymmetryEvidence(points.filter { $0.key != key }, halfTurn: halfTurn)
             let base = SymmetryJudge.first(others)
             guard base.state == .conclusion, base.kind != .flat, base.support > (best?.verdict.support ?? 0) + 1e-9 else { continue }
-            let fit = SymmetryFit(others.used, folds: base.parts)
+            let fit = others.fit(base.parts)
             let (expected, variance) = fit.expected(at: Double(key) / 1000)
             let found = points.filter { $0.key == key }.map { point in
                 Suspect(point: point, reason: .farFromTheOtherAngles, expected: expected,

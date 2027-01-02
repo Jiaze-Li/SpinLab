@@ -4,8 +4,6 @@ import Foundation
 /// kept points and holds every point against the Dataset it names: R_AHE of one harmonic by one method, one Sample and one
 /// measurement condition. What kind of value it is, SpinLab finds out from the numbers themselves, so nobody has to say it.
 struct AnalysisToolPublication {
-    typealias Sweep = ThreeOmegaReadOnlyAnalysis.Sweep
-
     var store = AnalysisToolResults()
     let rootURL: URL
     let assets: LibraryAssetService
@@ -13,9 +11,6 @@ struct AnalysisToolPublication {
     /// A value typed with fewer digits is still the same value.
     private static let valueTolerance = 1e-4
     private static let angleToleranceDeg = 0.5
-
-    private struct Kind { var harmonic: Int; var method: String }
-    private static let kinds = (1...3).flatMap { harmonic in ["HFE", "WA"].map { Kind(harmonic: harmonic, method: $0) } }
 
     func results(_ ids: [String]) throws -> (results: [ResearchToolResult], problems: [String]) {
         var results: [ResearchToolResult] = [], problems: [String] = []
@@ -49,28 +44,34 @@ struct AnalysisToolPublication {
             return refuse("its Datasets are not all in this Library under one Sample")
         }
         let sweeps = Dictionary(grouping: try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: [uid]), rootURL: rootURL, service: assets).sweeps, by: \.datasetID)
-        let kinds = Self.kinds.filter { kind in
+        let matching = SymmetryValues.Kind.all.filter { kind in
             points.allSatisfy { point in
-                guard let value = Self.value(kind, in: sweeps[point.source ?? ""] ?? []) else { return false }
+                guard let value = kind.value(in: sweeps[point.source ?? ""] ?? []) else { return false }
                 return abs(value - point.value) <= Self.valueTolerance * abs(value)
             }
         }
-        guard let kind = kinds.first else {
+        guard let found = matching.first else {
             return refuse("its values are not the R_AHE (in Ω, one harmonic, HFE or WA) that SpinLab reads today from the Datasets it names. If a Dataset was corrected since, run the tool again on today's values. SpinLab can check only R_AHE so far; describe another result in the text")
+        }
+        // What half a turn does follows from the harmonic, so a result calculated without it, or with the other rule, is a wrong one.
+        let kinds = matching.filter { $0.halfTurn == report.input.halfTurn }
+        guard let kind = kinds.first else {
+            return refuse("R_AHE(\(found.harmonic)ω) at θ and θ+180° is one measurement (`halfTurn`: \(found.halfTurn.rawValue)), and this result was calculated \(report.input.halfTurn.map { "with \($0.rawValue)" } ?? "without saying so"). Run tool symmetry --sample, which sets it, and use the new id")
         }
         let used = points.compactMap { sweeps[$0.source ?? ""]?.min { $0.harmonic < $1.harmonic } }
         for (point, sweep) in zip(points, used) {
             guard let angle = sweep.deviceAngleDeg, abs((point.angleDeg - angle).remainder(dividingBy: 360)) <= Self.angleToleranceDeg else {
                 return refuse("Dataset \(sweep.datasetID) is device \(sweep.device), not \(String(format: "%g", point.angleDeg))°")
             }
+            if let device = point.device, device != sweep.device { return refuse("Dataset \(sweep.datasetID) is device \(sweep.device), not \(device)") }
         }
-        guard let reference = used.first, used.allSatisfy({ Self.sameCondition($0, reference) }) else {
+        guard let reference = used.first, used.allSatisfy({ SymmetryValues.sameCondition($0, reference) }) else {
             return refuse("its points were not all measured at one temperature, current and frequency")
         }
         // Values that were there and not used: a choice among repeats can make a symmetry, so the reader gets to know.
         let unused = sweeps.filter { datasetID, sweeps in
             guard !sources.contains(datasetID), let sweep = sweeps.min(by: { $0.harmonic < $1.harmonic }), sweep.deviceAngleDeg != nil else { return false }
-            return Self.sameCondition(sweep, reference) && Self.value(kind, in: sweeps) != nil
+            return SymmetryValues.sameCondition(sweep, reference) && kind.value(in: sweeps) != nil
         }.keys.sorted()
         var notes: [String] = []
         if !unused.isEmpty { notes.append("同样条件下还有 \(unused.count) 个值没有用：\(unused.joined(separator: "、"))") }
@@ -87,29 +88,6 @@ struct AnalysisToolPublication {
             },
             notes: notes
         ))
-    }
-
-    /// As `analyze run` gives it: the 1ω value comes from the sweep of the lowest harmonic, and only when all used the same rows.
-    private static func value(_ kind: Kind, in sweeps: [Sweep]) -> Double? {
-        if kind.harmonic == 1 {
-            guard Set(sweeps.map(\.omittedRows)).count == 1, let sweep = sweeps.min(by: { $0.harmonic < $1.harmonic }) else { return nil }
-            return kind.method == "HFE" ? sweep.rahe1omegaHFEOhm : sweep.rahe1omegaWAOhm
-        }
-        let sweep = sweeps.first { $0.harmonic == kind.harmonic }
-        return kind.method == "HFE" ? sweep?.raheHFEOhm : sweep?.raheWAOhm
-    }
-
-    /// Measured alike, by the limits SpinLab compares devices with.
-    private static func sameCondition(_ a: Sweep, _ b: Sweep) -> Bool {
-        let limits = ThreeOmegaSampleComparison.Settings()
-        func close(_ x: Double, _ y: Double, _ part: Double) -> Bool { abs(x - y) <= part * max(abs(x), abs(y)) }
-        let sameFrequency = switch (a.frequencyHz, b.frequencyHz) {
-        case let (x?, y?): close(x, y, limits.frequencyRelativeTolerance)
-        case (nil, nil): true
-        default: false
-        }
-        return abs(a.temperatureK - b.temperatureK) <= limits.temperatureToleranceK
-            && close(abs(a.currentRmsA), abs(b.currentRmsA), limits.currentRelativeTolerance) && sameFrequency
     }
 }
 

@@ -6,7 +6,7 @@ import Foundation
 /// fold orders they need. So one fold order is preferred over two unless the data ask for two.
 struct SymmetryEvidence {
     /// The rotations a crystal can have. Other periods are not looked for.
-    static let candidates = [1, 2, 3, 4, 6]
+    static let rotations = [1, 2, 3, 4, 6]
     /// A fold order with at least this share of the angle dependence (amplitude squared) is its main one.
     static let mainShare = 0.75
     private static let startWeight = [1, 1, 0.5, 0.25, 0.125, 0.0625]
@@ -21,6 +21,12 @@ struct SymmetryEvidence {
         var main: Int?
     }
 
+    /// What half a turn does; the points then lie on half a turn (`SymmetryHalfTurn`).
+    let halfTurn: SymmetryInput.HalfTurn?
+    /// The fold orders that are looked for: those the rule for half a turn allows.
+    let candidates: [Int]
+    /// The part of the turn on which every direction lies once.
+    let turn: Double
     /// As they were given.
     let points: [SymmetryInput.Point]
     /// One value for each angle, the mean of its repeats. Everything is calculated with these: repeats tell how well the value of an
@@ -33,7 +39,7 @@ struct SymmetryEvidence {
     /// Parameters the angles determine for each candidate: 2 all, 1 the amplitude along one direction only, 0 nothing.
     let visible: [Int: Int]
     let mean: Double
-    /// Weighted sum of squares around the mean.
+    /// Weighted sum of squares around the mean (around 0 without a constant part).
     let scatter: Double
     /// The given errors are used as they are; false when none were given or they are smaller than the scatter allows.
     let errorsHold: Bool
@@ -41,17 +47,27 @@ struct SymmetryEvidence {
     private(set) var errorsTooSmallBy: Double?
     private var models: [Model] = []
 
-    var seen: [Int] { Self.candidates.filter { visible[$0] != 0 } }
+    /// Whether the quantity can have a part that does not depend on the angle.
+    var constant: Bool { halfTurn != .opposite }
+    /// Values beyond the constant part: what all parameters together can use up.
+    var freedom: Int { used.count - (constant ? 1 : 0) }
 
-    init(_ points: [SymmetryInput.Point]) {
-        self.init(points, errorsHold: points.allSatisfy { $0.error != nil })
+    var seen: [Int] { candidates.filter { visible[$0] != 0 } }
+
+    init(_ points: [SymmetryInput.Point], halfTurn: SymmetryInput.HalfTurn? = nil) {
+        self.init(points, halfTurn: halfTurn, errorsHold: points.allSatisfy { $0.error != nil })
         guard errorsHold, let times = misfit() else { return }
-        self = SymmetryEvidence(points, errorsHold: false)
+        self = SymmetryEvidence(points, halfTurn: halfTurn, errorsHold: false)
         errorsTooSmallBy = times
     }
 
-    private init(_ points: [SymmetryInput.Point], errorsHold: Bool) {
+    private init(_ points: [SymmetryInput.Point], halfTurn: SymmetryInput.HalfTurn?, errorsHold: Bool) {
         self.points = points
+        self.halfTurn = halfTurn
+        let constantPart = halfTurn != .opposite, turn = halfTurn == nil ? 360.0 : 180.0
+        let candidates = halfTurn?.folds ?? Self.rotations
+        self.candidates = candidates
+        self.turn = turn
         self.errorsHold = errorsHold
         let repeats = Dictionary(grouping: points, by: \.key)
         let keys = repeats.keys.sorted()
@@ -60,29 +76,29 @@ struct SymmetryEvidence {
         let weights = single.map { 1 / ($0.error ?? 1) }
         let values = zip(single, weights).map { $0.value * $1 }
         angles = keys.map { Double($0) / 1000 }
-        let gaps = zip(angles, angles.dropFirst()).map { $1 - $0 } + [(angles.first ?? 0) + 360 - (angles.last ?? 0)]
-        arc = 360 - (gaps.max() ?? 360)
-        mean = SymmetryFit.dot(values, weights) / SymmetryFit.dot(weights, weights)
+        let gaps = zip(angles, angles.dropFirst()).map { $1 - $0 } + [(angles.first ?? 0) + turn - (angles.last ?? 0)]
+        arc = turn - (gaps.max() ?? turn)
+        mean = constantPart ? SymmetryFit.dot(values, weights) / SymmetryFit.dot(weights, weights) : 0
         let centred = zip(values, weights).map { [mean] in $0 - mean * $1 }
         scatter = SymmetryFit.dot(centred, centred)
 
         // Every column without its constant part; a model adds its columns to those of the model without its last fold order.
         let size = SymmetryFit.dot(weights, weights).squareRoot()
-        let constant = weights.map { $0 / size }
+        let constant = constantPart ? [weights.map { $0 / size }] : []
         func grown(_ basis: [[Double]], by fold: Int) -> [[Double]] {
             var basis = basis
             for wave in [cos, sin] as [(Double) -> Double] {
                 let column = zip(single, weights).map { wave(Double(fold) * $0.angleDeg * .pi / 180) * $1 }
-                let rest = SymmetryFit.orthogonal(column, to: [constant] + basis).rest
+                let rest = SymmetryFit.orthogonal(column, to: constant + basis).rest
                 let length = SymmetryFit.dot(rest, rest).squareRoot()
                 if length > 1e-6 * size { basis.append(rest.map { $0 / length }) }
             }
             return basis
         }
-        visible = Dictionary(uniqueKeysWithValues: Self.candidates.map { ($0, grown([], by: $0).count) })
+        visible = Dictionary(uniqueKeysWithValues: candidates.map { ($0, grown([], by: $0).count) })
         var built: [Model] = [Model(folds: [], rank: 0, explained: 0, basis: [])]
         var layer = built
-        for _ in Self.candidates {
+        for _ in candidates {
             layer = layer.flatMap { smaller in
                 seen.filter { $0 > smaller.folds.last ?? 0 }.map { fold in
                     let basis = grown(smaller.basis, by: fold)
@@ -98,10 +114,13 @@ struct SymmetryEvidence {
         }
         weigh()
         for index in models.indices where models[index].probability > 1e-9 {
-            let powers = SymmetryFit(used, folds: models[index].folds).powers
+            let powers = fit(models[index].folds).powers
             models[index].main = zip(models[index].folds, powers).first { $0.1 >= Self.mainShare * powers.reduce(0, +) }?.0
         }
     }
+
+    /// The best fit of these fold orders to one value for each angle.
+    func fit(_ folds: [Int]) -> SymmetryFit { SymmetryFit(used, folds: folds, constant: constant) }
 
     /// The value of one angle. Errors that hold shrink with every repeat; otherwise each angle counts the same, however often it
     /// was measured.
@@ -124,7 +143,7 @@ struct SymmetryEvidence {
         }
         let means = Dictionary(uniqueKeysWithValues: used.map { ($0.key, $0.value) })
         let within = points.reduce(0) { $0 + pow(($1.value - (means[$1.key] ?? $1.value)) / ($1.error ?? 1), 2) }
-        let around = models.max { $0.probability < $1.probability }.flatMap { excess(max(scatter - $0.explained, 0), used.count - 1 - $0.rank) }
+        let around = models.max { $0.probability < $1.probability }.flatMap { excess(max(scatter - $0.explained, 0), freedom - $0.rank) }
         return [excess(within, points.count - used.count), around].compactMap { $0 }.max()
     }
 
@@ -135,8 +154,8 @@ struct SymmetryEvidence {
             let start = log(Self.startWeight[model.folds.count] / (sameSize[model.folds.count] ?? 1))
             if model.rank == 0 { return start }
             if errorsHold { return start + SymmetryStatistics.logEvidence(parameters: model.rank, chiSquare: model.explained) }
-            guard model.rank <= used.count - 2, !flat else { return start }
-            return start + SymmetryStatistics.logEvidence(count: used.count, parameters: model.rank, explained: min(model.explained / scatter, 1 - 1e-9))
+            guard model.rank < freedom, !flat else { return start }
+            return start + SymmetryStatistics.logEvidence(freedom: freedom, parameters: model.rank, explained: min(model.explained / scatter, 1 - 1e-9))
         }
         let largest = logs.max() ?? 0
         let total = logs.reduce(0) { $0 + exp($1 - largest) }
@@ -178,12 +197,11 @@ struct SymmetryEvidence {
 
     /// Whether these fold orders alone leave no more than the given errors allow.
     func explains(_ fit: SymmetryFit) -> Bool {
-        let freedom = used.count - 1 - fit.rank
-        return !errorsHold || freedom < 1 || SymmetryStatistics.chiSquareTail(fit.remaining, freedom: freedom) >= 0.01
+        !errorsHold || fit.freedom < 1 || SymmetryStatistics.chiSquareTail(fit.remaining, freedom: fit.freedom) >= 0.01
     }
 
     /// Variance of a value of weight 1 beside a fit.
     func noise(of fit: SymmetryFit) -> Double {
-        errorsHold ? 1 : fit.remaining / Double(max(used.count - 1 - fit.rank, 1))
+        errorsHold ? 1 : fit.remaining / Double(max(fit.freedom, 1))
     }
 }
