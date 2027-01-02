@@ -285,7 +285,12 @@ def _serve(folder: Path):
         def log_message(self, *args: object) -> None:
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
+    class QuietServer(http.server.ThreadingHTTPServer):
+        # Chrome opens 6+ concurrent connections for CSS/JS/data; default backlog (5) drops them.
+        request_queue_size = 64
+        daemon_threads = True
+
+    server = QuietServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_port}"

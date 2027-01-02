@@ -5,7 +5,7 @@
 .new-sample-head h1 { font-size: 20px; margin: 0; }
 .new-sample-back { color: var(--accent); text-decoration: none; }
 .new-sample-form .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
-.new-sample-form .field-label { font-size: 13px; color: var(--muted); }
+.new-sample-form .field-label { font-size: 14px; color: var(--muted); }
 .new-sample-form input[type="text"],
 .new-sample-form input[type="date"],
 .new-sample-form select {
@@ -33,7 +33,7 @@
 .new-sample-form .add-substrate {
   border: 0; background: none; color: var(--accent); font-size: 15px; padding: 4px 0;
 }
-.new-sample-form .field-hint { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.new-sample-form .field-hint { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .new-sample-form .field-input { display: flex; align-items: center; gap: 8px; }
 .new-sample-form .field-unit { min-width: 32px; color: var(--muted); font-size: 14px; }
 .new-sample-form .field-check { flex-direction: row; align-items: center; gap: 8px; }

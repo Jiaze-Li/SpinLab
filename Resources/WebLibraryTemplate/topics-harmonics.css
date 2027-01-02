@@ -14,11 +14,11 @@ div.hr-report { display:grid; grid-template-columns:minmax(340px,34%) minmax(0,1
 .hr-report p,.hr-report summary { font-size:14px; }
 .hr-report button { color:var(--accent); background:transparent; border:0; border-radius:7px; font-size:14px; font-weight:600; cursor:pointer; padding:9px; min-width:0; }
 .hr-report button:hover,.hr-report [aria-pressed="true"] { background:var(--accent-soft); color:var(--accent); }
-.hr-legend { font-size:13px; color:var(--muted); padding:8px 0; }
+.hr-legend { font-size:14px; color:var(--muted); padding:8px 0; }
 .hr-legend span { font-weight:600; color:var(--text); }
 .hr-legend span::before { display:inline-block; vertical-align:middle; content:""; width:17px; height:4px; margin-right:5px; border-radius:3px; background:var(--trace); }
 .hr-temp { border-top:1px solid var(--line); padding-top:12px; margin:12px 0 5px; }
-.hr-temp span,.hr-report small,.hr-report .hr-axis { font-weight:400; font-size:12px; color:var(--muted); }
+.hr-temp span,.hr-report small,.hr-report .hr-axis { font-weight:400; font-size:14px; color:var(--muted); }
 .hr-temp small { color:var(--warn); }
 .hr-plots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .hr-report figure { margin:0; text-align:center; min-width:0; }
@@ -29,7 +29,7 @@ div.hr-report { display:grid; grid-template-columns:minmax(340px,34%) minmax(0,1
 .hr-axis { text-align:center; }
 .hr-scroll { overflow:auto; margin:6px 0 10px; }
 .hr-table { min-width:calc(110px + 102px * var(--count)); }
-.hr-report .hr-rank { display:grid; width:100%; grid-template-columns:110px repeat(var(--count),minmax(0,1fr)); align-items:center; gap:6px; padding:0; font-size:13px; min-height:34px; color:var(--text); font-weight:400; text-align:center; }
+.hr-report .hr-rank { display:grid; width:100%; grid-template-columns:110px repeat(var(--count),minmax(0,1fr)); align-items:center; gap:6px; padding:0; font-size:14px; min-height:34px; color:var(--text); font-weight:400; text-align:center; }
 .hr-rank strong { text-align:left; overflow-wrap:anywhere; padding:6px 4px; }
 .hr-rank small { display:block; }
 .hr-value { display:grid; grid-template-columns:minmax(0,1fr) 50px; text-align:right; gap:3px; padding-right:4px; align-items:center; }
@@ -56,11 +56,11 @@ div.hr-report { display:grid; grid-template-columns:minmax(340px,34%) minmax(0,1
   .hr-plots { gap:4px; }
   .hr-plots text { display:none; }
   .hr-plots polyline { stroke-width:4; }
-  .hr-plots figcaption { font-size:13px; }
+  .hr-plots figcaption { font-size:14px; }
   .hr-plots svg { background:var(--surface-soft); border-radius:6px; }
-  .hr-report .hr-rank { grid-template-columns:86px repeat(var(--count),minmax(0,1fr)); font-size:12px; }
+  .hr-report .hr-rank { grid-template-columns:86px repeat(var(--count),minmax(0,1fr)); font-size:14px; }
   .hr-table { min-width:calc(86px + 95px * var(--count)); }
-  .hr-legend { font-size:12px; }
+  .hr-legend { font-size:14px; }
 }
 .hr-table .hr-rank strong { position:sticky; left:0; background:var(--surface); z-index:1; }
 .hr-table .hr-rank[aria-pressed="true"] strong { background:var(--bg-accent); }
