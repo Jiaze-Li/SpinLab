@@ -11,8 +11,6 @@
       "subdirs": [""],
       "unlayered_reason": "Foundation module below every area: no screens, state, workflows or storage of its own."
     },
-    {"name": "Analysis", "rank": 0, "roots": ["Sources/Analysis"], "subdirs": ["Common", "Symmetry"],
-     "unlayered_reason": "The analyses: numbers in, report out. Each folder is a target of its own that sees only Common; scripts/check_analysis_boundary.py guards them."},
     {
       "name": "Shared/Domain",
       "rank": 1,

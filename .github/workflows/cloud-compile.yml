@@ -15,6 +15,7 @@ on:
       - 'claude/**'
     paths:
       - 'Sources/**'
+      - 'Analysis/**'
       - 'Tests/**'
       - 'Package.swift'
       - 'Package.resolved'

@@ -26,7 +26,7 @@ jobs:
   architecture:
     name: Architecture
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -54,22 +54,24 @@ jobs:
             python3 -I "$guard" --root . --summary "$GITHUB_STEP_SUMMARY"
           fi
 
-      # The analyses (Sources/Analysis) stay on their own: what the compiler cannot see of it. Pull requests run main's copy; it
-      # reads the Swift scanner of check_architecture.py from beside itself. Only the pull request that introduces it runs its own.
-      - name: Test the analysis boundary guard
-        run: python3 -m unittest scripts/tests/test_check_analysis_boundary.py
-
-      - name: The analyses reach nothing but their numbers
+      # The analyses (Analysis/) are a package of their own. Each is built and run here, where there is no SpinLab, also with the
+      # others taken out. Pull requests are checked by main's copy of the check; one that changes the check itself needs the label.
+      - name: The analyses stand alone, a table in and a report out
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
-          guard=scripts/check_analysis_boundary.py
+          python3 -m unittest scripts/tests/test_analysis_shells.py
+          check=(python3 -I Analysis/analysis.py check)
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e HEAD^1:scripts/check_analysis_boundary.py 2>/dev/null; then
-              guard="$RUNNER_TEMP/check_analysis_boundary.py"
-              git show HEAD^1:scripts/check_analysis_boundary.py > "$guard"
+            if git diff --quiet HEAD^1 -- Analysis .github/workflows/architecture-guard.yml; then echo "Analysis/ is as on main."; exit 0; fi
+            if git cat-file -e HEAD^1:Analysis/analysis.py 2>/dev/null && { git diff --quiet HEAD^1 -- Analysis/analysis.py || [[ ",$LABELS," != *,architecture-approved,* ]]; }; then
+              git show HEAD^1:Analysis/analysis.py > "$RUNNER_TEMP/analysis.py"
+              check=(python3 -I "$RUNNER_TEMP/analysis.py" check)
             fi
+            check+=(--base HEAD^1 --labels "$LABELS")
           fi
-          python3 -I "$guard" --root .
+          "${check[@]}" --root Analysis
 
       # Rule 3c (issue #340): Swift files and types over 800 lines may only shrink. Same pattern as
       # above: pull requests run main's copy of the check against main's baseline.

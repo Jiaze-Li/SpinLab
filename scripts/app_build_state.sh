@@ -18,6 +18,7 @@ inputs=(
   Package.swift
   Package.resolved
   Sources
+  Analysis
   Resources/AppIcon.icns
   Resources/WebLibraryTemplate
   scripts/build_desktop_app.sh

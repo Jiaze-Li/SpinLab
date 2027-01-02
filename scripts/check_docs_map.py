@@ -47,7 +47,7 @@ from pathlib import Path
 
 MAP = "docs/DOCS_MAP.md"
 ENTRY_DOCS = ("CLAUDE.md", "AGENTS.md")
-SOURCE_ROOTS = ("Sources/",)
+SOURCE_ROOTS = ("Sources/", "Analysis/")
 DOCS_HEADING = "## Documents"
 UNDESCRIBED_HEADING = "## Undescribed code"
 
@@ -162,7 +162,7 @@ def check_entry(root: Path, e: Entry, files: list[str], workflows: str) -> list[
             problems.append(f"{where}: code path {code} does not exist (a folder ends with /)")
     for check in e.checks:
         if TEST_CLASS.match(check):
-            if not any(f.startswith("Tests/") and f.endswith("/" + check + ".swift") for f in files):
+            if not any(f.startswith(("Tests/", "Analysis/")) and f.endswith("/" + check + ".swift") for f in files):
                 problems.append(f"{where}: test {check} has no file Tests/**/{check}.swift")
         elif check.startswith("scripts/"):
             if not (root / check).is_file():
