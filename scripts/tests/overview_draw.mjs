@@ -1,9 +1,13 @@
-// Tests for overview-draw.js and overview-large.js unit consistency (small loops vs large plot and pointer readout).
+// Tests for overview-draw.js delegation onto combined-figures.js (specs/05_PLOT_RULES.md#combined-figures).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const box = { window: {} };
+vm.runInNewContext(
+  readFileSync(new URL("../../Resources/WebLibraryTemplate/combined-figures.js", import.meta.url), "utf8"),
+  box
+);
 vm.runInNewContext(
   readFileSync(new URL("../../Resources/WebLibraryTemplate/overview-model.js", import.meta.url), "utf8"),
   box
@@ -13,13 +17,14 @@ vm.runInNewContext(
   box
 );
 const D = box.window.SpinLabOverviewDraw;
+const CF = box.window.SpinLabCombinedFigures;
 
 const approx = (actual, expected, tol = 1e-6, msg = "") => {
   assert.ok(Math.abs(actual - expected) <= tol, `${msg}: expected ${expected}, got ${actual}`);
 };
 
 const parseFirstPathCoords = (svg) => {
-  const m = svg.match(/<path class="ov-line[^"]*"[^>]*d="([^"]+)"/);
+  const m = svg.match(/<path class="ov-line"[^>]*d="([^"]+)"/);
   assert.ok(m, "expected an ov-line path in SVG");
   return [...m[1].matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((p) => ({
     x: Number(p[1]),
@@ -28,8 +33,9 @@ const parseFirstPathCoords = (svg) => {
 };
 
 const tests = {
-  "loops() and large() normalize lock-in V to Ω consistently when currentMA is known"() {
+  "loops() and large() render via combined-figures.js with Ω normalization when currentMA is known"() {
     const harmonic = {
+      harmonic: 1,
       angles: [
         {
           angle: 0,
@@ -46,11 +52,19 @@ const tests = {
     const small = D.loops(harmonic, curves, false);
     assert.ok(small.note.includes("Ω"), `small plot note should use Ω, got: ${small.note}`);
     assert.ok(small.note.includes("±2 Ω"), `small plot note should show ±2 Ω, got: ${small.note}`);
+    assert.ok(small.svg.includes('class="ov-line"'), "small plot should carry ov-line class for angle highlight");
+    assert.ok(small.svg.includes('data-angle="0"'), "small plot should carry data-angle attribute");
+    assert.ok(small.svg.includes(`stroke="${CF.SERIES[0]}"`), "small plot should use combined-figures series color");
 
     const centered = D.large(harmonic, curves, false, 400, 300);
     assert.equal(centered.unit, "Ω", "large() should return unit Ω when currentMA is known");
-    assert.ok(centered.svg.includes("R (Ω)"), `large() Y-axis label should show R (Ω), got SVG: ${centered.svg}`);
+    assert.ok(centered.svg.includes("μ₀H (T)"), `large() X-axis label should show μ₀H (T), got SVG: ${centered.svg}`);
+    assert.ok(centered.svg.includes("1ω R_xy (Ω)"), `large() Y-axis label should show 1ω R_xy (Ω), got SVG: ${centered.svg}`);
     assert.ok(!centered.svg.includes("Signal ("), "large() should not label Ω plot as Signal (V)");
+    assert.ok(!centered.svg.includes("ov-grid"), "large() must not render legacy grid lines");
+    assert.ok(centered.svg.includes("<rect "), "large() should render closed frame");
+    assert.ok(centered.svg.includes('font-family="Arial'), "large() text should use Arial");
+    assert.ok(centered.svg.includes('fill="#000000"'), "large() text should use pure black");
     assert.equal(centered.points.length, 2);
     approx(centered.points[0].signal, 0, 1e-9, "centered first point in Ω");
     approx(centered.points[1].signal, 2, 1e-9, "centered second point in Ω");
@@ -71,6 +85,7 @@ const tests = {
 
   "loops() and large() stay in V when currentMA is missing"() {
     const harmonic = {
+      harmonic: 1,
       angles: [
         {
           angle: 0,
@@ -96,6 +111,7 @@ const tests = {
 
   "large() handles zero-signal curve without falling back to nano prefix"() {
     const harmonic = {
+      harmonic: 1,
       angles: [
         {
           angle: 0,
@@ -107,6 +123,20 @@ const tests = {
     const large = D.large(harmonic, curves, false, 400, 300);
     assert.equal(large.unit, "Ω");
     assert.ok(!large.svg.includes("(nΩ)"), `zero-signal curve should not use nΩ prefix, got SVG: ${large.svg}`);
+  },
+
+  "keyHtml() colors angle swatches with combined-figures.js deviceColor"() {
+    const html = D.keyHtml([
+      {
+        angles: [
+          { angle: 30, loops: [{}] },
+          { angle: 0, loops: [{}, {}] },
+        ],
+      },
+    ]);
+    assert.ok(html.includes(`style="background:${CF.deviceColor("0deg", ["0deg", "30deg"])}"`), html);
+    assert.ok(html.includes(`style="background:${CF.deviceColor("30deg", ["0deg", "30deg"])}"`), html);
+    assert.ok(html.includes("×2"), "repeat count should still be shown");
   },
 
   "overview-large.js readout uses drawn.unit instead of hardcoded V"() {

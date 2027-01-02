@@ -93,7 +93,7 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,
     "scripts/unused_code_baseline.json": None,
-    "scripts/web_plot_style_baseline.json": 1149,
+    "scripts/web_plot_style_baseline.json": None,
     # Only shrinks too (scripts/check_unused_code.py --base-allowlist); not matched by BASELINE_FILE.
     "scripts/unused_code_allowlist.json": None,
     GRANDFATHERED_KEY: None,

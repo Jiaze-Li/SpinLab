@@ -1,0 +1,1 @@
+const svg = '<svg viewBox="0 0 200 140"><path d="M0 0L10 10"/></svg>';

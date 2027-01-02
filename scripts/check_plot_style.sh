@@ -107,7 +107,7 @@ text_tag = re.compile(r"<text\b[^>]*>")
 fill_attr = re.compile(r'\bfill\s*=\s*["\']([^"\']+)["\']', re.I)
 stroke_attr = re.compile(r"\bstroke\s*=", re.I)
 text_shadow = re.compile(r"text-shadow", re.I)
-custom_svg = re.compile(r'<svg[^>]*role\s*=\s*["\']img["\']|<polyline\b', re.I)
+custom_svg = re.compile(r"<svg\b|<polyline\b", re.I)
 custom_palette = re.compile(r"\b(?:const|let|var)\s+(?:plot)?palette\s*=\s*\[[^\]]*#[0-9a-fA-F]{3,6}", re.I)
 
 violations = []
