@@ -169,7 +169,7 @@
       ${i && !ymax ? "" : `<text x="49" y="${97 - 74 * i}" text-anchor="end">${number(i * ymax * factor)}</text>`}`).join("");
     const svg = `<svg role="img" aria-label="${title} at ${degrees(row.temp)} K" viewBox="-14 0 370 200">
       <path d="M56 18H336V166H56Z M196 18V166 M56 92H336" stroke="var(--line-strong)" fill="none"/>
-      <g fill="currentColor" text-anchor="middle" font-size="13">${ticks}</g>
+      <g fill="currentColor" text-anchor="middle" font-size="14">${ticks}</g>
       <g stroke-width="2.4" stroke-linejoin="round" fill="none">${lines}</g></svg>`;
     return `<figure>${caption}${big ? svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${degrees(row.temp)} K">${svg}</button>`}
       ${missing.length ? `<small>No usable ${title} signal for ${esc(missing.map(label).join(", "))}</small>` : ""}</figure>`;

@@ -83,7 +83,22 @@
 
   const CHANGE_HEADS = [["new", "Added"], ["supports", "Supported"], ["revises", "Revised"], ["overturns", "Overturned"]];
 
-  // ---- topic home ---------------------------------------------------------------------------------
+  const FIGURE_PARAMS = ["k", "s", "t", "h", "d", "v", "u", "z", "cmp", "cv"];
+  let topicSelectionHandler = null;
+  function clearTopicSelectionHandler() {
+    if (!topicSelectionHandler) return;
+    window.removeEventListener("research:selection", topicSelectionHandler);
+    topicSelectionHandler = null;
+  }
+  function activeTopicTab() {
+    const p = R.params();
+    const explicit = p.get("tab");
+    if (explicit === "summary" || explicit === "analyses" || explicit === "figures") return explicit;
+    if (FIGURE_PARAMS.some((k) => p.has(k)) || location.hash === "#figures") return "figures";
+    return "summary";
+  }
+
+  // ---- topic home (3-tab layout: Summary, Analyses, Figures) ---------------------------------------
   async function renderTopic(topicId) {
     if (!R.safeId(topicId)) { root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox("This topic link is not valid.")}`; return state("error"); }
     const all = await R.loadTopic(topicId);
@@ -91,66 +106,222 @@
       root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox(all.problem)}`;
       return state("error");
     }
-    const screenings = R.screeningSection(all);
     const loaded = withoutScreenings(all);
     const ctx = topicContext(loaded);
     const { readable, latest, syn, known } = currentJudgement(loaded);
     setTitle(loaded.topic.title);
-    const title = header(loaded.topic.title, [["Research", RESEARCH_HREF]],
-      `<p class="rs-question">${esc(loaded.topic.question)}</p>`);
-    if (!latest) {
-      root.innerHTML = `${title}${screenings}${updateProblems(loaded)}<p class="rs-empty">This topic has no readable update yet.</p>`;
-      return state(loaded.updates.length ? "error" : "ready");
-    }
-    const stale = latest !== loaded.updates[loaded.updates.length - 1];
-    const flagged = changedCount(ctx, latest);
-    const correction = (latest.data.claims || []).some((c) => ["revises", "overturns"].includes(c.change));
-    const changes = CHANGE_HEADS.map(([change, name]) => {
-      const claims = (latest.data.claims || []).filter((c) => (c.change || "new") === change);
-      return claims.length ? `<h3>${name}</h3>${claims.map((c) => R.renderClaim(ctx, latest, c)).join("")}` : "";
+    const updateCount = loaded.updates.length;
+    const quietMeta = `<p class="rs-draftline rs-meta-quiet"><span class="rs-badge">AI draft · not adopted</span>${latest ? ` · Updated ${esc(R.date(latest.data.createdAt))}` : ""} · ${updateCount} update${updateCount === 1 ? "" : "s"}</p>`;
+    const title = `<header class="rs-head rs-topic-head"><div class="rs-topic-head-main">${crumbs([["Research", RESEARCH_HREF], [loaded.topic.title, null]])}<h1>${esc(loaded.topic.title)}</h1><p class="rs-question">${esc(loaded.topic.question)}</p>${quietMeta}</div></header>`;
+
+    const initialTab = activeTopicTab();
+    const tabsNav = `<nav class="rs-topic-tabs" role="tablist" aria-label="Topic sections">
+      <button type="button" class="rs-topic-tab" role="tab" data-tab="summary" aria-selected="${initialTab === "summary"}">Summary</button>
+      <button type="button" class="rs-topic-tab" role="tab" data-tab="analyses" aria-selected="${initialTab === "analyses"}">Analyses</button>
+      <button type="button" class="rs-topic-tab" role="tab" data-tab="figures" aria-selected="${initialTab === "figures"}">Figures</button>
+    </nav>`;
+
+    const historyItems = [...loaded.updates].reverse().map((u) => {
+      const d = u.data;
+      return d ? `<li class="rs-analysis-row">
+        <div class="rs-analysis-main">
+          <div class="rs-analysis-row-title">
+            <h3><a href="${esc(R.updateHref(ctx.topicId, u.id))}">${esc(d.title)}</a></h3>
+            <span class="rs-prov rs-prov-ai" data-provenance="ai">AI Analysis</span>
+          </div>
+          <p class="rs-history-summary">${esc(d.summary)}</p>
+          <div class="rs-analysis-row-meta">
+            <span>${esc(R.KIND[d.kind] || d.kind)}</span>
+            <span class="rs-sep" aria-hidden="true">·</span>
+            <span>${esc(d.author?.name || "AI")}</span>
+            <span class="rs-sep" aria-hidden="true">·</span>
+            <span>${(d.claims || []).length} claims · ${(d.figures || []).length} figures</span>
+          </div>
+        </div>
+        <div class="rs-analysis-aside"><span class="rs-analysis-date">${esc(R.date(d.createdAt))}</span></div>
+      </li>` : `<li class="rs-analysis-row">${alertBox(u.problem)}</li>`;
     }).join("");
-    const withFigures = readable.some((u) => (u.data.figures || []).length || (u.data.coverage || []).length);
-    // The claims the synthesis names, wherever they come from (an older update's claim stays what it was).
-    const found = (refs) => (refs || []).map((r) => ({ ref: r, ...R.findClaim(ctx, r) })).filter((f) => f.claim);
-    const uncertain = found(syn.uncertain);
-    // Key evidence: the first evidence items of each established claim (the rest sit behind its own page).
-    const keyEvidence = known.map((f) => R.evidenceBlock(ctx, f.update, (f.claim.evidence || []).slice(0, 3), `${f.claim.text.length > 70 ? `${f.claim.text.slice(0, 67)}…` : f.claim.text} — key evidence`, false)).join("");
-    const limits = [...known, ...uncertain].filter((f) => (f.claim.limits || []).length || f.claim.state === "uncertain");
-    const counter = known.concat(uncertain, found((syn.conflicts || []).flatMap((c) => c.claims || [])))
-      .filter((f, i, all) => (f.claim.counterEvidence || []).length && all.findIndex((g) => g.claim === f.claim) === i);
-    const conflicts = (syn.conflicts || []).map((c) => `<li class="rs-ref"><div>${chip("conflicting", "Conflict")} <span class="rs-ref-text">${esc(c.text)}</span></div>
-      <ul class="rs-refs">${(c.claims || []).map((r) => R.renderRef(ctx, r, latest.id)).join("")}</ul></li>`).join("");
-    root.innerHTML = `${title}${screenings}
-      ${statusNotice(loaded)}${updateProblems(loaded)}
-      ${stale ? alertBox("The newest update could not be read; this is the synthesis of the newest readable one.") : ""}
-      <section aria-labelledby="now-h" data-section="judgement"><h2 id="now-h">Current judgement</h2>
-        <p class="rs-asof"><a href="${esc(R.updateHref(ctx.topicId, latest.id))}">Read report · ${esc(R.date(latest.data.createdAt))} →</a>${flagged ? ` · ${chip("warn", `${flagged} evidence item${flagged === 1 ? "" : "s"} on changed Datasets`)}` : ""}</p>
-        ${refList(ctx, syn.known, latest.id, "Nothing is established yet.")}</section>
-      <section aria-labelledby="chg-h" data-section="changed"><h2 id="chg-h">What changed last</h2>
-        <p>${esc(latest.data.summary)}</p>${changes ? `<details class="rs-details"${correction ? " open" : ""}><summary>Review changes</summary>${changes}</details>` : ""}</section>
-      ${keyEvidence ? `<section aria-labelledby="ev-h" data-section="evidence"><h2 id="ev-h">Key evidence</h2>${keyEvidence}</section>` : ""}
-      ${uncertain.length || limits.length ? `<section aria-labelledby="lim-h" data-section="limits"><h2 id="lim-h">Limits and what is uncertain</h2>
-        ${uncertain.length ? `<h3>Uncertain</h3>${refList(ctx, syn.uncertain, latest.id, "")}` : ""}
-        ${limits.length ? `<ul class="rs-limits">${limits.flatMap((f) => (f.claim.limits || []).map((l) => `<li>${esc(l)} <a href="${esc(R.updateHref(ctx.topicId, f.update.id) + `#claim-${f.claim.id}`)}">Source</a></li>`)).join("")}</ul>` : ""}</section>` : ""}
-      ${conflicts || counter.length ? `<section aria-labelledby="ctr-h" data-section="counter"><h2 id="ctr-h">Counter-evidence</h2>
-        ${conflicts ? `<ul class="rs-refs">${conflicts}</ul>` : ""}
-        ${counter.map((f) => R.evidenceBlock(ctx, f.update, f.claim.counterEvidence, `Counterexamples to “${f.claim.text.slice(0, 60)}${f.claim.text.length > 60 ? "…" : ""}”`, true)).join("")}
+
+    const historySection = `<section class="rs-analysis-section rs-history-section" aria-labelledby="tl-h" data-section="history">
+      <details class="rs-history-disclosure">
+        <summary id="tl-h">History &amp; corrections (${loaded.updates.length} update${loaded.updates.length === 1 ? "" : "s"})</summary>
+        ${loaded.updates.length ? `<ol class="rs-analysis-rows rs-history-rows">${historyItems}</ol>` : `<p class="rs-empty">No updates recorded yet.</p>`}
+      </details>
+    </section>`;
+
+    const analysesPanel = `<div class="rs-tab-panel" data-panel="analyses"${initialTab === "analyses" ? "" : " hidden"}>
+      <div class="rs-analysis-filters" id="rs-analysis-filters" role="group" aria-label="Filter analyses">
+        <button type="button" class="rs-filter-pill is-active" data-filter="all">All</button>
+        <button type="button" class="rs-filter-pill" data-filter="screening">Screening</button>
+        <button type="button" class="rs-filter-pill" data-filter="symmetry">Symmetry</button>
+        <button type="button" class="rs-filter-pill" data-filter="compare">Compare</button>
+        <button type="button" class="rs-filter-pill" data-filter="history">History</button>
+      </div>
+      <div class="rs-analysis-list">
+        ${R.screeningSection(all)}
+        <section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry" data-empty="true" hidden>
+          <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="sym-h">Symmetry</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Symmetry Analysis</span></div>
+          <p class="rs-empty">No symmetry analyses published for this topic yet.</p>
+        </section>
+        <section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare" data-empty="true" hidden>
+          <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="cmp-h">Compare</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Comparison Tool</span></div>
+          <p class="rs-empty">No comparison analyses published for this topic yet.</p>
+        </section>
+        ${historySection}
+      </div>
+    </div>`;
+
+    let summaryPanel;
+    let withFigures = false;
+    if (!latest) {
+      summaryPanel = `<div class="rs-tab-panel" data-panel="summary"${initialTab === "summary" ? "" : " hidden"}>${updateProblems(loaded)}<p class="rs-empty">This topic has no readable update yet.</p></div>`;
+    } else {
+      const stale = latest !== loaded.updates[loaded.updates.length - 1];
+      const flagged = changedCount(ctx, latest);
+      const correction = (latest.data.claims || []).some((c) => ["revises", "overturns"].includes(c.change));
+      const changes = CHANGE_HEADS.map(([change, name]) => {
+        const claims = (latest.data.claims || []).filter((c) => (c.change || "new") === change);
+        return claims.length ? `<h3>${name}</h3>${claims.map((c) => R.renderClaim(ctx, latest, c)).join("")}` : "";
+      }).join("");
+      withFigures = readable.some((u) => (u.data.figures || []).length || (u.data.coverage || []).length);
+      const found = (refs) => (refs || []).map((r) => ({ ref: r, ...R.findClaim(ctx, r) })).filter((f) => f.claim);
+      const uncertain = found(syn.uncertain);
+      const limits = [...known, ...uncertain].filter((f) => (f.claim.limits || []).length || f.claim.state === "uncertain");
+      const counter = known.concat(uncertain, found((syn.conflicts || []).flatMap((c) => c.claims || [])))
+        .filter((f, i, arr) => (f.claim.counterEvidence || []).length && arr.findIndex((g) => g.claim === f.claim) === i);
+      const conflicts = (syn.conflicts || []).map((c) => `<li class="rs-ref"><div>${chip("conflicting", "Conflict")} <span class="rs-ref-text">${esc(c.text)}</span></div>
+        <ul class="rs-refs">${(c.claims || []).map((r) => R.renderRef(ctx, r, latest.id)).join("")}</ul></li>`).join("");
+
+      const hero = R.leadFigure(latest.data);
+      const heroHtml = hero && R.safeRel(hero.image)
+        ? `<figure class="rs-hero-fig">
+            <img loading="lazy" src="${esc(`./research/${ctx.topicId}/updates/${latest.id}/${hero.image}`)}" alt="${esc(hero.caption || R.plotLabel(hero))}" />
+            <figcaption><span>${esc(R.plotLabel(hero))}</span><button type="button" class="rs-link-btn" data-open-tab="figures">View all figures →</button></figcaption>
+          </figure>`
+        : "";
+
+      const leadClaim = known[0]?.claim;
+      const statusChip = leadClaim ? chip(leadClaim.state, R.STATE[leadClaim.state] || leadClaim.state) : "";
+
+      summaryPanel = `<div class="rs-tab-panel" data-panel="summary"${initialTab === "summary" ? "" : " hidden"}>
+        ${statusNotice(loaded)}${updateProblems(loaded)}
+        ${stale ? alertBox("The newest update could not be read; this is the synthesis of the newest readable one.") : ""}
+        <section class="rs-summary-module" aria-labelledby="now-h" data-section="judgement">
+          <div class="rs-summary-head">
+            <div class="rs-summary-title-row"><h2 id="now-h">Current judgement</h2>${statusChip}</div>
+            <p class="rs-asof"><a href="${esc(R.updateHref(ctx.topicId, latest.id))}">Read report · ${esc(R.date(latest.data.createdAt))} →</a>${flagged ? ` · ${chip("warn", `${flagged} evidence item${flagged === 1 ? "" : "s"} on changed Datasets`)}` : ""}</p>
+          </div>
+          ${heroHtml}
+          <div class="rs-summary-bullets">${refList(ctx, syn.known, latest.id, "Nothing is established yet.")}</div>
+          ${latest.data.summary ? `<p class="rs-latest-note"><span class="rs-label">Latest update</span> ${esc(latest.data.summary)}</p>` : ""}
+          ${changes ? `<details class="rs-details"${correction ? " open" : ""}><summary>Review changes</summary>${changes}</details>` : ""}
+        </section>
+        ${uncertain.length || limits.length || conflicts || counter.length ? `<section class="rs-summary-module rs-summary-open" aria-labelledby="open-h" data-section="open">
+          <h2 id="open-h" class="rs-eyebrow">Open</h2>
+          ${uncertain.length ? refList(ctx, syn.uncertain, latest.id, "") : ""}
+          ${limits.length ? `<ul class="rs-open-list">${limits.flatMap((f) => (f.claim.limits || []).map((l) => `<li><span class="rs-open-dot" aria-hidden="true"></span><span>${esc(l)} <a class="rs-quiet-link" href="${esc(R.updateHref(ctx.topicId, f.update.id) + `#claim-${f.claim.id}`)}">Source</a></span></li>`)).join("")}</ul>` : ""}
+          ${conflicts ? `<ul class="rs-refs">${conflicts}</ul>` : ""}
+          ${counter.map((f) => R.evidenceBlock(ctx, f.update, f.claim.counterEvidence, `Counterexamples to “${f.claim.text.slice(0, 60)}${f.claim.text.length > 60 ? "…" : ""}”`, true)).join("")}
         </section>` : ""}
-      ${syn.next?.length ? `<section aria-labelledby="nx-h" data-section="next"><h2 id="nx-h">Next steps</h2>
-        <ul class="rs-next">${syn.next.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
-      <section aria-labelledby="tl-h" data-section="history"><h2 id="tl-h">History</h2>
-        <ol class="rs-timeline">${[...loaded.updates].reverse().map((u) => {
-          const d = u.data;
-          return d ? `<li><div class="rs-card-meta">${esc(R.date(d.createdAt))} ${chip("change", R.KIND[d.kind] || d.kind)}</div>
-            <a href="${esc(R.updateHref(ctx.topicId, u.id))}"><strong>${esc(d.title)}</strong></a><p>${esc(d.summary)}</p>
-            <div class="rs-card-meta">${(d.claims || []).length} claims · ${(d.figures || []).length} figures</div></li>`
-            : `<li>${alertBox(u.problem)}</li>`;
-        }).join("")}</ol></section>
-      <section aria-labelledby="figures" data-section="figures"><h2 id="figures">All figures</h2>
-        ${withFigures ? `<div id="rs-figures"></div>`
-          : `<p class="rs-empty">No update of this topic has figures.</p>`}</section>`;
-    if (withFigures) R.mountFigures(root.querySelector("#rs-figures"), ctx, null);
-    state("ready");
+        ${syn.next?.length ? `<section class="rs-summary-module rs-summary-next" aria-labelledby="nx-h" data-section="next">
+          <h2 id="nx-h" class="rs-eyebrow">Next</h2>
+          <ul class="rs-next-list">${syn.next.map((n) => `<li><label class="rs-next-item"><input type="checkbox" class="rs-next-check" /><span>${esc(n)}</span></label></li>`).join("")}</ul>
+        </section>` : ""}
+      </div>`;
+    }
+
+    const figuresPanel = `<div class="rs-tab-panel" data-panel="figures"${initialTab === "figures" ? "" : " hidden"}>
+      <section aria-labelledby="figures" data-section="figures">
+        <h2 id="figures">All figures</h2>
+        ${withFigures ? `<div id="rs-figures"></div>` : `<p class="rs-empty">No update of this topic has figures.</p>`}
+      </section>
+    </div>`;
+
+    root.innerHTML = `${title}${tabsNav}${summaryPanel}${analysesPanel}${figuresPanel}`;
+
+    let figuresMounted = false;
+    const ensureFigures = () => {
+      if (figuresMounted || !withFigures) return;
+      const host = root.querySelector("#rs-figures");
+      if (!host) return;
+      figuresMounted = true;
+      R.mountFigures(host, ctx, null);
+    };
+
+    const setTab = (tab, { push = true } = {}) => {
+      root.querySelectorAll(".rs-topic-tab").forEach((btn) => {
+        btn.setAttribute("aria-selected", String(btn.dataset.tab === tab));
+      });
+      root.querySelectorAll(".rs-tab-panel").forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== tab;
+      });
+      if (tab === "figures") ensureFigures();
+      if (push) {
+        const currentTab = R.params().get("tab") || (FIGURE_PARAMS.some((k) => R.params().has(k)) ? "figures" : "summary");
+        if (currentTab !== tab) R.setParams({ tab: tab === "summary" ? null : tab });
+      }
+    };
+
+    root.querySelectorAll(".rs-topic-tab").forEach((btn) => {
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
+    });
+    root.querySelectorAll("[data-open-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => setTab(btn.dataset.openTab));
+    });
+
+    // Analyses tab filter pills (apply default "all" explicitly on mount)
+    const filterButtons = root.querySelectorAll("#rs-analysis-filters [data-filter]");
+    const analysisSections = root.querySelectorAll("[data-panel='analyses'] .rs-analysis-section");
+    const applyAnalysisFilter = (target) => {
+      filterButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.filter === target));
+      analysisSections.forEach((sec) => {
+        const isEmpty = sec.dataset.empty === "true";
+        sec.hidden = target === "all" ? isEmpty : sec.dataset.section !== target;
+      });
+      if (target === "history") {
+        const details = root.querySelector(".rs-history-disclosure");
+        if (details) details.open = true;
+      }
+    };
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => applyAnalysisFilter(btn.dataset.filter));
+    });
+    applyAnalysisFilter("all");
+
+    // Inline verify toggle for screening rows inside Analyses
+    root.querySelectorAll("[data-verify-task]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const upd = all.updates.find((u) => u.id === btn.dataset.verifyTask);
+        if (!upd) return;
+        R.screeningCheck(ctx, upd);
+        const nowChecked = btn.getAttribute("aria-pressed") !== "true";
+        btn.setAttribute("aria-pressed", String(nowChecked));
+        btn.classList.toggle("is-verified", nowChecked);
+        btn.textContent = R.screeningBadge(ctx, upd);
+      });
+    });
+
+    // Next checklist strike-through toggle
+    root.querySelectorAll(".rs-next-check").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        cb.nextElementSibling?.classList.toggle("is-done", cb.checked);
+      });
+    });
+
+    // Sync active tab on Back/Forward without leaking stale listeners across renders
+    clearTopicSelectionHandler();
+    const tabsEl = root.querySelector(".rs-topic-tabs");
+    topicSelectionHandler = () => {
+      if (!tabsEl?.isConnected) {
+        clearTopicSelectionHandler();
+        return;
+      }
+      setTab(activeTopicTab(), { push: false });
+    };
+    window.addEventListener("research:selection", topicSelectionHandler);
+
+    if (initialTab === "figures") ensureFigures();
+    state(latest ? "ready" : (loaded.updates.length ? "error" : "ready"));
   }
 
   // ---- one update ---------------------------------------------------------------------------------

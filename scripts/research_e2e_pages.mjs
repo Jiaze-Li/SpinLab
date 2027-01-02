@@ -145,15 +145,13 @@ try {
     await quality('recent');
     await shot('01-recent');
 
-    // 2. the topic home: the answer first (current judgement, changes, evidence, limits, counter-evidence, next steps), history & figures last
+    // 2. the topic home: 3-tab minimalist layout (Summary default, Analyses, Figures on demand)
     await open(`?topic=${T1}`, 'topic-home');
-    const home = await run(`({ h2: [...document.querySelectorAll('h2')].map((h) => h.innerText), badge: document.querySelector('.rs-draftline')?.innerText ?? '',
-      answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top,
+    const home = await run(`({ tabs: [...document.querySelectorAll('.rs-topic-tab')].map((b) => b.innerText), badge: document.querySelector('.rs-draftline')?.innerText ?? '',
       judgement: document.querySelector('[data-section="judgement"]')?.innerText ?? '',
-      synth: document.getElementById('topics-root').innerText })`);
-    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Counter-evidence', 'Next steps', 'History', 'All figures']);
+      synth: document.querySelector('[data-panel="summary"]')?.innerText ?? '' })`);
+    assert.deepEqual(home.tabs, ['Summary', 'Analyses', 'Figures']);
     assert.match(home.badge, /AI draft · not adopted/);
-    assert.ok(home.answerTop < home.figTop, 'the answer comes before the figures');
     assert.match(home.synth, /Sample 15 disagrees with the rest/, 'the counterexample is in the answer');
     assert.match(home.synth, /Samples 18–20 cannot be compared/, 'the condition mismatch is reported, not compared');
     assert.match(home.synth, /Sample 15 is the exception/, 'the known claim carries its limit');
@@ -166,7 +164,7 @@ try {
     assert.match(mark.text, /Revised later/);
     assert.match(mark.href, new RegExp(`update=${input.week2}#claim-c1`));
     await shot('02b-week1-revised-mark');
-    await open(`?topic=${T1}`, 'topic-home');
+    await open(`?topic=${T1}&tab=figures`, 'topic-home-figures');
 
     // 3. coverage of Samples 1-20
     const union = await run(`(() => {

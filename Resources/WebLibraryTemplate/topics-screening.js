@@ -59,26 +59,45 @@
       const key = `${String(update.data.screening.task).toLowerCase()}|${update.data.screening.question}`;
       tasks.set(key, [...(tasks.get(key) || []), update]);
     }
-    if (!tasks.size) return "";
+    const sectionHead = `<div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="scr-h">Screening</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Screening Engine</span></div>`;
+    if (!tasks.size) {
+      return `<section class="rs-analysis-section" aria-labelledby="scr-h" data-section="screening" data-empty="true" hidden>${sectionHead}<p class="rs-empty">No screening runs published for this topic yet.</p></section>`;
+    }
     const link = (u) => esc(R.updateHref(ctx.topicId, u.id));
-    return `<section aria-labelledby="scr-h" data-section="screening"><h2 id="scr-h">Screening</h2>
-      <ul class="rs-cards">${[...tasks.values()].map(([newest, ...older]) => {
+    return `<section class="rs-analysis-section" aria-labelledby="scr-h" data-section="screening">${sectionHead}
+      <ul class="rs-analysis-rows">${[...tasks.values()].map(([newest, ...older]) => {
         const s = newest.data.screening;
         const names = list(s.matches).map((m) => esc(m.sample)).join(", ");
         const old = stale(ctx, newest);
-        return `<li class="rs-card" data-task="${esc(s.task)}"><div class="rs-card-meta">Task ${esc(s.task)} · ${esc(R.date(newest.data.createdAt))}</div>
-          <h3><a href="${link(newest)}">${esc(s.question)}</a></h3>
-          <p>${counts(s)}</p>${names ? `<p>${names}</p>` : ""}
-          <p class="rs-draftline"><span class="rs-badge">${esc(R.screeningBadge(ctx, newest))}</span></p>
-          ${[departs(s), old].filter(Boolean).map((note) => `<p class="rs-note rs-note-warn">${esc(note)}</p>`).join("")}
-          ${older.length ? `<details class="rs-details"><summary>Earlier results (${older.length})</summary><ul class="rs-limits">${older.map((u) =>
-            `<li><a href="${link(u)}">${esc(R.date(u.data.createdAt))}</a> · ${counts(u.data.screening)}</li>`).join("")}</ul></details>` : ""}</li>`;
+        const checked = isChecked(ctx, newest);
+        const lastRound = list(s.rounds)[list(s.rounds).length - 1] || {};
+        const ruleText = s.rule || lastRound.conditions || "";
+        return `<li class="rs-analysis-row" data-task="${esc(s.task)}">
+          <div class="rs-analysis-main">
+            <div class="rs-analysis-row-title">
+              <h3><a href="${link(newest)}">${esc(s.question)}</a></h3>
+              ${ruleText ? `<code class="rs-rule-chip">${esc(ruleText)}</code>` : ""}
+            </div>
+            <div class="rs-analysis-row-meta">
+              <span>${counts(s)}</span>
+              ${names ? `<span class="rs-sep" aria-hidden="true">·</span><span>${names}</span>` : ""}
+              <span class="rs-sep" aria-hidden="true">·</span>
+              <button type="button" class="rs-verify-btn${checked ? " is-verified" : ""}" data-verify-task="${esc(newest.id)}" aria-pressed="${checked}">${esc(R.screeningBadge(ctx, newest))}</button>
+            </div>
+            ${[departs(s), old].filter(Boolean).map((note) => `<p class="rs-note rs-note-warn">${esc(note)}</p>`).join("")}
+            ${older.length ? `<details class="rs-details"><summary>Earlier results (${older.length})</summary><ul class="rs-limits">${older.map((u) =>
+              `<li><a href="${link(u)}">${esc(R.date(u.data.createdAt))}</a> · ${counts(u.data.screening)}</li>`).join("")}</ul></details>` : ""}
+          </div>
+          <div class="rs-analysis-aside">
+            <span class="rs-analysis-date">Task ${esc(s.task)} · ${esc(R.date(newest.data.createdAt))}</span>
+          </div>
+        </li>`;
       }).join("")}</ul></section>`;
   };
 
   R.screeningMeta = (ctx, update) => {
     const plan = Number.isSafeInteger(update.data.planRevision) && update.data.planRevision > 0 ? ` · Research Plan v${update.data.planRevision}` : "";
-    return `<p class="rs-card-meta">Screening task ${esc(update.data.screening.task)} · ${esc(R.date(update.data.createdAt))}${plan}</p>`;
+    return `<p class="rs-card-meta"><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span> · Screening task ${esc(update.data.screening.task)} · ${esc(R.date(update.data.createdAt))}${plan}</p>`;
   };
 
   function measurement(ctx, update, m) {
