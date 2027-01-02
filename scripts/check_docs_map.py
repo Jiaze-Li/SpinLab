@@ -47,6 +47,8 @@ from pathlib import Path
 
 MAP = "docs/DOCS_MAP.md"
 ENTRY_DOCS = ("CLAUDE.md", "AGENTS.md")
+# Analysis/analysis.py keeps these in step with the code, so that a new analysis is registered nowhere by hand.
+KEPT_BY_ANALYSES = re.compile(r"Analysis/(?:INPUT|Tools/[^/]+/Method)\.md")
 SOURCE_ROOTS = ("Sources/", "Analysis/")
 DOCS_HEADING = "## Documents"
 UNDESCRIBED_HEADING = "## Undescribed code"
@@ -193,7 +195,7 @@ def reachable(root: Path, docs: set[str]) -> set[str]:
 def find_problems(root: Path) -> list[str]:
     root = root.resolve()
     files = tracked(root)
-    docs = set(tracked(root, "*.md"))
+    docs = {doc for doc in tracked(root, "*.md") if not KEPT_BY_ANALYSES.fullmatch(doc)}
     entries, undescribed, problems = read_map(root)
     if not entries and problems:
         return problems
