@@ -72,4 +72,64 @@ BEFORE_SHA="$(git rev-parse HEAD)"
 sed -i.bak 's/v7.1.0/v7.1.1/' "$FILE" && rm -f "$FILE.bak" && git commit -qam "Merge pull request #7" && git push -q origin main 2>/dev/null
 PUSHED_SHA="$(git rev-parse HEAD)"; export FAKE_PR="$(pr 7 '' 'Version: v7.1.1 - fixes a crash')"
 run "PR that bumped itself: tag only" 0 v7.1.1 v7.1.1
+
+# Two adjacent merges before either bump runs: both get their own release commit and tag.
+merge_change g 8; BEFORE_8="$BEFORE_SHA"; PUSHED_8="$PUSHED_SHA"
+merge_change h 9; BEFORE_9="$BEFORE_SHA"; PUSHED_9="$PUSHED_SHA"
+export FAKE_PR="$(pr 8 '' 'Version: patch - first adjacent merge')"
+PUSHED_SHA="$PUSHED_8" BEFORE_SHA="$BEFORE_8" run "adjacent merge #8 bumps first" 0 v7.1.2 v7.1.2
+export FAKE_PR="$(pr 9 '' 'Version: patch - second adjacent merge')"
+PUSHED_SHA="$PUSHED_9" BEFORE_SHA="$BEFORE_9" run "adjacent merge #9 bumps second" 0 v7.1.3 v7.1.3
+RELEASE_LOG="$(git log --format='%an|%s' origin/main)"
+if grep -qx 'SpinLab version bump|Release v7.1.2 (#8)' <<<"$RELEASE_LOG" \
+  && grep -qx 'SpinLab version bump|Release v7.1.3 (#9)' <<<"$RELEASE_LOG"; then
+  echo "ok   - adjacent merges keep both release commits"
+else
+  echo "FAIL - adjacent merges missing one or both release commits"; printf '%s\n' "$RELEASE_LOG" | sed 's/^/       /'; fail=1
+fi
+
+# Workflow guard (#1077): skip bot bump commits before job-level concurrency so a
+# tag-only push cannot evict a queued release after two back-to-back merges.
+if python3 - "$ROOT/.github/workflows/version-bump.yml" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1], encoding="utf-8").read()
+lines = text.splitlines()
+
+errors = []
+if any(re.match(r"^concurrency:", line) for line in lines):
+    errors.append("top-level concurrency: found (moves bot pushes into the release queue)")
+
+try:
+    jobs_idx = next(i for i, line in enumerate(lines) if re.match(r"^jobs:", line))
+    bump_idx = next(i for i in range(jobs_idx + 1, len(lines)) if re.match(r"^  bump:", lines[i]))
+except StopIteration:
+    errors.append("jobs.bump block not found")
+else:
+    bump_lines = []
+    for line in lines[bump_idx + 1:]:
+        if re.match(r"^  [A-Za-z0-9_-]+:", line) or re.match(r"^[A-Za-z0-9_-]+:", line):
+            break
+        bump_lines.append(line)
+    bump_text = "\n".join(bump_lines)
+    if "github.event.head_commit.author.name != 'SpinLab version bump'" not in bump_text:
+        errors.append("jobs.bump missing if: guard skipping 'SpinLab version bump' author")
+    if not re.search(
+        r"(?ms)^    concurrency:\s*\n      group:\s*version-bump\s*\n      cancel-in-progress:\s*false\b",
+        bump_text,
+    ):
+        errors.append("jobs.bump missing job-level concurrency (group: version-bump, cancel-in-progress: false)")
+
+if errors:
+    for err in errors:
+        print(f"       {err}")
+    sys.exit(1)
+PY
+then
+  echo "ok   - version-bump.yml skips bot commits before job-level concurrency"
+else
+  echo "FAIL - version-bump.yml concurrency guard (#1077)"
+  fail=1
+fi
 exit "$fail"

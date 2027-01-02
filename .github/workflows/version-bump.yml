@@ -13,14 +13,17 @@ permissions:
   contents: write
   pull-requests: read
 
-concurrency:
-  group: version-bump
-  cancel-in-progress: false
-
 jobs:
   bump:
     name: Version Bump
     runs-on: ubuntu-latest
+    # The bot's own bump commit is already tagged by the run that pushed it.
+    # Skipping it before job-level concurrency prevents a tag-only push from
+    # evicting a queued release when two PRs merge back-to-back (#1077).
+    if: github.event.head_commit.author.name != 'SpinLab version bump'
+    concurrency:
+      group: version-bump
+      cancel-in-progress: false
     environment: version-bump
     steps:
       - uses: actions/checkout@v5
