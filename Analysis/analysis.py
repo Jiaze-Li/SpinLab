@@ -259,8 +259,10 @@ def run_alone(root):
     with tempfile.TemporaryDirectory() as temporary:
         whole = copy(root, pathlib.Path(temporary, "whole", "Analysis"), found)
         swift(whole, "test")
-        if not (root / "INPUT.md").is_file() or swift(whole, "analyze", "manual", capture=True) != (root / "INPUT.md").read_text(encoding="utf-8"):
-            sys.exit(f"[analyses] FAIL: INPUT.md is not what the analyses ask for today. Run: python3 Analysis/analysis.py example {found[0]}")
+        manual, problems = swift(whole, "analyze", "manual", capture=True), 0
+        if not (root / "INPUT.md").is_file() or manual != (root / "INPUT.md").read_text(encoding="utf-8"):
+            print(f"[analyses] INPUT.md is not what the analyses ask for today. Run python3 Analysis/analysis.py example {found[0]}, or write this into it:\n{manual}", flush=True)
+            problems += 1
         for name in found:
             example = root / "Tools" / name
             lines = (example / "example.csv").read_text(encoding="utf-8").splitlines(True)
@@ -272,9 +274,14 @@ def run_alone(root):
             for where, table in ((whole, example / "example.csv"), (alone, turned)):
                 report = swift(where, "analyze", name.lower(), str(table), capture=True)
                 if report != (example / "example.txt").read_text(encoding="utf-8"):
-                    sys.exit(f"[analyses] FAIL: Tools/{name}/example.txt is not what the analysis gives {'alone, with the rows the other way round' if where == alone else 'today'}:\n{report}\n"
-                             f"If this is right, raise `version` and run: python3 Analysis/analysis.py example {name}")
-            print(f"[analyses] {name}: works without SpinLab and without the other analyses", flush=True)
+                    print(f"[analyses] Tools/{name}/example.txt is not what the analysis gives {'alone, with the rows the other way round' if where == alone else 'today'}:\n{report}\n"
+                          f"[analyses] When the old one was right, the analysis is wrong. When this one is right, run python3 Analysis/analysis.py example {name}, and raise `version` if the method changed.", flush=True)
+                    problems += 1
+                    break
+            else:
+                print(f"[analyses] {name}: works without SpinLab and without the other analyses", flush=True)
+        if problems:
+            sys.exit(f"[analyses] FAIL: {problems} problem(s)")
 
 
 def main():
