@@ -33,6 +33,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The analyses (Analysis/) are a package of their own. Each is built and run here, where there is no SpinLab, also with the
+      # others taken out. Pull requests are checked by main's copy of the check; one that changes the check itself needs the label.
+      # This comes before anything the pull request brings along is run.
+      - name: The analyses stand alone, a table in and a report out
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          check=(python3 -I Analysis/analysis.py check)
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git diff --quiet HEAD^1 -- Analysis .github/workflows/architecture-guard.yml; then echo "Analysis/ is as on main."; exit 0; fi
+            if git cat-file -e HEAD^1:Analysis/analysis.py 2>/dev/null && { git diff --quiet HEAD^1 -- Analysis/analysis.py || [[ ",$LABELS," != *,architecture-approved,* ]]; }; then
+              git show HEAD^1:Analysis/analysis.py > "$RUNNER_TEMP/analysis.py"
+              check=(python3 -I "$RUNNER_TEMP/analysis.py" check)
+            fi
+            check+=(--base HEAD^1 --labels "$LABELS")
+          fi
+          "${check[@]}" --root Analysis
+
+      - name: Test the locks of the analyses
+        run: python3 -m unittest scripts/tests/test_analysis_shells.py
+
       - name: Test the guard
         run: python3 -m unittest scripts/tests/test_check_architecture.py
 
@@ -53,25 +75,6 @@ jobs:
           else
             python3 -I "$guard" --root . --summary "$GITHUB_STEP_SUMMARY"
           fi
-
-      # The analyses (Analysis/) are a package of their own. Each is built and run here, where there is no SpinLab, also with the
-      # others taken out. Pull requests are checked by main's copy of the check; one that changes the check itself needs the label.
-      - name: The analyses stand alone, a table in and a report out
-        env:
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: |
-          set -euo pipefail
-          python3 -m unittest scripts/tests/test_analysis_shells.py
-          check=(python3 -I Analysis/analysis.py check)
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git diff --quiet HEAD^1 -- Analysis .github/workflows/architecture-guard.yml; then echo "Analysis/ is as on main."; exit 0; fi
-            if git cat-file -e HEAD^1:Analysis/analysis.py 2>/dev/null && { git diff --quiet HEAD^1 -- Analysis/analysis.py || [[ ",$LABELS," != *,architecture-approved,* ]]; }; then
-              git show HEAD^1:Analysis/analysis.py > "$RUNNER_TEMP/analysis.py"
-              check=(python3 -I "$RUNNER_TEMP/analysis.py" check)
-            fi
-            check+=(--base HEAD^1 --labels "$LABELS")
-          fi
-          "${check[@]}" --root Analysis
 
       # Rule 3c (issue #340): Swift files and types over 800 lines may only shrink. Same pattern as
       # above: pull requests run main's copy of the check against main's baseline.

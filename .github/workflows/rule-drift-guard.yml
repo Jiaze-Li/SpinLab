@@ -2,6 +2,7 @@ name: Rule Drift Guard
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches:
       - main
@@ -20,6 +21,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Said a second time here, by main's copy: a pull request could take the step out of the Architecture Guard that holds it.
+      - name: What holds the analyses in place did not change beside one
+        if: github.event_name == 'pull_request'
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          if git show HEAD^1:Analysis/analysis.py > "$RUNNER_TEMP/analysis.py"; then
+            python3 -I "$RUNNER_TEMP/analysis.py" locks --root Analysis --base HEAD^1 --labels "$LABELS"
+          fi
 
       - name: Run Rules Book Guards
         run: |

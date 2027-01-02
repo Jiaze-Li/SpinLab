@@ -4,6 +4,7 @@
   python3 analysis.py new <Name>     makes the empty shell of an analysis, for example `new Seebeck`
   python3 analysis.py check          checks the shells, builds and tests everything, and runs each analysis alone
   python3 analysis.py check --quick  only what needs no Swift
+  python3 analysis.py locks          only whether the framework and the checks changed beside an analysis (CI asks this in a second workflow)
   python3 analysis.py example <Name> writes the report of its example table and INPUT.md, to be read and then kept
 
 An analysis is a folder Tools/<Name>. Package.swift and List/List.swift are made from these folders, so nothing is registered by hand."""
@@ -123,17 +124,23 @@ TODO: example.csv 是编的数据，答案是什么，怎么算出来的
 """
 EXAMPLE = "# TODO: made-up data. Say here what the true answer is.\nx_K,y_V,device\n1,2.0,a\n2,4.1,a\n3,5.9,a\n"
 
-# What is left of the system without any import. The compiler keeps the rest out: an analysis can name neither files nor the network
-# without Foundation, and keeps no state that can change in Swift 6.
+# What is left of the system without any import. The compiler keeps the rest out: without Foundation an analysis can name neither files nor
+# the network, and in Swift 6 a variable outside a function does not compile.
 FORBIDDEN = {
     r"\b(?:print|debugPrint|dump|readLine)\b": "writes or reads past its report",
     r"\bCommandLine\b": "reads the command line",
     r"\b(?:random|randomElement|shuffled?|SystemRandomNumberGenerator)\b": "uses chance: the same table has to give the same report",
-    r"\b(?:Task|TaskGroup|async|await|actor|ContinuousClock|SuspendingClock)\b": "uses threads or the clock",
+    r"\b(?:Task|TaskGroup|TaskLocal|async|await|[aA]ctor|MainActor|globalActor|Async\w*|\w*Clock)\b|\.(?:continuous|suspending)\b": "uses threads or the clock, or keeps something for the next calculation",
+    r"\b(?:Unmanaged|OpaquePointer|ManagedBuffer\w*)\b": "keeps something for the next calculation",
+    r"\b(?:fatalError|preconditionFailure|assertionFailure)\b": "stops the whole program: `throw AnalysisRefusal(…)` says what is wrong and goes on with the next rows",
     r"\b(?:hashValue|Hasher|ObjectIdentifier)\b": "uses numbers that differ from run to run",
     r"\b\w*[uU]nsafe\w*|\bnonisolated\b|\bunowned\b": "goes round the compiler",
     r"@_|\b_silgen_name\b|@c\b|@cdecl|@objc|@unchecked|@preconcurrency|#(?:externalMacro|if|file\w*)\b": "goes round the compiler",
 }
+
+
+# Outside this folder, and what runs the check: may not change beside an analysis.
+AROUND = [".github/workflows/architecture-guard.yml", ".github/workflows/rule-drift-guard.yml", "scripts/tests/test_analysis_shells.py"]
 
 
 def names(root):
@@ -153,10 +160,16 @@ def write_lists(root):
         (root / name).write_text(text, encoding="utf-8")
 
 
+def code_of(text):
+    """Without the comment lines. A line with a backslash stays: in a text of several lines it can hold code."""
+    return "\n".join("" if line.lstrip().startswith("//") and "\\" not in line else line for line in text.splitlines())
+
+
 def source_problems(where, text):
-    """One file of a calculation. Whole-line comments are left out; everything else counts, also inside a text, so nothing can hide there."""
-    code = "\n".join("" if line.lstrip().startswith("//") else line for line in text.splitlines())
-    problems = []
+    """One file of a calculation. Everything but comment lines counts, also inside a text, so nothing can hide there."""
+    code, problems = code_of(text), []
+    if re.search(r"/\*|\*/", text):
+        problems.append(f"{where}: comments begin with //, not with /*: code can hide behind those.")
     for line in re.findall(r"^.*\bimport\b.*$", code, re.M):
         if line.strip() != "import AnalysisFramework":
             problems.append(f"{where}: `{line.strip()}`. An analysis imports AnalysisFramework and nothing else: it has the functions of maths (Framework/Maths.swift) and the table. "
@@ -174,6 +187,7 @@ def check_shells(root):
     for path, text in generated(found).items():
         if not (root / path).is_file() or (root / path).read_text(encoding="utf-8") != text:
             problems.append(f"{path} is not what the folders in Tools give. Run: python3 Analysis/analysis.py new, which only writes it again. Do not edit it by hand.")
+    problems += [f"Tools/{path.name}: in Tools are the folders of the analyses and nothing else." for path in sorted((root / "Tools").glob("*")) if not path.is_dir()]
     for name in found:
         folder = root / "Tools" / name
         if not re.fullmatch(r"[A-Z][A-Za-z0-9]{2,30}", name):
@@ -198,15 +212,17 @@ def check_shells(root):
                     problems.append(f"{where}: line {text[:text.index(TODO)].count(chr(10)) + 1} still says {TODO}. Fill it in.")
                 if inside == "Sources":
                     problems += source_problems(where, text)
-        sources = "\n".join(path.read_text(encoding="utf-8") for path in sorted(folder.glob("Sources/**/*.swift")))
-        if len(re.findall(r"^\s*(?:public|open|package)\b", sources, re.M)) != 1 or "public let analysis = Analysis(" not in sources:
+        sources = "\n".join(code_of(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("Sources/**/*.swift")))
+        if len(re.findall(r"\bpublic\b|\b(?:open|package)\s+(?:class|func|var|let|struct|enum|init|static|final)\b", sources)) != 1 or "public let analysis = Analysis(" not in sources:
             problems.append(f"Tools/{name}/Sources: exactly one thing is public, `public let analysis = Analysis(…)`. Everything else stays inside.")
-        tests = "\n".join(path.read_text(encoding="utf-8") for path in sorted(folder.glob("Tests/**/*.swift")))
+        tests = "\n".join(code_of(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("Tests/**/*.swift")))
         if "@Test" not in tests or "#expect" not in tests:
             problems.append(f"Tools/{name}/Tests: write at least one @Test with made-up data whose answer is known and #expect that answer.")
         method = (folder / "Method.md").read_text(encoding="utf-8") if (folder / "Method.md").is_file() else ""
         version = re.search(r"^\s*version: (\d+)", sources, re.M)
-        if version and f"方法版本 {version.group(1)}\n" not in method:
+        if not version:
+            problems.append(f"Tools/{name}/Sources: the analysis says its version on a line of its own, for example `version: 1`.")
+        elif f"方法版本 {version.group(1)}\n" not in method:
             problems.append(f"Tools/{name}/Method.md: has to say `方法版本 {version.group(1)}`, the version of the code. When the method changed, change the page too.")
         dois = re.findall(r'doi: "([^"]*)"', sources)
         if not dois or any(not re.fullmatch(r"10\.\d{4,9}/\S+", doi) for doi in dois):
@@ -217,15 +233,20 @@ def check_shells(root):
 
 def protected(root, base, labels):
     """What holds the analyses in place may not change unnoticed beside an analysis."""
-    done = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{base}...HEAD", "--", "."], capture_output=True, text=True)
-    if done.returncode:
-        return [f"cannot compare with {base}: {done.stderr.strip()}"]
-    own = [path for path in (line.split(f"{root.name}/", 1)[-1] for line in done.stdout.splitlines())
-           if not path.startswith("Tools/") and path not in ("Package.swift", "List/List.swift", "INPUT.md", "README.md")]
-    if own and "architecture-approved" not in labels.split(","):
-        return [f"{path}: this is the framework every analysis rests on, not part of one. An analysis is added in Tools alone. A change here needs the label "
-                "architecture-approved, which only Jack gives, in a pull request of its own." for path in own]
-    return []
+    done = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "--no-renames", "--relative", f"{base}...HEAD", "--", "."], capture_output=True, text=True)
+    around = subprocess.run(["git", "-C", str(root.parent), "diff", "--name-only", "--no-renames", "--relative", f"{base}...HEAD", "--", *AROUND], capture_output=True, text=True)
+    if done.returncode or around.returncode:
+        return [f"cannot compare with {base}: {(done.stderr + around.stderr).strip()}"]
+    if "architecture-approved" in labels.split(","):
+        return []
+    paths, label = done.stdout.splitlines(), "needs the label architecture-approved, which only Jack gives"
+    touched = sorted({path.split("/")[1] for path in paths if path.startswith("Tools/")})
+    own = [path for path in paths if not path.startswith("Tools/") and path not in ("Package.swift", "List/List.swift", "INPUT.md", "README.md")]
+    problems = [f"{path}: this is the framework every analysis rests on, not part of one. An analysis is added in Tools alone. A change here {label}, in a pull request of its own."
+                for path in own + (around.stdout.splitlines() if touched else [])]
+    if len(touched) > 1:
+        problems.append(f"{', '.join(touched)}: one analysis for each pull request, so that none is changed unnoticed beside another. Both at once {label}.")
+    return problems
 
 
 def swift(where, *words, capture=False):
@@ -257,23 +278,27 @@ def run_alone(root):
     """The four things every analysis has to do: work without SpinLab and without the others, take a table, and say the same each time."""
     found = names(root)
     with tempfile.TemporaryDirectory() as temporary:
+        # Everything is read and copied before any test runs: a test cannot write its own answer.
         whole = copy(root, pathlib.Path(temporary, "whole", "Analysis"), found)
+        each = {name: copy(root, pathlib.Path(temporary, name, "Analysis"), [name]) for name in found}
+        expected = {name: (root / "Tools" / name / "example.txt").read_text(encoding="utf-8") for name in found}
+        page = (root / "INPUT.md").read_text(encoding="utf-8") if (root / "INPUT.md").is_file() else None
         swift(whole, "test")
         manual, problems = swift(whole, "analyze", "manual", capture=True), 0
-        if not (root / "INPUT.md").is_file() or manual != (root / "INPUT.md").read_text(encoding="utf-8"):
+        if manual != page:
             print(f"[analyses] INPUT.md is not what the analyses ask for today. Run python3 Analysis/analysis.py example {found[0]}, or write this into it:\n{manual}", flush=True)
             problems += 1
         for name in found:
-            example = root / "Tools" / name
+            example = each[name] / "Tools" / name
             lines = (example / "example.csv").read_text(encoding="utf-8").splitlines(True)
             # The same rows the other way round are the same table.
             head = next(index for index, line in enumerate(lines) if line.strip() and not line.startswith("#"))
             turned = pathlib.Path(temporary, "turned.csv")
             turned.write_text("".join([*lines[:head + 1], *reversed(lines[head + 1:])]), encoding="utf-8")
-            alone = copy(root, pathlib.Path(temporary, name, "Analysis"), [name])
+            alone = each[name]
             for where, table in ((whole, example / "example.csv"), (alone, turned)):
                 report = swift(where, "analyze", name.lower(), str(table), capture=True)
-                if report != (example / "example.txt").read_text(encoding="utf-8"):
+                if report != expected[name]:
                     print(f"[analyses] Tools/{name}/example.txt is not what the analysis gives {'alone, with the rows the other way round' if where == alone else 'today'}:\n{report}\n"
                           f"[analyses] When the old one was right, the analysis is wrong. When this one is right, run python3 Analysis/analysis.py example {name}, and raise `version` if the method changed.", flush=True)
                     problems += 1
@@ -286,7 +311,7 @@ def run_alone(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["new", "check", "example"])
+    parser.add_argument("what", choices=["new", "check", "locks", "example"])
     parser.add_argument("name", nargs="?")
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--root", type=pathlib.Path, default=HERE, help=argparse.SUPPRESS)
@@ -312,13 +337,13 @@ def main():
             sys.exit("example <Name>: the folder in Tools, for example Symmetry")
         print(write_report(root, folder.name))
         return
-    problems = check_shells(root) + (protected(root, given.base, given.labels) if given.base else [])
+    problems = ([] if given.what == "locks" else check_shells(root)) + (protected(root, given.base, given.labels) if given.base else [])
     for problem in problems:
         print(f"[analyses] {problem}")
     if problems:
         sys.exit(f"[analyses] FAIL: {len(problems)} problem(s). How an analysis is made: Analysis/README.md")
-    print(f"[analyses] {len(names(root))} shell(s) in order: {', '.join(names(root))}", flush=True)
-    if not given.quick:
+    print(f"[analyses] {len(names(root))} {'analyses, and what holds them in place is as it was' if given.what == 'locks' else 'shell(s) in order'}: {', '.join(names(root))}", flush=True)
+    if given.what == "check" and not given.quick:
         run_alone(root)
 
 

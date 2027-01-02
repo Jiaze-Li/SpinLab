@@ -31,12 +31,12 @@ class AnalysisShellTests(unittest.TestCase):
         self.assertEqual(analysis.check_shells(self.root), [])
 
     def test_a_new_shell_says_what_to_fill_in_and_nothing_else_is_wrong_with_it(self):
-        done = subprocess.run(["python3", str(self.root / "analysis.py"), "new", "seebeck"], capture_output=True, text=True)
-        self.assertIn("Made Tools/Seebeck", done.stdout)
-        problems = self.expect("Tools/Seebeck/Method.md: line 1 still says TODO", "Tools/Seebeck/example.txt is missing", "needs at least one paper with its DOI")
+        done = subprocess.run(["python3", str(self.root / "analysis.py"), "new", "zzMadeUp"], capture_output=True, text=True)
+        self.assertIn("Made Tools/ZzMadeUp", done.stdout)
+        problems = self.expect("Tools/ZzMadeUp/Method.md: line 1 still says TODO", "Tools/ZzMadeUp/example.txt is missing", "needs at least one paper with its DOI")
         self.assertTrue(all("TODO" in problem or "example.txt" in problem or "DOI" in problem for problem in problems), problems)
-        self.assertIn('"Seebeck", "Symmetry"', (self.root / "Package.swift").read_text())
-        self.assertIn('AnalysisSeebeck.analysis.named("seebeck")', (self.root / "List/List.swift").read_text())
+        self.assertIn('"Symmetry", "ZzMadeUp"', (self.root / "Package.swift").read_text())
+        self.assertIn('AnalysisZzMadeUp.analysis.named("zzmadeup")', (self.root / "List/List.swift").read_text())
 
     def test_a_calculation_reaches_nothing_past_its_table(self):
         for line, why in {
@@ -44,7 +44,10 @@ class AnalysisShellTests(unittest.TestCase):
             "let a = 1; import Glibc": "nothing else", 'let a = "//"; import Darwin': "nothing else", "let a = CommandLine.arguments": "the command line", "print(1)": "past its report",
             "let a = Double.random(in: 0...1)": "chance", "let a = b.shuffled()": "chance", "Task { }": "threads", "nonisolated(unsafe) var a = 1": "round the compiler",
             '@_silgen_name("getenv") func get(_ a: Int) -> Int': "round the compiler", 'let a = "\\(readLine() ?? "")"': "past its report", "final class A: @unchecked Sendable { }": "round the compiler",
-            "let a = 1.hashValue": "differ from run to run", "public let more = 1": "exactly one thing is public",
+            "let a = 1.hashValue": "differ from run to run", "/*\n// */ import Foundation": "comments begin with //", 'let a = """\n// \\(Int.random(in: 0...1))\n"""': "chance",
+            "let a = AsyncStream.makeStream(of: Int.self)": "next calculation", "@MainActor var a = 0": "next calculation", "func now<C: Clock>(_ c: C) -> C.Instant { c.now }": "the clock",
+            "let a = Unmanaged.passRetained(b)": "next calculation", "@frozen public struct More { }": "exactly one thing is public", 'let a = fatalError("x")': "throw AnalysisRefusal",
+            "public let more = 1": "exactly one thing is public",
         }.items():
             with self.subTest(line):
                 (self.folder / "Sources/Bad.swift").write_text(line + "\n")
@@ -60,6 +63,9 @@ class AnalysisShellTests(unittest.TestCase):
         page = self.folder / "Method.md"
         page.write_text(page.read_text().replace("方法版本 4", "方法版本 3").replace("10.1198/016214507000001337", ""))
         self.expect("has to say `方法版本 4`", "does not name doi:10.1198")
+        source = self.folder / "Sources/Symmetry.swift"
+        source.write_text(source.read_text().replace("version: 4", "version:4"))
+        self.expect("says its version on a line of its own")
 
     def test_lists_are_made_from_the_folders(self):
         package = self.root / "Package.swift"
@@ -70,12 +76,15 @@ class AnalysisShellTests(unittest.TestCase):
         (self.folder / "Sources/data.json").write_text("{}")
         (self.folder / "notes.md").write_text("x")
         (self.folder / "Sources/Link.swift").symlink_to(self.folder / "Method.md")
-        self.expect("data.json: an analysis has", "notes.md: an analysis has", "no links")
+        (self.root / "Tools/calibration.txt").write_text("1")
+        self.expect("calibration.txt: in Tools are the folders", "data.json: an analysis has", "notes.md: an analysis has", "no links")
 
     def test_the_framework_does_not_change_beside_an_analysis(self):
         def git(*words):
             subprocess.run(["git", "-C", str(self.root.parent), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *words], check=True, capture_output=True)
 
+        (self.root.parent / analysis.AROUND[0]).parent.mkdir(parents=True)
+        (self.root.parent / analysis.AROUND[0]).write_text("x")
         git("init", "-q")
         git("add", ".")
         git("commit", "-qm", "base")
@@ -84,10 +93,15 @@ class AnalysisShellTests(unittest.TestCase):
         (self.root / "Package.swift").write_text("more")
         git("commit", "-qam", "an analysis")
         self.assertEqual(analysis.protected(self.root, "base", ""), [])
-        for name in ("Framework/Maths.swift", "analysis.py"):
-            (self.root / name).write_text("weaker")
+        # Moving a file away is a change too, and so is one of what runs the check.
+        (self.root / "Tests/FrameworkTests.swift").rename(self.folder / "Tests/FrameworkTests.swift")
+        for path in (self.root / "Framework/Maths.swift", self.root / "analysis.py", self.root.parent / analysis.AROUND[0]):
+            path.write_text("weaker")
+        (self.root / "Tools/Other").mkdir()
+        (self.root / "Tools/Other/Method.md").write_text("x")
+        git("add", ".")
         git("commit", "-qam", "the framework")
-        self.assertEqual(len(analysis.protected(self.root, "base", "other")), 2)
+        self.assertEqual(len(analysis.protected(self.root, "base", "other")), 5)
         self.assertEqual(analysis.protected(self.root, "base", "other,architecture-approved"), [])
         self.assertEqual(len(analysis.protected(self.root, "nothing", "")), 1)
 
