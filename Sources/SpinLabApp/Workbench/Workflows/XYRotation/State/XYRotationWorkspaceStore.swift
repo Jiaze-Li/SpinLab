@@ -226,51 +226,54 @@ final class XYRotationWorkspaceStore {
         cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
-    /// Renders the combined vertical `R_xx` + optional `R_xy` tab.
+    /// Renders the combined vertical `R_xx` + optional `R_xy` tab, keeping each panel bound to its own tab state.
     private func _rerenderCombinedTab(ingestion: XYRotationIngestionResult, revision: UInt64) {
         let settings = _computationSettings()
         let rxxState = tabs.displayStateSnapshot(for: .rxxVsPhi)
         let rxyState = tabs.displayStateSnapshot(for: .rxyVsPhi)
         guard let combined = XYRotationPlotComputation.combinedPlotData(
-            ingestion: ingestion, settings: settings,
-            seriesOrder: rxxState.seriesOrder, hiddenSeriesKeys: rxxState.hiddenSeriesKeys
+            ingestion: ingestion,
+            settings: settings,
+            rxxSeriesOrder: rxxState.seriesOrder,
+            rxxHiddenSeriesKeys: rxxState.hiddenSeriesKeys,
+            rxySeriesOrder: rxyState.seriesOrder,
+            rxyHiddenSeriesKeys: rxyState.hiddenSeriesKeys
         ) else { return }
+        let rxxData = combined.rxx
+        let rxyData = combined.rxy
 
         let rxxInput = tabs.buildPipelineInput(
-            payload: combined.rxx.displayPayload,
-            baseOptions: combined.rxx.baseOptions,
+            payload: rxxData.displayPayload,
+            baseOptions: rxxData.baseOptions,
             globalPlotDefaults: globalPlotDefaults,
             extraStyleParams: _extraStyleParams,
-            for: .combined
+            for: .rxxVsPhi
         )
-        let rxyInput: WorkbenchRenderPipeline.Input? = combined.rxy.map { rxyData in
-            var input = tabs.buildPipelineInput(
-                payload: rxyData.displayPayload,
-                baseOptions: rxyData.baseOptions,
+        let rxyInput: WorkbenchRenderPipeline.Input? = rxyData.map { data in
+            tabs.buildPipelineInput(
+                payload: data.displayPayload,
+                baseOptions: data.baseOptions,
                 globalPlotDefaults: globalPlotDefaults,
                 extraStyleParams: _extraStyleParams,
                 for: .rxyVsPhi
             )
-            input.seriesOrder = rxyState.seriesOrder
-            input.hiddenSeriesKeys = rxyState.hiddenSeriesKeys
-            return input
         }
-        let displayWarnings = combined.rxx.warnings + (combined.rxy?.warnings ?? [])
+        let displayWarnings = rxxData.warnings + (rxyData?.warnings ?? [])
 
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let topOut = try? WorkbenchRenderPipeline.render(rxxInput) else { return }
             let botOut = rxyInput.flatMap { try? WorkbenchRenderPipeline.render($0) }
             let topPanel = WorkbenchMultiPanelRenderer.Panel(
                 payload: topOut.displayPayload,
-                options: combined.rxx.baseOptions,
+                options: rxxData.baseOptions,
                 style: WorkbenchChartStyle.from(styleParams: topOut.displayPayload.styleParams),
                 layout: topOut.layout
             )
             let botPanel = botOut.flatMap { out in
-                combined.rxy.map { rxyData in
+                rxyData.map { data in
                     WorkbenchMultiPanelRenderer.Panel(
                         payload: out.displayPayload,
-                        options: rxyData.baseOptions,
+                        options: data.baseOptions,
                         style: WorkbenchChartStyle.from(styleParams: out.displayPayload.styleParams),
                         layout: out.layout
                     )
@@ -291,8 +294,8 @@ final class XYRotationWorkspaceStore {
                         imageData: multi.imageData,
                         pdfData: multi.pdfData,
                         layout: combinedLayout,
-                        manifestPayload: combined.rxx.manifestPayload,
-                        displayPayload: combined.rxx.displayPayload,
+                        manifestPayload: rxxData.manifestPayload,
+                        displayPayload: rxxData.displayPayload,
                         resolvedPresentations: rxxPresentations
                     ),
                     for: .combined
@@ -302,13 +305,13 @@ final class XYRotationWorkspaceStore {
                         imageData: topOut.imageData,
                         pdfData: topOut.pdfData,
                         layout: topOut.layout,
-                        manifestPayload: combined.rxx.manifestPayload,
-                        displayPayload: combined.rxx.displayPayload,
+                        manifestPayload: rxxData.manifestPayload,
+                        displayPayload: rxxData.displayPayload,
                         resolvedPresentations: rxxPresentations
                     ),
                     for: .rxxVsPhi
                 )
-                if let botOut, let rxyData = combined.rxy {
+                if let botOut, let rxyData {
                     self.tabs.setOutput(
                         TabRenderOutput(
                             imageData: botOut.imageData,

@@ -58,16 +58,18 @@ enum XYRotationPlotComputation {
     static func combinedPlotData(
         ingestion: XYRotationIngestionResult,
         settings: Settings,
-        seriesOrder: [String]? = nil,
-        hiddenSeriesKeys: [String] = []
+        rxxSeriesOrder: [String]? = nil,
+        rxxHiddenSeriesKeys: [String] = [],
+        rxySeriesOrder: [String]? = nil,
+        rxyHiddenSeriesKeys: [String] = []
     ) -> CombinedPlotData? {
         guard let rxx = plotData(
             .rxxVsPhi, ingestion: ingestion, settings: settings,
-            seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys
+            seriesOrder: rxxSeriesOrder, hiddenSeriesKeys: rxxHiddenSeriesKeys
         ) else { return nil }
         let rxy = plotData(
             .rxyVsPhi, ingestion: ingestion, settings: settings,
-            seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys
+            seriesOrder: rxySeriesOrder, hiddenSeriesKeys: rxyHiddenSeriesKeys
         )
         return CombinedPlotData(rxx: rxx, rxy: rxy)
     }
