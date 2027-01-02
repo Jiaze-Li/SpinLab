@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import AnalysisSymmetry
 @testable import SpinLabApp
 @testable import SpinLabCore
 

@@ -1,3 +1,4 @@
+import AnalysisCommon
 import Foundation
 
 /// The symmetry of all points, with repeats that disagree and points that do not fit. No point is ever deleted: a suspect is
@@ -82,7 +83,7 @@ struct SymmetryAnalysis {
 
     /// How far a value may be from what a fit to the other points expects.
     private static func tolerance(_ point: SymmetryInput.Point, variance: Double, fit: SymmetryFit, evidence: SymmetryEvidence, probability: Double, known: Double) -> Double {
-        let times = evidence.errorsHold ? known : SymmetryStatistics.quantile(probability, freedom: max(fit.freedom, 1))
+        let times = evidence.errorsHold ? known : AnalysisNumbers.quantile(probability, freedom: max(fit.freedom, 1))
         let own = point.error.map { $0 * $0 } ?? 1
         return times * (evidence.noise(of: fit) * (variance + own)).squareRoot()
     }

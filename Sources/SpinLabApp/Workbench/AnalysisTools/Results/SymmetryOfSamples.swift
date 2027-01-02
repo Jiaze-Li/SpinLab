@@ -1,3 +1,4 @@
+import AnalysisSymmetry
 import Foundation
 import SpinLabCore
 

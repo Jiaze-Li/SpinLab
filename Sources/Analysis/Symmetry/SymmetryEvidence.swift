@@ -1,3 +1,4 @@
+import AnalysisCommon
 import Foundation
 
 /// How well every combination of fold orders explains a set of points, as probabilities that add up to 1.
@@ -139,7 +140,7 @@ struct SymmetryEvidence {
     /// likeliest model; nil when they agree.
     private func misfit() -> Double? {
         func excess(_ squares: Double, _ freedom: Int) -> Double? {
-            freedom > 0 && SymmetryStatistics.chiSquareTail(squares, freedom: freedom) < 0.01 ? (squares / Double(freedom)).squareRoot() : nil
+            freedom > 0 && AnalysisNumbers.chiSquareTail(squares, freedom: freedom) < 0.01 ? (squares / Double(freedom)).squareRoot() : nil
         }
         let means = Dictionary(uniqueKeysWithValues: used.map { ($0.key, $0.value) })
         let within = points.reduce(0) { $0 + pow(($1.value - (means[$1.key] ?? $1.value)) / ($1.error ?? 1), 2) }
@@ -197,7 +198,7 @@ struct SymmetryEvidence {
 
     /// Whether these fold orders alone leave no more than the given errors allow.
     func explains(_ fit: SymmetryFit) -> Bool {
-        !errorsHold || fit.freedom < 1 || SymmetryStatistics.chiSquareTail(fit.remaining, freedom: fit.freedom) >= 0.01
+        !errorsHold || fit.freedom < 1 || AnalysisNumbers.chiSquareTail(fit.remaining, freedom: fit.freedom) >= 0.01
     }
 
     /// Variance of a value of weight 1 beside a fit.

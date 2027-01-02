@@ -1,9 +1,10 @@
 import Foundation
 import Testing
+@testable import AnalysisSymmetry
 @testable import SpinLabApp
 @testable import SpinLabCore
 
-/// `tool symmetry` as an agent calls it, and that the tools stay on their own.
+/// `tool symmetry` as an agent calls it.
 @Suite("Analysis tool command")
 struct AnalysisToolCommandTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: "tool-results-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -53,41 +54,6 @@ struct AnalysisToolCommandTests {
         for wrong in [["symmetry", "--points", "0:1", "--half-turn", "even"], ["symmetry", "--in", file.path, "--half-turn", "same"],
                       ["symmetry", "--points", "0:1", "--harmonic", "3"], ["symmetry", "--sample", "a", "--points", "0:1"], [], ["fold"], ["symmetry"], ["symmetry", "--points", "0:1", "--in", "x"], ["symmetry", "--in", "x", "--error", "1"]] {
             #expect(throws: AppError.self, "\(wrong)") { try run(wrong) }
-        }
-    }
-
-    /// The names a source file uses, without comments and strings.
-    private func names(_ file: URL) throws -> Set<String> {
-        var text = try String(contentsOf: file, encoding: .utf8)
-        for pattern in [#"//[^\n]*"#, #""""[\s\S]*?""""#, #""(\\.|[^"\\\n])*""#] {
-            text = text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
-        }
-        return Set(text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init))
-    }
-
-    @Test("A tool uses nothing of SpinLab, and SpinLab uses only its entry, input and report")
-    func standsAlone() throws {
-        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appending(path: "Sources", directoryHint: .isDirectory)
-        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
-        // `Results` keeps the answers of all tools and is part of SpinLab; every other folder is a tool.
-        func inside(_ file: URL) -> Bool { file.path.contains("/Workbench/AnalysisTools/") && !file.path.contains("/AnalysisTools/Results/") }
-        func declared(_ files: [URL]) throws -> Set<String> {
-            let pattern = try Regex(#"(?m)^(?:package |public |private |fileprivate |final |indirect |@\w+ )*(?:struct|class|enum|actor|protocol|typealias) (\w+)"#, as: (Substring, Substring).self)
-            return Set(try files.flatMap { try String(contentsOf: $0, encoding: .utf8).matches(of: pattern).map { String($0.output.1) } })
-        }
-        let tools = files.filter(inside), others = files.filter { !inside($0) }
-        #expect(tools.count > 5 && others.count > 500)
-        let foreign = try declared(others), own = try declared(tools)
-        for file in tools {
-            #expect(try names(file).intersection(foreign).isEmpty, "\(file.lastPathComponent) uses another part of SpinLab")
-            let imports = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("import ") }
-            #expect(Set(imports).isSubset(of: ["import Foundation", "import CryptoKit"]), "\(file.lastPathComponent)")
-        }
-        let entry: Set = ["SymmetryTool", "SymmetryInput", "SymmetryReport"]
-        #expect(own.isSuperset(of: entry))
-        for file in others {
-            #expect(try names(file).intersection(own).isSubset(of: entry), "\(file.lastPathComponent) reaches into a tool")
         }
     }
 }

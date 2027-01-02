@@ -1,3 +1,4 @@
+import AnalysisCommon
 import Foundation
 
 /// Size and direction of the fold orders found, and the axes about which the curve reads the same both ways.
@@ -71,7 +72,7 @@ struct SymmetryAxes {
         let common = SymmetryEvidence.common(components.map(\.fold))
         let step = 180 / Double(common)
         let best = stride(from: 0, to: step, by: 0.05).map { (misfit($0), $0) }.min { $0 < $1 } ?? (0, 0)
-        let chance = SymmetryStatistics.chiSquareTail(best.0, freedom: components.count - 1)
+        let chance = AnalysisNumbers.chiSquareTail(best.0, freedom: components.count - 1)
         if chance < 0.01 { return .init(state: .none, axesDeg: []) }
         // Loose directions agree with any axis.
         let loose = phases.reduce(0) { $0 + $1.2 * $1.2 }.squareRoot()

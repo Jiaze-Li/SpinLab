@@ -11,6 +11,8 @@
       "subdirs": [""],
       "unlayered_reason": "Foundation module below every area: no screens, state, workflows or storage of its own."
     },
+    {"name": "Analysis", "rank": 0, "roots": ["Sources/Analysis"], "subdirs": ["Common", "Symmetry"],
+     "unlayered_reason": "The analyses: numbers in, report out. Each folder is a target of its own that sees only Common; scripts/check_analysis_boundary.py guards them."},
     {
       "name": "Shared/Domain",
       "rank": 1,
@@ -105,7 +107,6 @@
       "roots": ["Sources/SpinLabApp/Workbench"],
       "subdirs": [
         "AnalysisTools/Results",
-        "AnalysisTools/Symmetry",
         "Modules/AngularFit",
         "Modules/IVAngleDependence",
         "Modules/PowerLawFit",
@@ -134,7 +135,6 @@
       "workflow_subdirs": ["Logic", "Logic/Automation", "Logic/Processing", "State", "UI"],
       "sublayers": {
         "AnalysisTools/Results": "State",
-        "AnalysisTools/Symmetry": "Logic",
         "Modules/AngularFit": "Logic",
         "Modules/IVAngleDependence": "Logic",
         "Modules/PowerLawFit": "Logic",

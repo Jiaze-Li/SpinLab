@@ -1,39 +1,47 @@
 import Foundation
 
 /// What the symmetry tool is given: values at angles. It does not know what was measured.
-struct SymmetryInput: Codable, Equatable, Sendable {
-    struct Point: Codable, Equatable, Sendable {
-        var angleDeg: Double
-        var value: Double
+package struct SymmetryInput: Codable, Equatable, Sendable {
+    package struct Point: Codable, Equatable, Sendable {
+        package var angleDeg: Double
+        package var value: Double
         /// One standard error, in the unit of `value`.
-        var error: Double?
+        package var error: Double?
         /// Where the value comes from (a Dataset id, a file); carried through, never used in the calculation.
-        var source: String?
+        package var source: String?
         /// What was measured at this angle: points with the same name are repeats of one device, others are other devices.
-        var device: String?
+        package var device: String?
         /// Set while the tool calculates, never given or written: the point was moved by half a turn (`HalfTurn`).
         var turned = false
 
         private enum CodingKeys: String, CodingKey { case angleDeg, value, error, source, device }
 
+        package init(angleDeg: Double, value: Double, error: Double? = nil, source: String? = nil, device: String? = nil) {
+            (self.angleDeg, self.value, self.error, self.source, self.device) = (angleDeg, value, error, source, device)
+        }
+
         /// The angle on one turn in thousandths of a degree: points with the same key are repeats of one angle.
-        var key: Int {
+        package var key: Int {
             let turn = angleDeg.truncatingRemainder(dividingBy: 360)
             return Int(((turn < 0 ? turn + 360 : turn) * 1000).rounded()) % 360_000
         }
     }
 
     /// What half a turn does to the quantity. Nothing in the values can tell, so the caller has to know it; the tool never assumes one.
-    enum HalfTurn: String, Codable, Sendable, CaseIterable {
+    package enum HalfTurn: String, Codable, Sendable, CaseIterable {
         /// θ and θ+180° are one measurement with the same value.
         case same
         /// They are one measurement, and the value changes its sign.
         case opposite
     }
 
-    var points: [Point]
+    package var points: [Point]
     /// nil: nobody said, and θ and θ+180° are different directions.
-    var halfTurn: HalfTurn?
+    package var halfTurn: HalfTurn?
+
+    package init(points: [Point], halfTurn: HalfTurn? = nil) {
+        (self.points, self.halfTurn) = (points, halfTurn)
+    }
 
     struct Refusal: LocalizedError, Equatable {
         var errorDescription: String?
@@ -61,7 +69,7 @@ struct SymmetryInput: Codable, Equatable, Sendable {
 
     /// Reads `0:100, 120:90±10, 30:60`: angle in degrees, value and, after `±` or `+-`, its error.
     /// `commonError` is the error of every point that names none.
-    static func parse(_ text: String, commonError: Double? = nil, halfTurn: HalfTurn? = nil) throws -> SymmetryInput {
+    package static func parse(_ text: String, commonError: Double? = nil, halfTurn: HalfTurn? = nil) throws -> SymmetryInput {
         let points = try text.split(whereSeparator: { ",;\n".contains($0) }).compactMap { part -> Point? in
             let word = part.replacingOccurrences(of: "+-", with: "±").replacingOccurrences(of: " ", with: "")
             guard !word.isEmpty else { return nil }

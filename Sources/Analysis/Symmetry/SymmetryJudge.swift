@@ -1,8 +1,8 @@
 import Foundation
 
 /// What one set of points says about the rotation symmetry, before repeats and outliers are considered.
-struct SymmetryVerdict: Equatable, Sendable {
-    enum State: String, Codable, Sendable {
+package struct SymmetryVerdict: Equatable, Sendable {
+    package enum State: String, Codable, Sendable {
         /// The data settle it.
         case conclusion
         /// The likeliest answer, without enough evidence.

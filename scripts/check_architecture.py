@@ -30,6 +30,7 @@ RULES = "scripts/architecture_rules.json"
 BASELINE = "scripts/architecture_baseline.json"
 LAYER_BASELINE = "scripts/architecture_layer_baseline.json"
 SHARED = "shared"
+ANY_FOLDER = "*"
 APPROVAL_LABEL = "architecture-approved"
 WATCHED = (RULES, BASELINE, LAYER_BASELINE, "scripts/check_architecture.py", ".github/workflows/architecture-guard.yml",
            "Package.swift")
@@ -245,6 +246,8 @@ def check_placement(rules, files, errors):
         workflow_dir = parts[1] if len(parts) > 2 and parts[0] == "Workflows" else None
         if match is None and workflow_dir in rules["workflows"] and "/".join(parts[2:]) in layer.get("workflow_subdirs", []):
             match = rel
+        if match is None and ANY_FOLDER in allowed and parts:
+            match = ANY_FOLDER  # each folder is a target of its own; a check of its own guards them
         if match is None:
             violation(path, f"folder '{rel or '.'}' is not allowed in {name}. Use one of: "
                             f"{', '.join(d or '.' for d in allowed)}; a lasting new folder goes into {RULES}.")

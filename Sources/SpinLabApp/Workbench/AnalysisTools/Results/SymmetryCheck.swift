@@ -1,3 +1,4 @@
+import AnalysisSymmetry
 import Foundation
 
 extension SymmetryReport: AnalysisToolReport {}

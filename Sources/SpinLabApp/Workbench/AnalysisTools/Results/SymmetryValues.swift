@@ -1,3 +1,4 @@
+import AnalysisSymmetry
 import Foundation
 
 /// The values the symmetry tool gets from SpinLab: R_AHE of one harmonic by one method, as `analyze run` gives it. The one place

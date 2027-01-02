@@ -1,3 +1,4 @@
+import AnalysisCommon
 import Foundation
 
 /// What follows from the rule for half a turn: the fold orders it leaves, and one place for every direction. The 180° to 360°
@@ -60,8 +61,8 @@ struct SymmetryDirections {
             let pairs = directions.compactMap { key, values -> Opposite? in
                 guard let here = Self.mean(values.filter { !$0.turned }), let there = Self.mean(values.filter(\.turned)) else { return nil }
                 return Opposite(
-                    angleDeg: Double(key) / 1000, value: SymmetryReport.rounded(here.value),
-                    oppositeDeg: Double(key + 180_000) / 1000, oppositeValue: SymmetryReport.rounded(there.value * halfTurn.sign),
+                    angleDeg: Double(key) / 1000, value: AnalysisNumbers.rounded(here.value),
+                    oppositeDeg: Double(key + 180_000) / 1000, oppositeValue: AnalysisNumbers.rounded(there.value * halfTurn.sign),
                     agree: abs(here.value - there.value) <= SymmetryAnalysis.allowed(here, there, range: range)
                 )
             }
@@ -69,14 +70,14 @@ struct SymmetryDirections {
         }
         guard points.allSatisfy({ $0.device != nil }) else { return }
         let means = directions.compactMap { Self.mean($0.value)?.value }
-        var found = Devices(single: [], betweenDirections: SymmetryReport.rounded((means.max() ?? 0) - (means.min() ?? 0)))
+        var found = Devices(single: [], betweenDirections: AnalysisNumbers.rounded((means.max() ?? 0) - (means.min() ?? 0)))
         for (key, values) in directions {
             let devices = Dictionary(grouping: values, by: \.device).compactMap { Self.mean($0.value)?.value }
             guard devices.count > 1, let lowest = devices.min(), let highest = devices.max() else {
                 found.single.append(Double(key) / 1000)
                 continue
             }
-            let difference = SymmetryReport.rounded(highest - lowest)
+            let difference = AnalysisNumbers.rounded(highest - lowest)
             if difference > found.largestDifference ?? -1 { (found.largestDifference, found.atDeg) = (difference, Double(key) / 1000) }
         }
         devices = found

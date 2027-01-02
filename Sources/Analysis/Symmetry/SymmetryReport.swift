@@ -1,8 +1,8 @@
-import CryptoKit
+import AnalysisCommon
 import Foundation
 
 /// The answer of the symmetry tool. The same points and the same `toolVersion` always give the same report with the same `id`.
-struct SymmetryReport: Codable, Equatable, Sendable {
+package struct SymmetryReport: Codable, Equatable, Sendable {
     struct Fold: Codable, Equatable, Sendable {
         enum Standing: String, Codable, Sendable {
             case found, open, ruledOut
@@ -42,11 +42,11 @@ struct SymmetryReport: Codable, Equatable, Sendable {
     static let currentVersion = 3
 
     var schema = SymmetryReport.schemaName
-    var id: String
-    var toolVersion = SymmetryReport.currentVersion
+    package var id: String
+    package var toolVersion = SymmetryReport.currentVersion
     /// The answer in words, for the researcher; to be passed on as it is.
-    var summary: [String] = []
-    var state: SymmetryVerdict.State
+    package var summary: [String] = []
+    package var state: SymmetryVerdict.State
     var kind: SymmetryVerdict.Kind?
     var fold: Int?
     var support: Double
@@ -64,7 +64,7 @@ struct SymmetryReport: Codable, Equatable, Sendable {
     var values: Int
     /// Angles left to check the answer with, after its own parameters.
     var spareAngles: Int?
-    var errorsGiven: Bool
+    package var errorsGiven: Bool
     var errorsTooSmallBy: Double?
     /// true for a conclusion that the same values without their errors do not give.
     var restsOnErrors: Bool?
@@ -77,7 +77,7 @@ struct SymmetryReport: Codable, Equatable, Sendable {
     /// Given the device of every point: whether the angle dependence can be told from differences between devices.
     var devices: SymmetryDirections.Devices?
     var nextAngles: SymmetryNextAngles
-    var input: SymmetryInput
+    package var input: SymmetryInput
 
     /// `points` in the order of `SymmetryInput.checked`.
     init(_ points: [SymmetryInput.Point], halfTurn: SymmetryInput.HalfTurn?) throws {
@@ -86,13 +86,13 @@ struct SymmetryReport: Codable, Equatable, Sendable {
         let (evidence, verdict) = (analysis.evidence, analysis.verdict)
         id = try Self.identity(points, halfTurn: halfTurn)
         (state, kind, fold, reason) = (verdict.state, verdict.kind, verdict.fold, verdict.reason)
-        support = Self.rounded(verdict.support)
+        support = AnalysisNumbers.rounded(verdict.support)
         let axes = verdict.parts.isEmpty ? nil : SymmetryAxes(evidence, folds: verdict.parts)
-        offset = evidence.constant ? axes.map { Self.rounded($0.offset) } : nil
+        offset = evidence.constant ? axes.map { AnalysisNumbers.rounded($0.offset) } : nil
         components = (axes?.components ?? []).map { part in
             var part = part
-            part.amplitude = Self.rounded(part.amplitude)
-            part.amplitudeError = part.amplitudeError.map(Self.rounded)
+            part.amplitude = AnalysisNumbers.rounded(part.amplitude)
+            part.amplitudeError = part.amplitudeError.map(AnalysisNumbers.rounded)
             part.peakDeg = part.peakDeg.map { ($0 * 10).rounded() / 10 }
             part.peakErrorDeg = part.peakErrorDeg.map { ($0 * 10).rounded() / 10 }
             return part
@@ -104,15 +104,15 @@ struct SymmetryReport: Codable, Equatable, Sendable {
         folds = zip(rotations, supports).map { fold, support in
             let found = verdict.state == .conclusion && verdict.parts.contains(fold)
             let standing: Fold.Standing = evidence.visible[fold] == nil ? .notPossible : evidence.visible[fold] == 0 ? .notVisible : found ? .found : support <= 0.05 * strongest ? .ruledOut : .open
-            return Fold(fold: fold, standing: standing, support: Self.rounded(support), partlyVisible: evidence.visible[fold] == 1)
+            return Fold(fold: fold, standing: standing, support: AnalysisNumbers.rounded(support), partlyVisible: evidence.visible[fold] == 1)
         }
         mayHide = Self.hidden(beside: verdict, in: evidence)
-        noDependence = Self.rounded(evidence.flat)
+        noDependence = AnalysisNumbers.rounded(evidence.flat)
         angles = evidence.angles.count
         values = evidence.points.count
         spareAngles = verdict.parts.isEmpty ? nil : evidence.fit(verdict.parts).freedom
         errorsGiven = points[0].error != nil
-        errorsTooSmallBy = evidence.errorsTooSmallBy.map(Self.rounded)
+        errorsTooSmallBy = evidence.errorsTooSmallBy.map(AnalysisNumbers.rounded)
         if evidence.errorsHold, verdict.state == .conclusion, verdict.kind != .flat {
             let bare = SymmetryJudge.judge(SymmetryEvidence(evidence.points.map { .init(angleDeg: $0.angleDeg, value: $0.value) }, halfTurn: halfTurn))
             restsOnErrors = bare.state == .conclusion && bare.fold == verdict.fold ? nil : true
@@ -123,7 +123,7 @@ struct SymmetryReport: Codable, Equatable, Sendable {
             let sign = point.turned ? halfTurn?.sign ?? 1 : 1
             return Suspect(
                 angleDeg: measured.angleDeg, value: measured.value, source: point.source, device: point.device, reason: suspect.reason,
-                expected: suspect.expected.map { Self.rounded($0 * sign) }, tolerance: suspect.tolerance.map(Self.rounded)
+                expected: suspect.expected.map { AnalysisNumbers.rounded($0 * sign) }, tolerance: suspect.tolerance.map(AnalysisNumbers.rounded)
             )
         }
         disputedAngles = analysis.disputed
@@ -142,10 +142,10 @@ struct SymmetryReport: Codable, Equatable, Sendable {
             let fit = evidence.fit(verdict.parts + [other])
             guard fit.rank > found.rank, fit.freedom > 0, largest > 0 else { return nil }
             let (x, y) = (1 + 2 * verdict.parts.count, 2 + 2 * verdict.parts.count)
-            let times = evidence.errorsHold ? 1.96 : SymmetryStatistics.quantile(0.975, freedom: fit.freedom)
+            let times = evidence.errorsHold ? 1.96 : AnalysisNumbers.quantile(0.975, freedom: fit.freedom)
             let error = (max(fit.covariance[x][x], fit.covariance[y][y]) * evidence.noise(of: fit)).squareRoot()
             let atMost = ((fit.powers.last ?? 0).squareRoot() + times * error) / largest
-            return Hidden(fold: other, probability: rounded(evidence.present(other)), atMost: rounded(atMost))
+            return Hidden(fold: other, probability: AnalysisNumbers.rounded(evidence.present(other)), atMost: AnalysisNumbers.rounded(atMost))
         }
     }
 
@@ -154,12 +154,6 @@ struct SymmetryReport: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let data = Data("\(schemaName) \(currentVersion) \(halfTurn.map { "\($0.rawValue) " } ?? "")".utf8) + (try encoder.encode(points))
-        return "sym-" + SHA256.hash(data: data).prefix(4).map { String(format: "%02x", $0) }.joined()
-    }
-
-    /// Five digits: far more than the data carry, and the same on every machine.
-    static func rounded(_ value: Double) -> Double {
-        guard value.isFinite, abs(value) > 1e-12 else { return 0 }
-        return Double(String(format: "%.4e", value)) ?? value
+        return AnalysisNumbers.identity("sym", of: data)
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import SpinLabApp
+import AnalysisCommon
+@testable import AnalysisSymmetry
 
 /// What the symmetry tool has to say in the cases it was asked for.
 @Suite("Symmetry tool")
@@ -280,7 +281,7 @@ struct SymmetryToolTests {
         data[7].value += 1
         let report = try SymmetryTool.run(.init(points: data, halfTurn: .same))
         let wrong = try #require(report.opposites?.filter { !$0.agree })
-        #expect(wrong.map(\.angleDeg) == [30] && wrong.first?.oppositeDeg == 210 && wrong.first?.oppositeValue == SymmetryReport.rounded(data[7].value))
+        #expect(wrong.map(\.angleDeg) == [30] && wrong.first?.oppositeDeg == 210 && wrong.first?.oppositeValue == AnalysisNumbers.rounded(data[7].value))
         #expect(report.summary.contains { $0.hasPrefix("检查没通过：30° 是") && $0.contains("按规则应该相同") })
         // The other directions tell which side is off, and it is named as it was measured.
         #expect(report.suspects.map(\.angleDeg) == [210] && report.input.points == data)

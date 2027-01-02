@@ -144,6 +144,13 @@ class GuardTests(unittest.TestCase):
         (self.root / f"{APP}/Core/Log.swift").unlink()
         self.assert_fails("layer Core matched no Swift file")
 
+    def test_an_area_of_targets_takes_any_folder_but_no_loose_file(self):
+        self.rules["layers"][0]["subdirs"] = ["", "*"]
+        self.write(f"{APP}/Core/Anything/New.swift", "struct New {}\n")
+        self.assert_passes()
+        self.rules["layers"][0]["subdirs"] = ["*"]
+        self.assert_fails("folder '.' is not allowed")
+
     def test_deadline_and_completion(self):
         self.assert_passes(today="2026-12-31")
         self.assert_fails("deadline", today="2027-01-01")

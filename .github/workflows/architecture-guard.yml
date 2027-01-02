@@ -54,6 +54,23 @@ jobs:
             python3 -I "$guard" --root . --summary "$GITHUB_STEP_SUMMARY"
           fi
 
+      # The analyses (Sources/Analysis) stay on their own: what the compiler cannot see of it. Pull requests run main's copy; it
+      # reads the Swift scanner of check_architecture.py from beside itself. Only the pull request that introduces it runs its own.
+      - name: Test the analysis boundary guard
+        run: python3 -m unittest scripts/tests/test_check_analysis_boundary.py
+
+      - name: The analyses reach nothing but their numbers
+        run: |
+          set -euo pipefail
+          guard=scripts/check_analysis_boundary.py
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if git cat-file -e HEAD^1:scripts/check_analysis_boundary.py 2>/dev/null; then
+              guard="$RUNNER_TEMP/check_analysis_boundary.py"
+              git show HEAD^1:scripts/check_analysis_boundary.py > "$guard"
+            fi
+          fi
+          python3 -I "$guard" --root .
+
       # Rule 3c (issue #340): Swift files and types over 800 lines may only shrink. Same pattern as
       # above: pull requests run main's copy of the check against main's baseline.
       - name: Test the large-file guard

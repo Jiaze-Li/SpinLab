@@ -1,14 +1,14 @@
 import Foundation
 
 /// The symmetry tool: angles and values in, `SymmetryReport` out. It stands alone. It knows no measurement type, reads no
-/// Library and no file, keeps nothing, and calls no other part of SpinLab.
-enum SymmetryTool {
-    static func run(_ input: SymmetryInput) throws -> SymmetryReport { try SymmetryReport(input.checked(), halfTurn: input.halfTurn) }
+/// Library and no file and keeps nothing; the compiler and `scripts/check_analysis_boundary.py` hold it to that.
+package enum SymmetryTool {
+    package static func run(_ input: SymmetryInput) throws -> SymmetryReport { try SymmetryReport(input.checked(), halfTurn: input.halfTurn) }
 
-    static let question = "How many-fold is an angle dependence, and about which axes does it mirror?"
+    package static let question = "How many-fold is an angle dependence, and about which axes does it mirror?"
 
     /// How to use it and what the answer means. Kept with the code so that both change together.
-    static let help = """
+    package static let help = """
     symmetry: \(question)
 
     Input: --points '0:100, 60:58±5, 120:91±5' (angle in degrees : value ± one standard error), or --in <file.json> with

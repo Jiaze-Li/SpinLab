@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import SpinLabApp
+@testable import AnalysisSymmetry
 
 /// The exam of the symmetry tool: made-up measurements whose answer is known, and traps where it has to say that it cannot
 /// judge. The marks below are the ones it has reached. A change that answers wrong more often, or right less often, fails here:
