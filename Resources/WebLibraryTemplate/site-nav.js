@@ -1,5 +1,5 @@
-// The four places of the site, one navigation on every page that loads this file: News, Research, Library and New sample.
-// On a phone it is a bar at the bottom of the screen (one column everywhere); on a wide screen it is a row at the top.
+// The three browsing sections of the site, one navigation on every page that loads this file: News, Research and Library.
+// Sample creation/editing lives under Library (its own flow); on a phone it is a bar at the bottom, on a wide screen a row at the top.
 (function () {
   // The host removes .html and canonicalizes index.html to /. Identify the
   // rendered document instead. A report belongs to News even with a topic ID.
@@ -9,9 +9,11 @@
   } else if (document.getElementById("topics-root")) {
     const route = window.Research.route(window.Research.params());
     here = route === "report" || route === "news" ? "news" : "research";
-  } else if (document.getElementById("sample-form")) here = "new";
+  } else if (document.getElementById("sample-form") || document.getElementById("growth-page-form")) {
+    here = "";
+  }
   const items = [["news", "News", "./news.html"], ["research", "Research", "./topics.html?view=research"],
-    ["library", "Library", "./index.html?view=library"], ["new", "New sample", "./new-sample.html"]];
+    ["library", "Library", "./index.html?view=library"]];
   const nav = document.createElement("nav");
   nav.className = "site-nav";
   nav.setAttribute("aria-label", "Sections");

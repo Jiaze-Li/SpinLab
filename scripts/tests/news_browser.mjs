@@ -77,7 +77,7 @@ try {
         hasReadReport: /Read report/i.test(document.body.innerText),
         hasChip: Boolean($('.rs-chip')),
         textOnlyWithoutThumb: $$('.rs-news-list > li').filter((li) => !li.querySelector('img')).length,
-        small: $$('#topics-root *, .site-nav *').filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && n.getClientRects().length && parseFloat(getComputedStyle(n).fontSize) < 12).map((n) => n.textContent.trim().slice(0, 20)),
+        small: $$('#topics-root *, .site-nav *').filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && n.getClientRects().length && parseFloat(getComputedStyle(n).fontSize) < (size.name === 'desktop' ? 14 : 12)).map((n) => n.textContent.trim().slice(0, 20)),
         mono: $$('#topics-root *').filter((n) => n.getClientRects().length && /mono/i.test(getComputedStyle(n).fontFamily)).length,
         overflow: document.documentElement.scrollWidth - innerWidth,
         bodyText: document.body.innerText,

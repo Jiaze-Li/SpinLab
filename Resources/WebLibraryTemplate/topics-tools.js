@@ -11,7 +11,6 @@
   const { esc } = R;
   const list = (value) => (Array.isArray(value) ? value : []);
 
-  const TITLE = { symmetry: "Symmetry" };
   const mark = (who, text) => `<span class="rs-prov rs-prov-${who}" data-provenance="${who}">${text}</span>`;
 
   R.aiMark = (update) => `<p class="rs-origin">${mark("ai", "AI Analysis")} ${esc(update.data.author?.name || "Unknown author")} · ${esc(R.date(update.data.createdAt))}</p>`;
@@ -22,7 +21,7 @@
     const [answer, ...rest] = list(r.summary);
     const errors = list(r.points).some((p) => p.error !== null && p.error !== undefined);
     return `<article class="rs-tool" id="tool-${esc(r.id)}" data-tool="${esc(r.id)}">
-      <p class="rs-origin">${mark("spinlab", "SpinLab Computed")} ${esc(r.id)}</p>
+      <p class="rs-origin">${esc(r.id)}</p>
       <h3>${R.sampleChip(sample)} · ${esc(r.quantity)}(${esc(r.harmonic)}ω) ${esc(r.method)} · ${conditions.map(esc).join(" · ")}</h3>
       <p class="rs-tool-answer">${esc(answer)}</p>
       <ul class="rs-limits">${rest.concat(list(r.notes)).map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
@@ -40,16 +39,14 @@
     return r ? `<li class="rs-evidence"><a href="${esc(`${R.updateHref(ctx.topicId, update.id)}#tool-${id}`)}">SpinLab ${esc(id)}</a> ${esc(list(r.summary)[0])}</li>` : "";
   };
 
-  // One section for each tool; `items` are pairs of an update and a result of it.
-  const sections = (ctx, items) => [...new Set(items.map(([, r]) => r.tool))].map((tool) => `<section aria-labelledby="tool-h-${esc(tool)}" data-section="${esc(tool)}">
-    <h2 id="tool-h-${esc(tool)}">${esc(TITLE[tool] || tool)}</h2>${items.filter(([, r]) => r.tool === tool).map(([u, r]) => result(ctx, u, r)).join("")}</section>`).join("");
-
-  // The calculated part of one report; empty when it has none.
-  R.toolSection = (ctx, update) => sections(ctx, list(update.data.toolResults).map((r) => [update, r]));
-
-  // All calculated results of a topic, the newest first and each id once.
-  R.topicToolSection = (ctx, updates) => {
+  // The results of `tool symmetry` in these updates, the newest first and each id once.
+  R.symmetrySection = (ctx, updates) => {
+    const head = `<div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="sym-h">Symmetry</h2>${mark("spinlab", "SpinLab Computed")}</div><span class="rs-analysis-engine">Symmetry Analysis</span></div>`;
     const seen = new Set();
-    return sections(ctx, [...updates].reverse().filter((u) => u.data).flatMap((u) => list(u.data.toolResults).map((r) => [u, r])).filter(([, r]) => !seen.has(r.id) && seen.add(r.id)));
+    const results = [...updates].reverse().filter((u) => u.data).flatMap((u) => list(u.data.toolResults).map((r) => [u, r]))
+      .filter(([, r]) => r.tool === "symmetry" && !seen.has(r.id) && seen.add(r.id));
+    return results.length
+      ? `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry">${head}${results.map(([u, r]) => result(ctx, u, r)).join("")}</section>`
+      : `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry" data-empty="true" hidden>${head}<p class="rs-empty">No symmetry analyses published for this topic yet.</p></section>`;
   };
 })();

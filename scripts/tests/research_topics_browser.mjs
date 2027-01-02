@@ -169,18 +169,19 @@ try {
       opened = requested.slice(mark);
     };
     const quality = async (label) => {
+      const floor = sizeName === 'desktop' ? 14 : 12;
       const q = await run(`(() => {
         const small = [];
-        for (const el of document.querySelectorAll('#topics-root *')) {
+        for (const el of document.querySelectorAll('#topics-root *, .site-nav *')) {
           const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
           if (!own || !el.getClientRects().length) continue;
           const px = parseFloat(getComputedStyle(el).fontSize);
-          if (px < 12) small.push(el.tagName + ':' + el.textContent.trim().slice(0, 30) + ':' + px);
+          if (px < ${floor}) small.push(el.tagName + ':' + el.textContent.trim().slice(0, 30) + ':' + px);
         }
         return { overflow: document.documentElement.scrollWidth - window.innerWidth, small, errors: document.querySelectorAll('.rs-error').length };
       })()`);
       assert.ok(q.overflow <= 0, `${sizeName} ${label}: page is ${q.overflow}px wider than the screen`);
-      assert.deepEqual(q.small, [], `${sizeName} ${label}: text under 12px`);
+      assert.deepEqual(q.small, [], `${sizeName} ${label}: text under ${floor}px`);
       return q;
     };
     const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
@@ -191,6 +192,7 @@ try {
       await run(`Array.from(document.querySelectorAll('.site-nav [aria-current="page"]'), a => a.innerText)`),
       [label], `${sizeName}: current section after Pages redirect`);
     await active('News');
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.site-nav a'), a => a.innerText)`), ['News', 'Research', 'Library'], `${sizeName}: top nav has exactly 3 sections`);
     const follow = async (label, selector) => {
       await run(`Array.from(document.querySelectorAll('.site-nav a')).find(a => a.innerText === ${JSON.stringify(label)}).click()`);
       await until(async () => await run(`!!document.querySelector(${JSON.stringify(selector)}) && document.readyState === 'complete'`), label);
@@ -199,11 +201,22 @@ try {
     await follow('Research', '.rs-cards:not(.rs-news-list) > li');
     await follow('Library', '#table-count:not(:empty)');
     assert.ok(await run(`document.querySelector('#table-count').innerText === '6 of 6' && !location.search.includes('sample=')`));
-    await follow('New sample', '.new-sample-back');
+    await send('Page.navigate', { url: `${base}/pages/new-sample.html` }, sessionId);
+    await until(async () => await run(`!!document.querySelector('.new-sample-back') && document.readyState === 'complete'`), 'New sample');
     await follow('News', '.rs-news-list > li');
     await run(`document.querySelector('.rs-news-list h3 a').click()`);
     await until(async () => await run(`!!document.querySelector('#cl-h')`), 'News report');
     await active('News');
+    // Unified light color scheme even when OS prefers dark mode
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, sessionId);
+    for (const checkPath of ['/news.html', '/topics.html?view=research', '/index.html?view=library', '/new-sample.html', '/growth.html']) {
+      await send('Page.navigate', { url: `${base}${checkPath}` }, sessionId);
+      await until(async () => (await run(`document.readyState`)) === 'complete', checkPath);
+      const scheme = await run(`({ meta: document.querySelector('meta[name="color-scheme"]')?.content || '', rootScheme: getComputedStyle(document.documentElement).colorScheme })`);
+      assert.equal(scheme.meta, 'light', `${sizeName} ${checkPath}: meta color-scheme must be light`);
+      assert.doesNotMatch(scheme.rootScheme, /dark/, `${sizeName} ${checkPath}: computed color-scheme must stay light`);
+    }
+    await send('Emulation.setEmulatedMedia', { features: [] }, sessionId);
     await run(`localStorage.clear()`);
 
     // A suggestion is inert Markdown. Only explicit confirmation creates one outbox item.
@@ -358,16 +371,63 @@ try {
     await quality('recent');
     await shot('1-recent');
 
-    // 2. topic home: the answer comes first, the figures last
+    // 2. topic home: 3-tab minimalist layout (Summary default, Analyses, Figures on demand)
     await open(`?topic=${A}`);
-    const home = await run(`({ h2: [...document.querySelectorAll('h2')].map((h) => h.innerText),
-      first: document.querySelector('#now-h').innerText, badge: document.querySelector('.rs-draftline').innerText,
-      figuresInPage: document.querySelectorAll('.rs-viewer img').length, tableRows: document.querySelectorAll('.rs-table tbody tr').length,
-      answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top })`);
-    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Symmetry', 'Key evidence', 'Limits and what is uncertain', 'Next steps', 'History', 'All figures']);
-    assert.equal(home.first, 'Current judgement');
-    assert.match(home.badge, /AI draft · not adopted/);
-    assert.ok(home.answerTop < home.figTop);
+    const summaryView = await run(`({
+      tabs: [...document.querySelectorAll('.rs-topic-tab')].map((b) => [b.dataset.tab, b.innerText, b.getAttribute('aria-selected')]),
+      activePanel: [...document.querySelectorAll('.rs-tab-panel')].filter((p) => !p.hidden).map((p) => p.dataset.panel),
+      first: document.querySelector('#now-h')?.innerText,
+      badge: document.querySelector('.rs-draftline')?.innerText,
+      heroCount: document.querySelectorAll('.rs-hero-fig').length,
+      coverageMountedBeforeTab: !!document.querySelector('#rs-coverage'),
+      hasOpen: !!document.querySelector('[data-panel="summary"] [data-section="open"]'),
+      hasNext: !!document.querySelector('[data-panel="summary"] [data-section="next"]'),
+      uiChromeText: [
+        ...document.querySelectorAll('.site-nav, .rs-topic-tabs, #rs-analysis-filters, .rs-prov, .rs-eyebrow'),
+      ].map((el) => el.textContent).join(' '),
+    })`);
+    assert.deepEqual(summaryView.tabs, [['summary', 'Summary', 'true'], ['analyses', 'Analyses', 'false'], ['figures', 'Figures', 'false']]);
+    assert.deepEqual(summaryView.activePanel, ['summary']);
+    assert.equal(summaryView.first, 'Current judgement');
+    assert.match(summaryView.badge, /AI draft · not adopted/);
+    assert.ok(summaryView.heroCount <= 1, 'at most 1 inline featured figure on Summary');
+    assert.equal(summaryView.coverageMountedBeforeTab, false, 'Figures coverage table is mounted on demand');
+    assert.equal(summaryView.hasOpen, true, 'Open block merges uncertain/limits');
+    assert.equal(summaryView.hasNext, true, 'Next checklist shown when present');
+    assert.doesNotMatch(summaryView.uiChromeText, /[\u4e00-\u9fff]/, 'site UI chrome must be 100% English');
+    await quality('topic home summary');
+    await shot('2-topic-home');
+    // Analyses tab: English tool filters, SpinLab Computed vs AI Analysis provenance, collapsed History & corrections
+    await run(`document.querySelector('.rs-topic-tab[data-tab="analyses"]').click()`);
+    const analysesView = await run(`({
+      activePanel: [...document.querySelectorAll('.rs-tab-panel')].filter((p) => !p.hidden).map((p) => p.dataset.panel),
+      filters: [...document.querySelectorAll('#rs-analysis-filters [data-filter]')].map((b) => b.innerText),
+      historyOpen: document.querySelector('.rs-history-disclosure')?.open,
+      historySummary: document.querySelector('.rs-history-disclosure > summary')?.innerText,
+      aiBadges: document.querySelectorAll('[data-section="history"] .rs-prov-ai').length,
+      spinlabBadges: document.querySelectorAll('[data-panel="analyses"] .rs-prov-spinlab').length,
+    })`);
+    assert.deepEqual(analysesView.activePanel, ['analyses']);
+    assert.deepEqual(analysesView.filters, ['All', 'Screening', 'Symmetry', 'Compare', 'History']);
+    assert.equal(analysesView.historyOpen, false, 'History & corrections starts collapsed');
+    assert.match(analysesView.historySummary, /History & corrections/);
+    assert.ok(analysesView.aiBadges >= 1, 'History updates carry AI Analysis badge');
+    assert.ok(analysesView.spinlabBadges >= 1, 'Tool sections carry SpinLab Computed badge');
+    const symmetry = await run(`(() => { const x = document.querySelector('[data-section="symmetry"]'); return { hidden: x.hidden, text: x.innerText, ids: [...x.querySelectorAll('.rs-tool')].map((r) => r.dataset.tool) }; })()`);
+    assert.deepEqual([symmetry.hidden, symmetry.ids], [false, ['sym-1a2b3c4d']], 'a published symmetry result stands in its section');
+    assert.match(symmetry.text, /SpinLab Computed[\s\S]*sym-1a2b3c4d[\s\S]*结论：3 重/);
+    await run(`document.querySelector('#rs-analysis-filters [data-filter="history"]').click()`);
+    assert.equal(await run(`document.querySelector('.rs-history-disclosure')?.open`), true, 'History filter opens History disclosure');
+    await quality('topic home analyses');
+    await shot('2b-topic-analyses');
+    // Figures tab: lazy mount of viewer and full union coverage table
+    await run(`document.querySelector('.rs-topic-tab[data-tab="figures"]').click()`);
+    const home = await run(`({
+      activePanel: [...document.querySelectorAll('.rs-tab-panel')].filter((p) => !p.hidden).map((p) => p.dataset.panel),
+      figuresInPage: document.querySelectorAll('.rs-viewer img').length,
+      tableRows: document.querySelectorAll('.rs-table tbody tr').length,
+    })`);
+    assert.deepEqual(home.activePanel, ['figures']);
     assert.ok(home.figuresInPage >= 1, 'the figure viewer shows a figure');
     // The topic home is the union over every readable update: Samples 1-20, 80 combinations, 88 entries (PN3 and PN5 twice).
     assert.equal(home.tableRows, 88, 'coverage lists every entry of every update: 40 (week 1) + 8 (re-measurement) + 40 (week 2)');
@@ -426,15 +486,14 @@ try {
     await shot('2d-union-update-choice');
     // An unreadable update is named, so the total is not mistaken for complete.
     if (existsSync(join(site, 'partial', 'topics.html'))) {
-      await open(`?topic=${A}`, '/partial');
+      await open(`?topic=${A}&tab=figures`, '/partial');
       assert.match(await text('#rs-totals ~ .rs-error'), /Not included: upd_r2_remeasure/);
     }
-    const homeText = await text('#topics-root');
+    await open(`?topic=${A}`);
+    const homeText = await text('[data-panel="summary"]');
     assert.match(homeText, /Hc is about 12% lower/);
     assert.match(homeText, /Revised/);
     await quality('topic home');
-    await shot('2-topic-home');
-    await run(`document.querySelector('#now-h').scrollIntoView()`);
     await shot('2b-topic-answer');
 
     // A claim that a later update revises or overturns is marked wherever it is shown, with a link to the revising claim.
@@ -457,11 +516,11 @@ try {
       libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./index.html?sample="]')].length })`);
     assert.equal(upd.claims, 4);
     // SpinLab's calculation and the agent's text are marked apart, and each mark says whose it is.
-    const origin = await run(`({ calculated: [...document.querySelectorAll('[data-section="symmetry"] .rs-tool')].map((x) => x.innerText),
+    const origin = await run(`({ calculated: [...document.querySelectorAll('[data-section="symmetry"]')].map((x) => x.innerText),
       ai: [...document.querySelectorAll('[data-provenance="ai"]')].map((x) => x.parentElement.textContent), values: document.querySelectorAll('.rs-tool tbody tr').length,
       mixed: document.querySelectorAll('.rs-tool [data-provenance="ai"], .rs-claim [data-provenance="spinlab"]').length })`);
     assert.equal(origin.calculated.length, 1);
-    assert.match(origin.calculated[0], /SpinLab Computed sym-1a2b3c4d[\s\S]*R_AHE\(3ω\) HFE[\s\S]*结论：3 重/);
+    assert.match(origin.calculated[0], /SpinLab Computed[\s\S]*sym-1a2b3c4d[\s\S]*R_AHE\(3ω\) HFE[\s\S]*结论：3 重/);
     assert.ok(origin.ai.length === 2 && origin.ai.every((x) => /AI Analysis \S.* · 2026-12-12/.test(x)), JSON.stringify(origin.ai));
     assert.deepEqual([origin.values, origin.mixed], [12, 0]);
     assert.match(await run(`document.querySelector('#claim-c1 a[href$="#tool-sym-1a2b3c4d"]')?.closest('li').textContent ?? ''`), /SpinLab sym-1a2b3c4d 结论：3 重/, 'a claim cites the result');
@@ -610,9 +669,9 @@ try {
         entry.latestUpdateID = entry.updates.at(-1).id;
         writeFileSync(index, JSON.stringify(reducedIndex));
         writeFileSync(topicFile, JSON.stringify({ ...topic, updateIDs: topic.updateIDs.filter((id) => id !== last) }));
-        await open(`?topic=${A}`);
+        await open(`?topic=${A}&tab=figures`);
         const lastTitle = JSON.parse(readFileSync(join(site, 'research', A, 'updates', last, 'update.json'), 'utf8')).title;
-        assert.ok(!(await text('#topics-root')).includes(lastTitle), 'the newest update is not published yet');
+        assert.ok(!(await run(`document.querySelector('.rs-history-rows')?.textContent ?? ''`)).includes(lastTitle), 'the newest update is not published yet');
         const pick = await run(`(() => { const s = [...document.querySelectorAll('select[data-dim]')].find((x) => x.options.length > 1);
           s.value = s.options[s.options.length - 1].value; s.dispatchEvent(new Event('change', { bubbles: true }));
           return { dim: s.dataset.dim, value: s.value, search: location.search }; })()`);
@@ -625,7 +684,7 @@ try {
         writeFileSync(index, originals[0][1]);
         writeFileSync(topicFile, originals[1][1]);
         await run(`window.SpinLabMobileStore.checkForUpdates()`);
-        await until(async () => (await text('#topics-root')).includes(lastTitle), 'the new update to appear without a reload');
+        await until(async () => (await run(`document.querySelector('.rs-history-rows')?.textContent ?? ''`)).includes(lastTitle), 'the new update to appear without a reload');
         assert.equal(await run(`window.__marker`), 1, 'the page was redrawn, not reloaded');
         const kept = await run(`({ y: window.scrollY, search: location.search, value: document.querySelector('select[data-dim="${pick.dim}"]')?.value })`);
         assert.equal(kept.search, before.search, 'the address (selection) is kept');
@@ -652,7 +711,7 @@ try {
       assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
       assert.equal(await run(`window.__xss`), undefined, 'no script from the data ran');
       assert.equal(await run(`document.querySelectorAll('#topics-root img[src="x"], #topics-root svg, #topics-root script').length`), 0, 'no markup injected on News');
-      await open('?topic=top_xss', '/hostile');
+      await open('?topic=top_xss&tab=figures', '/hostile');
       assert.equal(await run(`window.__xss`), undefined);
       assert.match(await text('#topics-root'), /<img src=x onerror=/, 'markup is shown as text');
       assert.equal(await run(`document.querySelectorAll('#topics-root img[src="x"], #topics-root svg, #topics-root script').length`), 0);
@@ -666,7 +725,7 @@ try {
       await open('?topic=top_gone', '/hostile');
       assert.match(await text('.rs-error'), /was not found/);
       await open('?topic=top_partial', '/hostile');
-      const partial = await text('#topics-root');
+      const partial = await run(`document.getElementById('topics-root').textContent`);
       assert.match(partial, /The readable update/);
       assert.match(partial, /upd_p1[\s\S]*damaged|damaged[\s\S]*upd_p1|not valid JSON/i);
       assert.match(partial, /Update upd_p2 was not found/);
@@ -770,7 +829,7 @@ try {
           await nav(`Judgement edge topic (${card.href})`, `/judgement_cases/${card.href.replace(/^\.\//, '')}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
           const topicJudgement = await text('[data-section="judgement"]');
           if (/top_uncertain_only/.test(card.href)) {
-            assert.match(await text('[data-section="counter"]'), /Two runs disagree/, 'counter-evidence is visible when present');
+            assert.match(await text('[data-section="open"]'), /Two runs disagree/, 'counter-evidence is visible in Open when present');
           }
           if (/top_missing_first_known/.test(card.href)) {
             assert.match(card.text, /Second known claim is established/, 'card uses first valid known claim when known[0] is missing');
@@ -784,8 +843,7 @@ try {
       await nav('Research list again', '/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 2`);
       await click('Open a topic', `.rs-cards h3 a[href*="topic=${A}"]`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
       assert.equal(await run(`!!document.querySelector('.rs-badge')`), true, 'AI draft is always visible');
-      assert.equal(await run(`!document.querySelector('[data-section="counter"]')`), true, 'no placeholder for absent counter-evidence');
-      assert.equal(await run(`!!document.querySelector('[data-section="changed"] .rs-against a')`), true, 'the latest change points at the claim it revises');
+      assert.equal(await run(`!!document.querySelector('[data-section="judgement"] .rs-against a')`), true, 'the latest change points at the claim it revises');
       await shot('10c-topic');
       // The corrected judgement keeps its old text and figures at its own update, marked and linked to the correction.
       await nav('The corrected update keeps its old text and figures', `/topics.html?topic=${A}&update=upd_a1_first_ten`, `/PN7 does not follow the 0° reference/.test(document.body.innerText) && !!document.querySelector('.rs-revised a[href*="update="]') && document.querySelectorAll('#rs-figures img').length >= 1`);
@@ -831,8 +889,8 @@ try {
         await nav(what, url, expect);
         if (hashTarget) await checkScrollClear(hashTarget, what);
       }
-      // G. Refresh keeps the place.
-      await nav('Topic page for scrolling', `/topics.html?topic=${A}`, `true`);
+      // Open the topic on Figures tab for scroll check
+      await nav('Topic page for scrolling', `/topics.html?topic=${A}&tab=figures`, `true`);
       await run(`window.scrollTo(0, 900)`);
       await sleep(500);
       await reload();
@@ -840,39 +898,35 @@ try {
       await sleep(600);
       const kept = await run(`window.scrollY`);
       assert.ok(Math.abs(kept - 900) < 120, `refresh keeps the place (scrollY ${kept})`);
-      followed.push({ size: sizeName, step: 'Refresh keeps the place', url: `/topics.html?topic=${A}`, result: `ok (scrollY ${kept})` });
-      // H. New sample entry from the navigation.
-      await nav('News to New sample', '/topics.html', `true`);
-      await run(`document.querySelector('.site-nav a[href="./new-sample.html"]').click()`);
-      await until(async () => { try { return /new-sample\.html$/.test(await run(`location.pathname`)); } catch { return false; } }, 'the global New sample entry opens the form', 30000);
-      followed.push({ size: sizeName, step: 'Global New sample entry', url: '/new-sample.html', result: 'ok' });
+      followed.push({ size: sizeName, step: 'Refresh keeps the place', url: `/topics.html?topic=${A}&tab=figures`, result: `ok (scrollY ${kept})` });
+      // H. Direct New sample URL still works (not in top nav).
+      await nav('New sample form accessible directly', '/new-sample.html', `!!document.querySelector('.new-sample-back')`);
+      followed.push({ size: sizeName, step: 'Direct New sample entry', url: '/new-sample.html', result: 'ok' });
       writeFileSync(join(captures, `links-followed-${sizeName}.json`), JSON.stringify(followed, null, 1));
     }
 
-    // Screening results (#1115): a section of their own in front; the rest of the topic reads as it does without them.
-    // The copy with screening results has no Library beside it, so it cannot tell which Samples are on the site.
-    const below = `[...document.querySelectorAll('[data-section]')].filter((x) => x.dataset.section !== 'screening').map((x) => x.innerText.replaceAll(' (not on this site)', '')).join('\\n')`;
-    // Images below the fold load only when they are scrolled to, so they are asked for here.
+    // Screening results (#1115, now in the Analyses tab under #1146): Summary, History and Figures are identical with or without them.
+    const summaryAndHistory = `[...document.querySelectorAll('[data-panel="summary"], [data-section="history"]')].map((x) => x.textContent.replaceAll(' (not on this site)', '')).join('\\n')`;
     const allImages = async () => {
       await run(`document.querySelectorAll('img').forEach((x) => { x.loading = 'eager'; })`);
       await until(async () => await run(`[...document.querySelectorAll('img')].every((x) => x.complete && x.naturalWidth > 0)`), 'figures');
     };
     await open(`?topic=${A}`);
     await allImages();
-    const plain = await run(below);
-    await open(`?topic=${A}`, '/screening');
+    const plain = await run(summaryAndHistory);
+    await open(`?topic=${A}&tab=analyses`, '/screening');
     await allImages();
-    assert.equal(await run(`document.querySelector('[data-section]').dataset.section`), 'screening', 'screening comes first');
-    assert.equal(await run(below), plain, 'judgement, history and figures are the same as without screening results');
-    assert.equal(await run(`document.querySelectorAll('[data-section="screening"] .rs-card').length`), 2, 'one card for each question, whatever its results');
+    assert.equal(await run(summaryAndHistory), plain, 'summary and history are the same as without screening results');
+    assert.equal(await run(`document.querySelectorAll('[data-section="screening"] [data-task]').length`), 2, 'one row for each question, whatever its results');
+    assert.match(await text('[data-section="screening"] .rs-prov-spinlab'), /SpinLab Computed/);
     const card = await text('[data-task="A"]');
     assert.match(card, /一阶各角度近似相同，二阶或三阶随角度变/);
     assert.match(card, /3 Samples match · 3 cannot be judged · 14 do not match/);
     assert.match(card, /AI checked · not yet by you/);
     assert.doesNotMatch(card, /out of date/, 'the newest result is current');
     assert.match(card, /Earlier results \(1\)/);
-    assert.match(await text('[data-section="screening"] .rs-card:nth-child(2)'), /三阶随角度变化最大的样品[^]*1 Sample matches/, 'an earlier question under the same label keeps its own card');
-    assert.match(await text('[data-section="screening"] .rs-card:nth-child(2)'), /Not screened with your rule varies\(3w, 30%\)\. The AI used varies\(3w, 40%\)\./);
+    assert.match(await text('[data-section="screening"] [data-task]:nth-child(2)'), /三阶随角度变化最大的样品[^]*1 Sample matches/, 'an earlier question under the same label keeps its own row');
+    assert.match(await text('[data-section="screening"] [data-task]:nth-child(2)'), /Not screened with your rule varies\(3w, 30%\)\. The AI used varies\(3w, 40%\)\./);
     assert.doesNotMatch(card, /Not screened with your rule/, 'the newest result used the rule');
     await quality('screening section');
     await shot('12a-screening-topic');
@@ -891,7 +945,7 @@ try {
     await shotOf('12b-screening-result', '#topics-root');
     await run(`document.querySelector('[data-checked]').click()`);
     assert.equal(await text('.rs-badge'), 'Checked by you');
-    await open(`?topic=${A}`, '/screening');
+    await open(`?topic=${A}&tab=analyses`, '/screening');
     assert.match(await text('[data-task="A"]'), /Checked by you/);
     await open(`?topic=${A}&update=upd_s1_screening`, '/screening');
     assert.match(await text('#topics-root'), /May be out of date: the measurements changed since \(4 added\)/);
