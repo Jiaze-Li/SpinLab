@@ -318,7 +318,7 @@ async function harmonicReport({ open, run, text, quality, shot }) {
       if (el.matches('.hr-temp')) head = el;
       if (el.matches('.hr-plots')) out[head.querySelector('strong').innerText] = { notes: head.querySelector('small').innerText,
         figures: [...el.querySelectorAll('figure')].map((f) => [f.querySelector('figcaption').innerText,
-          [...f.querySelectorAll('polyline')].map((line) => line.dataset.device + ' ' + line.getAttribute('stroke'))]) };
+          [...f.querySelectorAll('path[data-device]')].map((line) => line.dataset.device + ' ' + line.getAttribute('stroke'))]) };
     }
     return out;
   })()`);
@@ -336,11 +336,11 @@ async function harmonicReport({ open, run, text, quality, shot }) {
   assert.match(rows['90 K'].notes, /No 0° reference, not ranked/);
   assert.match(await run(`document.querySelector('.hr-report details').textContent`), /r ≥ 0\.99 and offset-corrected RMS mismatch ≤ 5%/, "the limits Workbench recorded");
   // One colour per angle and one shade per repeat, the same in the legend, the plots, the enlarged plot and Details.
-  const colours = (selector) => run(`[...new Set([...document.querySelectorAll('${selector} polyline')].map((l) => l.dataset.device + (l.dataset.repeat > 0 ? ' #' + l.dataset.repeat : '') + ' ' + l.getAttribute('stroke')))].sort()`);
+  const colours = (selector) => run(`[...new Set([...document.querySelectorAll('${selector} path[data-device]')].map((l) => l.dataset.device + (l.dataset.repeat > 0 ? ' #' + l.dataset.repeat : '') + ' ' + l.getAttribute('stroke')))].sort()`);
   const legend = (selector) => run(`[...document.querySelectorAll('${selector} .hr-legend span')].map((s) => s.innerText.replace('°', 'deg') + ' ' + s.style.getPropertyValue('--trace')).sort()`);
   const main = await colours('.hr-selected');
-  assert.deepEqual(main.map((c) => c.replace(/ (#[0-9a-f]{6}|color-mix.*)$/, '')).sort(), ['0deg', '0deg #1', '0deg #2', '30deg', '60deg'], 'the two sweeps of 0° at 80 K are numbered');
-  const drawn = await run(`['1', '2'].map((n) => getComputedStyle(document.querySelector('.hr-selected polyline[data-device="0deg"][data-repeat="' + n + '"]')).stroke)`);
+  assert.deepEqual(main.map((c) => c.replace(/ (#[0-9a-fA-F]{6}|color-mix.*)$/, '')).sort(), ['0deg', '0deg #1', '0deg #2', '30deg', '60deg'], 'the two sweeps of 0° at 80 K are numbered');
+  const drawn = await run(`['1', '2'].map((n) => getComputedStyle(document.querySelector('.hr-selected path[data-device="0deg"][data-repeat="' + n + '"]')).stroke)`);
   assert.ok(drawn.every((c) => c && c !== 'none') && drawn[0] !== drawn[1], 'a repeat is drawn in another shade: ' + drawn);
   assert.deepEqual(await legend('.hr-selected'), main);
   const cells = () => run(`Object.fromEntries([...document.querySelectorAll('.hr-table [data-sample]')].map((r) => [r.querySelector('strong').innerText.match(/\\d+°/)[0], [...r.children].slice(1).map((c) => c.innerText.trim())]))`);
