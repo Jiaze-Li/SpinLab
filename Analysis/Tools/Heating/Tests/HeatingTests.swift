@@ -78,6 +78,24 @@ struct HeatingTests {
         #expect(report.summary.filter { $0.contains("剩 0.1 mΩ") || $0.contains("剩 0.09") || $0.contains("剩 0.10") }.count >= 3, "\(report.text)")
     }
 
+    /// Longitudinal values that cannot be heating, or are not all there, are not used, and the report says so and why.
+    @Test func longitudinalValuesThatCannotServeAreNamed() throws {
+        func report(along: (Double) -> (String, Double), hall: Double = -0.1) throws -> AnalysisReport {
+            let rows = [10.0, 30, 50, 70].flatMap { t in ["\(t),1,\(0.06 - 0.0003 * t),\(along(t).0)", "\(t),3,\(hall * -0.0003),\(along(t).1)"] }
+            return try heating(.init(csv: "temperature_K,harmonic,R_AHE_ohm,R_xx_ohm\n" + rows.joined(separator: "\n")))
+        }
+        let turned = try report(along: { ("\(300 + $0)", 0.1) })
+        #expect(turned.state == "fitted" && turned.summary.contains { $0.contains("10–30 K、30–50 K、50–70 K 它给出的 ΔT 小于 0") }, "\(turned.text)")
+        let gap = try report(along: { ($0 == 70 ? "" : "\(300 + $0)", -0.1) })
+        #expect(gap.state == "fitted" && gap.summary.contains { $0.contains("纵向数据没有用：在 50–70 K 缺") }, "\(gap.text)")
+        let none = try report(along: { ("\(300 + $0)", 0) })
+        #expect(none.state == "predicted" && none.score == 0 && none.summary[0].contains("发热给不出这里的 3ω"), "\(none.text)")
+        let tooMuch = try report(along: { ("\(300 + $0)", -0.5) })
+        #expect(tooMuch.score == 0 && tooMuch.summary[0].contains("大一倍以上"), "\(tooMuch.text)")
+        let against = try report(along: { ("\(300 + $0)", -0.1) }, hall: 0.1)
+        #expect(against.score == 0 && against.summary[0].contains("符号和测到的相反"), "\(against.text)")
+    }
+
     @Test func whatIsNotEnoughIsRefused() throws {
         func reason(_ rows: String) throws -> String { try #require(analysis.run(.init(csv: "temperature_K,harmonic,R_AHE_ohm\n" + rows)).refused.first).reason }
         #expect(try reason("10,1,1\n10,3,1\n30,1,2\n30,3,1\n50,1,3").contains("at 2 temperature(s)"))
