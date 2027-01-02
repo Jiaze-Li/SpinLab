@@ -128,12 +128,7 @@ enum ResearchSubmitCommand {
         try InboxAgentCommandLine.removeEarlierResult(at: output)
 
         var result = ResearchSubmitResult(state: "notSaved", step: "figures")
-        // The evidence names its Samples, so they need not be listed again. A draft without evidence stays judgement only.
         result.selection = selection.isEmpty ? nil : "given"
-        if selection.isEmpty, let evidence = given?.evidence, !evidence.isEmpty {
-            selection.sampleUIDs = Set(evidence.map(\.sampleUID)).sorted()
-            result.selection = "evidence"
-        }
         var figuresFolder: URL?
         let work = FileManager.default.temporaryDirectory.appending(path: "spinlab-research-submit-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -145,6 +140,12 @@ enum ResearchSubmitCommand {
             if !problems.isEmpty {
                 return try send(.init(state: "refused", topicID: given.topic.id, problems: problems), keptLocal: false, result: result, service: service, environment: environment, output: output)
             }
+        }
+        // The evidence names its Samples, so they need not be listed again. A draft without evidence stays judgement only, and one
+        // that `topics save` stored before is that update: only its sending is finished.
+        if selection.isEmpty, let given, !given.evidence.isEmpty, try !service.savedWithoutFigures(given) {
+            selection.sampleUIDs = Set(given.evidence.map(\.sampleUID)).sorted()
+            result.selection = "evidence"
         }
         // The screening and the figures can take minutes, so first whether the app that has the Library open would take the update.
         if let reason = try appObstacle(libraryRoot: libraryRoot, environment: environment) {

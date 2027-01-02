@@ -19,7 +19,7 @@ struct ResearchTopicService {
 
     var figureSealKeyURL: URL { sealKeyURL ?? ResearchFigureSeal.defaultKeyURL(fileManager: fileManager) }
 
-    private var store: ResearchTopicStore { ResearchTopicStore(rootURL: rootURL, fileManager: fileManager, faultHook: faultHook) }
+    var store: ResearchTopicStore { ResearchTopicStore(rootURL: rootURL, fileManager: fileManager, faultHook: faultHook) }
 
     /// nil when the Library can hold topics; otherwise why not.
     func layoutRefusal() -> String? {
@@ -225,7 +225,7 @@ struct ResearchTopicService {
 
     // MARK: pieces
 
-    private func topic(withQuestion question: String) throws -> (topic: ResearchTopic, updates: [ResearchUpdate])? {
+    func topic(withQuestion question: String) throws -> (topic: ResearchTopic, updates: [ResearchUpdate])? {
         for id in try store.topicIDs() {
             let loaded = try store.load(id)
             if loaded.topic.question.trimmed == question.trimmed { return loaded }
