@@ -1,4 +1,4 @@
-// Pure white v2 sample Library (overview.js): aligned List (default), Scan by plot, Compare, and single-sample view.
+// Pure white v2 sample Library (overview.js): aligned List (default), Plots, and single-sample view.
 // Objective data only — no scoring, clarity weighting, "Clearest of each sample", or review flags (#936, #947, #926).
 (function () {
   const { build, blockAt, newestFirst, order, testOf, testsOf, onePerFile, substrateInfo, extractGrowthFields } = window.SpinLabOverview;
@@ -7,7 +7,7 @@
   const FIXED_TESTS = ["AHE", "RT", "MR", "rotation", "IV", "AFM", "RSM"];
   const SHORT_TEST = { AHE: "AHE", RT: "R–T", MR: "MR", rotation: "Rot", IV: "I–V", AFM: "AFM", RSM: "RSM" };
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const list = byId("ov-list"), workspace = document.querySelector(".workspace");
+  const list = byId("ov-list"), detailDock = byId("ov-detail-dock");
 
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
@@ -35,7 +35,6 @@
   let activePlane = null;
   const CF = () => window.SpinLabCombinedFigures ?? null;
   const choose = (change) => { Object.assign(choice, change); keep(KEPT, choice); };
-  const comparing = () => state.compare.mode === "compare";
   const isMeasured = (sample) => Object.keys(sample.tests ?? {}).length > 0 || (sample.rawPlotCount ?? 0) > 0;
 
   function formatShortDate(iso) {
@@ -96,7 +95,7 @@
 
   function renderListHead() {
     const head = byId("ov-list-head");
-    const show = !comparing() && choice.view === "list";
+    const show = choice.view === "list";
     head.hidden = !show;
     if (!show) return;
     head.innerHTML = `
@@ -746,7 +745,6 @@
           <div class="ov-open-right">
             <div class="ov-open-actions">
               <button type="button" class="ov-drawer-notes" aria-expanded="${openState.details}">Growth details &amp; Notes${noteCount ? `<span class="ov-count-pill">${noteCount}</span>` : ""}</button>
-              <button type="button" class="ov-compare">Compare</button>
               <button type="button" class="ov-drawer-raw" aria-expanded="${openState.raw}">Recorded plots</button>
               ${moreMenuHtml(sample)}
             </div>
@@ -1005,9 +1003,26 @@
       .join("");
   }
 
+  function activeFilterCount() {
+    let n = 0;
+    if (choice.material !== "all") n += 1;
+    if (choice.orientation !== "all") n += 1;
+    if (choice.sort !== "newest") n += 1;
+    if (!choice.measuredOnly) n += 1;
+    if (choice.starred) n += 1;
+    if (choice.needAngles) n += 1;
+    if (choice.showPaused) n += 1;
+    if (choice.minAngles > 0) n += 1;
+    if (state.filters.series !== "all") n += 1;
+    if (state.filters.batch !== "all") n += 1;
+    if (state.filters.assetGroup !== "all") n += 1;
+    if (state.filters.chartsOnly) n += 1;
+    return n;
+  }
+
   function renderControls() {
     document.querySelectorAll("#library-mode-tabs button").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.view === (comparing() ? "compare" : choice.view)));
+      button.setAttribute("aria-pressed", String(button.dataset.view === choice.view));
     });
     populateDynamicFacets();
     byId("ov-sort").value = choice.sort;
@@ -1016,9 +1031,11 @@
     byId("ov-need-angles").checked = choice.needAngles;
     byId("ov-show-paused").checked = choice.showPaused;
     byId("ov-angle-filter").value = String(choice.minAngles);
+    const filterCount = activeFilterCount();
+    byId("ov-filters-toggle").textContent = filterCount ? `Filter (${filterCount}) ▾` : "Filter ▾";
 
     const scanBar = byId("ov-scan-bar");
-    const showScan = !comparing() && choice.view === "scan";
+    const showScan = choice.view === "scan";
     scanBar.hidden = !showScan;
     if (showScan) {
       const pool = matchingBase({});
@@ -1054,7 +1071,7 @@
         planeTabs.innerHTML = "";
       }
     }
-    byId("ov-unplaced").hidden = comparing() || !byId("ov-unplaced").innerHTML;
+    byId("ov-unplaced").hidden = !byId("ov-unplaced").innerHTML;
     renderListHead();
   }
 
@@ -1072,11 +1089,11 @@
       detail.className = "ov-detail";
       detail.append(...panels);
       card.append(detail);
-    } else workspace.append(...panels);
+    } else detailDock.append(...panels);
   }
 
   function syncOpen() {
-    const key = comparing() ? null : state.selectedKey;
+    const key = state.selectedKey;
     if (!cards.size || key === openKey) return;
     const [closing, opening] = [openKey, key].map((id) => samples.find((sample) => sample.id === id));
     openKey = key;
@@ -1122,14 +1139,11 @@
   }
 
   function showView(view) {
-    if (view === "compare") return comparing() ? undefined : setCompareMode("compare");
-    const changed = choice.view !== view, wasComparing = comparing();
+    if (view !== "list" && view !== "scan") return;
+    const changed = choice.view !== view;
     choose({ view });
     if (changed) renderClosedCards();
-    if (wasComparing) {
-      setCompareMode("samples");
-      cards.get(samples.find(({ id }) => id === openKey)?.uid)?.scrollIntoView();
-    } else renderSampleList();
+    renderSampleList();
   }
 
   // MARK: new data, trashed link notice, and unplaced loops
@@ -1222,10 +1236,6 @@
     renderControls();
     renderCard(sample);
     arrange();
-    if (state.compare.mode === "compare") {
-      rebuildCompareGroups();
-      renderSampleList();
-    }
   }
 
   function closeMenus() {
@@ -1261,7 +1271,6 @@
         }
         return;
       }
-      if (on(".ov-compare")) return compareSelectedSample();
       if (on(".ov-drawer-notes")) {
         openState.details = !openState.details;
         on(".ov-drawer-notes").setAttribute("aria-expanded", String(openState.details));
@@ -1360,6 +1369,12 @@
         panel.hidden = true;
         byId("ov-filters-toggle").setAttribute("aria-expanded", "false");
       }
+      const newSampleWrap = event.target.closest(".ov-new-sample-wrap");
+      const newSampleMenu = byId("ov-new-sample-menu");
+      if (!newSampleWrap && newSampleMenu && !newSampleMenu.hidden) {
+        newSampleMenu.hidden = true;
+        byId("ov-new-sample-toggle").setAttribute("aria-expanded", "false");
+      }
     });
 
     document.addEventListener("keydown", (event) => {
@@ -1367,9 +1382,11 @@
         closeMenus();
         const panel = byId("ov-filters-panel");
         if (panel && !panel.hidden) { panel.hidden = true; byId("ov-filters-toggle").setAttribute("aria-expanded", "false"); }
+        const newSampleMenu = byId("ov-new-sample-menu");
+        if (newSampleMenu && !newSampleMenu.hidden) { newSampleMenu.hidden = true; byId("ov-new-sample-toggle").setAttribute("aria-expanded", "false"); }
         return;
       }
-      if (!openKey || comparing()) return;
+      if (!openKey) return;
       if (event.target.matches("input, select, textarea")) return;
       if (event.key === "ArrowLeft") { event.preventDefault(); stepOpenSample(-1); }
       else if (event.key === "ArrowRight") { event.preventDefault(); stepOpenSample(1); }
@@ -1400,8 +1417,24 @@
     byId("ov-filters-toggle").addEventListener("click", () => {
       const panel = byId("ov-filters-panel");
       const next = panel.hidden;
+      const newSampleMenu = byId("ov-new-sample-menu");
+      if (next && newSampleMenu && !newSampleMenu.hidden) {
+        newSampleMenu.hidden = true;
+        byId("ov-new-sample-toggle").setAttribute("aria-expanded", "false");
+      }
       panel.hidden = !next;
       byId("ov-filters-toggle").setAttribute("aria-expanded", String(next));
+    });
+    byId("ov-new-sample-toggle").addEventListener("click", () => {
+      const menu = byId("ov-new-sample-menu");
+      const next = menu.hidden;
+      const panel = byId("ov-filters-panel");
+      if (next && panel && !panel.hidden) {
+        panel.hidden = true;
+        byId("ov-filters-toggle").setAttribute("aria-expanded", "false");
+      }
+      menu.hidden = !next;
+      byId("ov-new-sample-toggle").setAttribute("aria-expanded", String(next));
     });
     byId("ov-measured-only").addEventListener("change", (event) => { choose({ measuredOnly: event.target.checked }); renderControls(); renderClosedCards(); arrange(); });
     byId("ov-starred").addEventListener("change", (event) => { choose({ starred: event.target.checked }); renderControls(); renderClosedCards(); arrange(); });
@@ -1411,7 +1444,6 @@
       state.filters.showPaused = event.target.checked;
       renderControls();
       arrange();
-      if (comparing()) { rebuildCompareGroups(); renderSampleList(); }
     });
     byId("ov-angle-filter").addEventListener("change", (event) => { choose({ minAngles: Number(event.target.value) || 0 }); renderControls(); renderClosedCards(); arrange(); });
     byId("ov-tests").addEventListener("click", (event) => {
@@ -1443,8 +1475,7 @@
       attach();
     },
     renderSampleList(base) {
-      document.body.classList.toggle("lib-compare", comparing());
-      document.body.classList.toggle("lib-cards", !comparing());
+      document.body.classList.add("lib-cards");
       base();
       syncOpen();
       renderControls();
@@ -1452,9 +1483,7 @@
       showPending();
       showTrashedNotice();
     },
-    stepSelectedSample(base, delta) {
-      if (comparing()) base(delta);
-    },
+    stepSelectedSample() {},
     reRender(base) {
       base();
       if (state.library !== published) void load();

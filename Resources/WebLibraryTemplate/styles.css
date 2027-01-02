@@ -208,41 +208,6 @@ h2 {
   accent-color: var(--accent);
 }
 
-.workspace {
-  width: 100%;
-  max-width: 100%;
-  display: grid;
-  gap: 0;
-  align-items: stretch;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  grid-template-columns: 1fr;
-  grid-template-areas:
-    "samples"
-    "charts"
-    "metadata";
-}
-
-@media (min-width: 1080px) {
-  .workspace {
-    flex: 1 1 0;
-    min-height: 0;
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-columns: minmax(260px, 22fr) minmax(0, 58fr) minmax(200px, 20fr);
-    grid-template-areas: "samples charts metadata";
-  }
-}
-
-.samples-panel {
-  grid-area: samples;
-  border-bottom: 1px solid var(--line);
-}
-
 .charts-panel {
   grid-area: charts;
   border-bottom: 1px solid var(--line);
@@ -253,7 +218,6 @@ h2 {
 }
 
 @media (min-width: 1080px) {
-  .samples-panel,
   .charts-panel {
     border-bottom: 0;
     border-right: 1px solid var(--line);
@@ -824,26 +788,6 @@ h2 {
     grid-template-columns: 1fr;
   }
 
-  /* A noted Sample reads note-first: the judgment and its limits come before the charts. */
-  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) {
-    grid-template-areas:
-      "samples"
-      "metadata"
-      "charts";
-  }
-
-  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) .metadata-panel {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) .identity-block {
-    order: -2;
-  }
-
-  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) .note-section {
-    order: -1;
-  }
-
   /* On a phone the report button sits at the left, so a popover pinned to its right edge ran off the
      screen. Anchor it to the whole top bar instead and let it use the full width. */
   .topbar {
@@ -939,7 +883,7 @@ h2 {
 .result-other-queue { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 
 .site-brand { display: none; }
-.has-site-nav .topbar .new-sample-link, .has-site-nav .new-sample-back[href*="view=library"] { display: none; }
+.has-site-nav .new-sample-back[href*="view=library"] { display: none; }
 /* Site navigation (site-nav.js): a bottom bar on a phone, a top row on a wide screen. */
 .site-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr); background: #ffffff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .site-nav a { text-align: center; padding: 12px 4px; min-height: 44px; font-size: 16px; text-decoration: none; color: var(--muted); }

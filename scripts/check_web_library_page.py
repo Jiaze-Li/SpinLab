@@ -5,10 +5,10 @@ The static validator only reads files; it cannot see a feature script overwritin
 This check serves the export locally, loads it in Chrome (``--headless --dump-dom``) and asserts:
 
   * the list shows a card for the Samples
-  * the sample list beside Compare is grouped by prefix (group headers, no flat list)
+  * the mode switch shows List and Plots only (no Compare tab, no legacy .workspace)
   * the "Synced" time is shown
-  * the "New sample" entry is present
-  * switching to Compare mode shows the compare list, and switching back restores the grouped list
+  * the "+ New sample" menu links to both new-sample.html and growth.html
+  * switching to Plots mode shows the plots bar, and switching back restores List mode
   * the research topics page (topics.html) finishes loading in a plain "empty" or "ready" state, never stuck, blank or in error
 
 A page that Chrome does not finish within PAGE_LIMIT_SECONDS is opened once more in a fresh Chrome. The page itself needs
@@ -147,26 +147,24 @@ def evaluate(result: dict) -> list[str]:
     samples = result.get("samples") or {}
     if not samples.get("cards"):
         failures.append("the list shows no sample card")
-    if not samples.get("groupHeads"):
-        failures.append("sample list shows no prefix group headers")
-    if samples.get("flatRows"):
-        failures.append(f"sample list also shows {samples['flatRows']} flat rows outside any group")
+    if samples.get("modeTabs") != 2 or samples.get("activeView") != "list":
+        failures.append(f"Library mode switch unexpected (tabs={samples.get('modeTabs')}, active={samples.get('activeView')!r})")
+    if samples.get("hasCompareTab"):
+        failures.append("retired Compare tab is still present")
+    if samples.get("hasWorkspace"):
+        failures.append("legacy .workspace element is still present")
     if samples.get("syncHidden") is not False or not str(samples.get("syncText") or "").startswith("Synced"):
         failures.append(f"sync time not shown (text={samples.get('syncText')!r}, hidden={samples.get('syncHidden')!r})")
     if not str(samples.get("newSampleHref") or "").endswith("new-sample.html"):
         failures.append(f"New sample entry missing (href={samples.get('newSampleHref')!r})")
-    compare = result.get("compare") or {}
-    if compare.get("modeTabs") != 3 or compare.get("activeMode") != "compare":
-        failures.append(f"Compare mode did not open (tabs={compare.get('modeTabs')}, active={compare.get('activeMode')!r})")
-    if compare.get("groupHeads"):
-        failures.append("Compare mode still shows the prefix-grouped sample list")
-    if not (compare.get("compareGroupCards") or compare.get("compareEmpty") or compare.get("compareGroupRows")):
-        failures.append("Compare mode shows neither compare groups nor the compare empty state")
+    if not str(samples.get("growthHref") or "").endswith("growth.html"):
+        failures.append(f"Add Layer / Edit entry missing (href={samples.get('growthHref')!r})")
+    plots = result.get("plots") or {}
+    if plots.get("activeView") != "scan" or plots.get("scanBarHidden") is not False:
+        failures.append(f"Plots mode did not open ({plots})")
     restored = result.get("restored") or {}
-    if restored.get("activeMode") != "samples" or not restored.get("groupHeads") or restored.get("flatRows"):
-        failures.append(f"switching back did not restore the grouped list ({restored})")
-    if restored.get("compareGroupCards") or restored.get("compareEmpty"):
-        failures.append("compare list still visible after switching back")
+    if restored.get("activeView") != "list" or restored.get("scanBarHidden") is not True or not restored.get("cards"):
+        failures.append(f"switching back did not restore List mode ({restored})")
     return failures
 
 
@@ -246,7 +244,7 @@ def main() -> int:
     failures = evaluate(result)
     if topics_dom is not None:
         failures += evaluate_topics_dom(topics_dom)
-    summary = json.dumps({k: result.get(k) for k in ("samples", "compare", "restored")}, ensure_ascii=False, sort_keys=True)
+    summary = json.dumps({k: result.get(k) for k in ("samples", "plots", "restored")}, ensure_ascii=False, sort_keys=True)
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")

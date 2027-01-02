@@ -100,9 +100,12 @@ try {
     assert.ok(vis >= 1);
   });
 
-  await check('Compare view activates cleanly', async () => {
-    await run(`$('#library-mode-tabs button[data-view="compare"]').click();`);
-    await until(`document.body.classList.contains('lib-compare')`, 'compare mode active');
+  await check('Library shows only List and Plots modes (no Compare)', async () => {
+    const info = await run(`return { tabs: $$('#library-mode-tabs button').map(b => b.textContent.trim()), hasCompare: Boolean($('[data-view="compare"]')) }`);
+    assert.deepEqual(info.tabs, ['List', 'Plots']);
+    assert.equal(info.hasCompare, false);
+    await run(`$('#library-mode-tabs button[data-view="list"]').click();`);
+    await until(`$('#ov-scan-bar').hidden`, 'scan bar hidden in List mode');
   });
 
   await check('clicking News from Library opens news.html without 404', async () => {
