@@ -74,6 +74,51 @@ struct AnalysisOfSamplesTests {
         #expect(throws: AppError.self) { try ask(lab, ["--sample", named.uid, "--method", "best"]) }
     }
 
+    @Test("A device keeps one curve over all temperatures when the recorded current and frequency differ by less than the tolerance")
+    func oneCurve() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        typealias T = ThreeOmegaReadOnlyAnalysisTests
+        /// One device over temperature; 1ω falls with it, as heating needs. A frequency that is no number was not recorded.
+        func measure(_ device: String, _ kelvin: [Int], salt: Int, frequency: @escaping (Int) -> Double, current: (Int) -> Double = { _ in 2 }) throws {
+            for (index, temperature) in kelvin.enumerated() {
+                let csv = T.csv(instruments: ["8", "10"], salt: salt + index, temperature: "\(temperature)", current: current(index), scale: 1 - Double(temperature) / 200)
+                _ = try lab.world.add(device, ThreeOmegaAnalysisFactsTests.edit(csv, set: ["6221_frequency_hz": { _ in frequency(index) }]), temperature: "\(temperature)")
+            }
+        }
+        let seven = Array(stride(from: 10, through: 130, by: 20))
+        try measure("0deg", seven, salt: 1, frequency: { $0 % 2 == 0 ? 317.27 : 317.3 }, current: { $0 % 3 == 0 ? 2 : 2.01 })
+        try measure("0deg", [10, 30, 50], salt: 20, frequency: { _ in 417 })
+        try measure("0deg", [10, 30, 50, 70], salt: 30, frequency: { _ in .nan })
+        try measure("0deg", [10, 30, 50], salt: 40, frequency: { _ in 317.3 }, current: { _ in 1 })
+        // Always the same frequency, but measured beside a device with another one at some temperatures only.
+        try measure("30deg", seven, salt: 50, frequency: { _ in 317.3 })
+        try measure("60deg", [50, 70, 90], salt: 60, frequency: { _ in 317.19 })
+
+        let uid = lab.world.e.s.uidA
+        let results = try ask(lab, ["--sample", uid], of: "heating").answer.results
+        var curves: [String: Set<Double>] = [:]
+        for result in results {
+            let table = try lab.tools.load(result.id).report.table
+            curves[result.conditions.joined(separator: ", "), default: []].formUnion(table.rows(of: "temperature_K").compactMap(Double.init).map { $0.rounded() })
+        }
+        let all = Set(seven.map(Double.init))
+        #expect(results.count == curves.count && curves == [
+            "device 0deg, current 0.002 A, frequency 317.19 Hz": all, "device 30deg, current 0.002 A, frequency 317.19 Hz": all,
+            "device 60deg, current 0.002 A, frequency 317.19 Hz": [50, 70, 90], "device 0deg, current 0.002 A, frequency 417 Hz": [10, 30, 50],
+            "device 0deg, current 0.002 A": [10, 30, 50, 70], "device 0deg, current 0.001 A, frequency 317.3 Hz": [10, 30, 50],
+        ], "\(curves)")
+
+        // The order in which the Library gives its sweeps changes nothing.
+        let sweeps = try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: [uid]), rootURL: lab.world.e.root, service: lab.world.e.service).sweeps
+        let heating = try #require(analyses.first { $0.name == "heating" })
+        func reports(_ sweeps: [ThreeOmegaReadOnlyAnalysis.Sweep]) throws -> [AnalysisReport] {
+            try heating.run(AnalysisLibraryTable.table(AnalysisLibraryTable.rows(sweeps, method: "HFE").filter { $0.value != nil }, for: heating)).reports
+        }
+        let once = try reports(sweeps)
+        #expect(once.count == results.count)
+        #expect(try reports(sweeps.reversed()) == once && reports(sweeps.sorted { ($0.device, -$0.temperatureK, $0.datasetID) < ($1.device, -$1.temperatureK, $1.datasetID) }) == once)
+    }
+
     @Test("An analysis of whole sweeps gets every reading as the Dataset has it, also of a loop that has no R_AHE, and its result can be published")
     func sweeps() throws {
         let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
