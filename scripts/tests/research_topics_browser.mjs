@@ -415,6 +415,7 @@ try {
     assert.ok(analysesView.spinlabBadges >= 1, 'Tool sections carry SpinLab Computed badge');
     const symmetry = await run(`(() => { const x = document.querySelector('[data-section="symmetry"]'); return { hidden: x.hidden, text: x.innerText, ids: [...x.querySelectorAll('.rs-tool')].map((r) => r.dataset.tool) }; })()`);
     assert.deepEqual([symmetry.hidden, symmetry.ids], [false, ['sym-1a2b3c4d']], 'a published symmetry result stands in its section');
+    assert.equal(await run(`document.querySelectorAll('[id^="tool-"]').length`), 0, 'only the page of an update has anchors for results');
     assert.match(symmetry.text, /SpinLab Computed[\s\S]*sym-1a2b3c4d[\s\S]*结论：3 重/);
     await run(`document.querySelector('#rs-analysis-filters [data-filter="history"]').click()`);
     assert.equal(await run(`document.querySelector('.rs-history-disclosure')?.open`), true, 'History filter opens History disclosure');
@@ -524,6 +525,7 @@ try {
     assert.ok(origin.ai.length === 2 && origin.ai.every((x) => /AI Analysis \S.* · 2026-12-12/.test(x)), JSON.stringify(origin.ai));
     assert.deepEqual([origin.values, origin.mixed], [12, 0]);
     assert.match(await run(`document.querySelector('#claim-c1 a[href$="#tool-sym-1a2b3c4d"]')?.closest('li').textContent ?? ''`), /SpinLab sym-1a2b3c4d 结论：3 重/, 'a claim cites the result');
+    assert.deepEqual(await run(`[...document.querySelectorAll('[id^="tool-"], [id="sym-h"]')].map((x) => x.id)`), ['sym-h', 'tool-sym-1a2b3c4d'], 'one anchor for each result');
     await shot('3a-calculated');
     assert.equal(await run(`document.querySelectorAll('.rs-claim details.rs-scope:not([open])').length`), 4, 'conditions are secondary');
     assert.equal(await run(`document.querySelector('.rs-coverage').open`), false);

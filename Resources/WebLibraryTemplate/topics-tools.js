@@ -15,12 +15,13 @@
 
   R.aiMark = (update) => `<p class="rs-origin">${mark("ai", "AI Analysis")} ${esc(update.data.author?.name || "Unknown author")} · ${esc(R.date(update.data.createdAt))}</p>`;
 
-  function result(ctx, update, r) {
+  // Only the update's own page gives a result an anchor: links from claims lead there, and no page has an id twice.
+  function result(ctx, update, r, anchor) {
     const sample = list(update.data.samples).find((x) => x.uid === r.sampleUID) || { uid: r.sampleUID, name: r.sample };
     const conditions = [R.num(r.temperatureK, "K"), R.num(Number(r.currentRmsA) * 1000, "mA"), r.frequencyHz ? R.num(r.frequencyHz, "Hz") : ""].filter(Boolean);
     const [answer, ...rest] = list(r.summary);
     const errors = list(r.points).some((p) => p.error !== null && p.error !== undefined);
-    return `<article class="rs-tool" id="tool-${esc(r.id)}" data-tool="${esc(r.id)}">
+    return `<article class="rs-tool"${anchor ? ` id="tool-${esc(r.id)}"` : ""} data-tool="${esc(r.id)}">
       <p class="rs-origin">${esc(r.id)}</p>
       <h3>${R.sampleChip(sample)} · ${esc(r.quantity)}(${esc(r.harmonic)}ω) ${esc(r.method)} · ${conditions.map(esc).join(" · ")}</h3>
       <p class="rs-tool-answer">${esc(answer)}</p>
@@ -40,13 +41,13 @@
   };
 
   // The results of `tool symmetry` in these updates, the newest first and each id once.
-  R.symmetrySection = (ctx, updates) => {
+  R.symmetrySection = (ctx, updates, { anchor = false } = {}) => {
     const head = `<div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="sym-h">Symmetry</h2>${mark("spinlab", "SpinLab Computed")}</div><span class="rs-analysis-engine">Symmetry Analysis</span></div>`;
     const seen = new Set();
     const results = [...updates].reverse().filter((u) => u.data).flatMap((u) => list(u.data.toolResults).map((r) => [u, r]))
       .filter(([, r]) => r.tool === "symmetry" && !seen.has(r.id) && seen.add(r.id));
     return results.length
-      ? `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry">${head}${results.map(([u, r]) => result(ctx, u, r)).join("")}</section>`
+      ? `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry">${head}${results.map(([u, r]) => result(ctx, u, r, anchor)).join("")}</section>`
       : `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry" data-empty="true" hidden>${head}<p class="rs-empty">No symmetry analyses published for this topic yet.</p></section>`;
   };
 })();
