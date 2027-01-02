@@ -67,7 +67,7 @@ extension ResearchTopicService {
         guard draft.title == stored.title, draft.summary == stored.summary, draft.screening == stored.screening,
               (draft.toolResults ?? []) == (stored.toolResults ?? []).map(\.id),
               draft.claims.map({ resolving($0, to: stored.id) }) == stored.claims,
-              resolving(draft.synthesis, to: stored.id) == stored.synthesis,
+              ResearchCarryOver.unmarked(resolving(draft.synthesis, to: stored.id)) == ResearchCarryOver.unmarked(stored.synthesis),
               draft.evidence.count == stored.evidence.count else { return .no }
         var lines: [String] = []
         for (new, old) in zip(draft.evidence, stored.evidence) {
@@ -80,6 +80,18 @@ extension ResearchTopicService {
             && set.figures == stored.figures && set.coverage == stored.coverage && set.inputs == stored.inputs
             && draft.evidence.map(\.figures) == stored.evidence.map(\.figures)
         return sameRest ? .unchanged : .no
+    }
+
+    /// Whether the topic holds this very draft as an update without figures: what the agent wrote and what it selected.
+    func savedWithoutFigures(_ draft: ResearchDraft) throws -> Bool {
+        let known = try draft.topic.id.map { try store.load($0) } ?? topic(withQuestion: draft.topic.question ?? "")
+        func chosen(_ evidence: [ResearchEvidence]) -> [String] { evidence.map { "\($0.id) \($0.sampleUID)" } }
+        return known?.updates.contains { stored in
+            stored.figures.isEmpty && draft.title == stored.title && draft.summary == stored.summary
+                && (draft.toolResults ?? []) == (stored.toolResults ?? []).map(\.id) && chosen(draft.evidence) == chosen(stored.evidence)
+                && draft.claims.map { Self.resolving($0, to: stored.id) } == stored.claims
+                && ResearchCarryOver.unmarked(Self.resolving(draft.synthesis, to: stored.id)) == ResearchCarryOver.unmarked(stored.synthesis)
+        } ?? false
     }
 
     static func staleProblems(_ lines: [String], latest: ResearchUpdate) -> [String] {

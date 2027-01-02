@@ -24,7 +24,7 @@ struct ScreeningStore {
     /// Saves a run with the figures of its matches and returns the report with the figures named. The same result saved
     /// again replaces nothing: it has the same id. `seal` gets the folder of the figures right after SpinLab drew them.
     func save(
-        _ report: ScreeningRun.Report, rootURL: URL, service: LibraryAssetService, seal: ((URL) throws -> Void)? = nil
+        _ report: ScreeningRun.Report, rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil, seal: ((URL) throws -> Void)? = nil
     ) throws -> ScreeningRun.Report {
         let target = runFolder(report.id)
         if FileManager.default.fileExists(atPath: target.appending(path: "result.json").path) { return try load(report.id) }
@@ -33,7 +33,7 @@ struct ScreeningStore {
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         var saved = report
         do {
-            try draw(&saved, into: target, rootURL: rootURL, service: service)
+            try draw(&saved, into: target, rootURL: rootURL, service: service, counting: counting)
         } catch {
             saved.notes.append("The figures could not be drawn: \(error.localizedDescription)")
         }
@@ -48,12 +48,14 @@ struct ScreeningStore {
     }
 
     /// The loops of every group that matches, by SpinLab's standard figure run (`analyze figures`).
-    private func draw(_ report: inout ScreeningRun.Report, into target: URL, rootURL: URL, service: LibraryAssetService) throws {
+    private func draw(
+        _ report: inout ScreeningRun.Report, into target: URL, rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)?
+    ) throws {
         let wanted = Set(report.matches.flatMap(\.groups).filter { $0.verdict == .yes }.flatMap(\.values).map(\.datasetID))
         guard !wanted.isEmpty else { return }
         let drawn = try ThreeOmegaStandardFigureRun.run(
             selection: .init(datasetIDs: wanted.sorted()), request: try ThreeOmegaStandardFigureRun.parseRequest(views: nil, with: nil, offset: nil),
-            rootURL: rootURL, service: service, outputFolder: target.appending(path: "figures", directoryHint: .isDirectory)
+            rootURL: rootURL, service: service, outputFolder: target.appending(path: "figures", directoryHint: .isDirectory), counting: counting
         )
         for sample in report.matches.indices {
             for group in report.matches[sample].groups.indices where report.matches[sample].groups[group].verdict == .yes {

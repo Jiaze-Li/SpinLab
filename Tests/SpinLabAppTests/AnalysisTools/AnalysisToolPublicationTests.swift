@@ -65,8 +65,10 @@ struct AnalysisToolPublicationTests {
         #expect(kept.notes.contains("3ω WA 的值和这里的相同"), "\(kept.notes)")
         #expect(update.samples.map(\.uid) == [lab.world.e.s.uidA])
         let topicID = try #require(result.topicID)
-        let status = try lab.world.service.show(topicID: topicID)?.datasets ?? []
-        #expect(status.filter { $0.evidenceID == report.id && $0.state == "current" }.count == 12)
+        let shown = try #require(try lab.world.service.show(topicID: topicID))
+        #expect(shown.datasets.filter { $0.evidenceID == report.id && $0.state == "current" }.count == 12)
+        // `analyze list --topic` does not call them new.
+        #expect(shown.usedDatasetIDs.isSuperset(of: points.compactMap(\.source)))
     }
 
     @Test("A result that SpinLab cannot calculate again from its own values is refused, with the reason")

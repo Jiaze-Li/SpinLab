@@ -663,7 +663,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     agent.revision[revised] = 2
     after_revise_tree = tree_hashes(w.lib)
     rc, shown, _ = w.spin("topics-show-after-revision", "topics", "show", "--topic", topic_id, "--library", lib_url)
-    states = [d for d in shown["datasets"] if d["datasetID"] == revised]
+    states = [d for d in shown["datasetsChanged"] if d["datasetID"] == revised]
     check("the revised Dataset is flagged `revised` for the update that used it", states and all(d["state"] == "revised" for d in states), str(states))
     check("the old update is unchanged by the revision", (w.lib / f"records/research/{topic_id}/updates/{update1}/update.json").read_bytes() == update1_bytes)
     rc, recomputed, seconds = w.spin("recompute-week1", "analyze", "recompute", "--topic", topic_id, "--update", update1, "--library", lib_url)

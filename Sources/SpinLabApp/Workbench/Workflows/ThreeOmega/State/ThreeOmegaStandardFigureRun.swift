@@ -55,9 +55,10 @@ enum ThreeOmegaStandardFigureRun {
         return loaded
     }
 
+    /// `counting` is told after every figure how many of them are drawn.
     static func run(
         selection: ThreeOmegaReadOnlyAnalysis.Selection, request: Figures.Request, rootURL: URL, service: LibraryAssetService,
-        outputFolder: URL
+        outputFolder: URL, counting: ((Int, Int) -> Void)? = nil
     ) throws -> C.Report {
         let started = Date()
         try prepare(outputFolder)
@@ -67,7 +68,7 @@ enum ThreeOmegaStandardFigureRun {
         ThreeOmegaHarmonicReport.attach(to: &built.figures, reads: loaded.reads)
         var report = C.Report(state: "done", views: request.views.map(\.rawValue), inputs: inputs, samples: loaded.samples, figures: [], coverage: built.coverage)
         report.notes = built.notes + ["Harmonics above 3 are not part of the standard set; the window average is never drawn in place of a missing high-field extrapolation."]
-        try draw(built.figures, into: outputFolder, report: &report)
+        try draw(built.figures, into: outputFolder, report: &report, counting: counting)
         report.contactSheets = try writeContactSheets(built.figures, request: request, samples: loaded.samples, into: outputFolder)
 
         let unreadable = report.coverage.filter { ["readFailure", "ambiguous"].contains($0.state) }
@@ -222,7 +223,7 @@ enum ThreeOmegaStandardFigureRun {
         try fileManager.createDirectory(at: folder.appending(path: "figures", directoryHint: .isDirectory), withIntermediateDirectories: true)
     }
 
-    private static func draw(_ specs: [Figures.Spec], into folder: URL, report: inout C.Report) throws {
+    private static func draw(_ specs: [Figures.Spec], into folder: URL, report: inout C.Report, counting: ((Int, Int) -> Void)?) throws {
         var budget = C.Budget()
         for spec in specs {
             var options = WorkbenchChartRenderer.Options()
@@ -240,6 +241,7 @@ enum ThreeOmegaStandardFigureRun {
             try image.write(to: folder.appending(path: spec.figure.image, directoryHint: .notDirectory), options: .atomic)
             try data.write(to: folder.appending(path: spec.figure.data, directoryHint: .notDirectory), options: .atomic)
             report.figures.append(spec.figure)
+            counting?(report.figures.count, specs.count)
             var part = budget.byKind[spec.figure.kind] ?? C.Budget.Part()
             part.images += 1
             part.imageBytes += image.count

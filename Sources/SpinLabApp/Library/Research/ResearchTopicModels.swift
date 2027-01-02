@@ -34,6 +34,8 @@ struct ResearchDatasetRef: Codable, Equatable, Hashable, Sendable {
 struct ResearchClaimRef: Codable, Equatable, Hashable, Sendable {
     var updateID: String?
     var claimID: String
+    /// In a synthesis, for a claim of an earlier update: that nobody looked at it again, or what was looked at (`ResearchCarryOver`).
+    var note: String? = nil
 }
 
 enum ResearchUpdateKind: String, Codable, Sendable { case newMeasurement, recomputation, correction }
@@ -371,6 +373,10 @@ struct ResearchSaveResult: Codable, Equatable, Sendable {
     var writer: String?
     var written: [String] = []
     var problems: [String] = []
+    /// Items the saved update took over from the one before and nobody looked at again (`ResearchCarryOver`).
+    var carriedOver: [String]? = nil
+    /// Items of the update before that are nowhere in the saved one.
+    var leftOut: [String]? = nil
     var syncState: String? = nil
     var syncNote: String? = nil
     var syncHoldReason: String? = nil

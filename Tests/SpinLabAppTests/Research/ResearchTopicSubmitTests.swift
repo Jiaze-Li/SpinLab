@@ -46,13 +46,16 @@ struct ResearchTopicSubmitTests {
             )
         }
 
-        func run(_ words: [String], publishDirectory: URL? = nil) throws -> (output: String?, exitCode: Int32) {
+        func run(
+            _ words: [String], publishDirectory: URL? = nil, progress: @escaping @Sendable (String) -> Void = { _ in }
+        ) throws -> (output: String?, exitCode: Int32) {
             var environment = InboxAgentCommandLine.Environment()
             environment.configureRules = { "seeded" }
             environment.isolation = nil
             environment.lease = lease
             environment.topicSaveRequestsDirectory = scratch.appending(path: "requests", directoryHint: .isDirectory)
             environment.topicSaveWaitTimeout = 0.2
+            environment.progress = progress
             environment.researchPublishDirectory = publishDirectory ?? scratch.appending(path: "publish", directoryHint: .isDirectory)
             return try InboxAgentCommandLine.run(
                 command: "topics", arguments: ["SpinLab", "--inbox-agent", "topics", "submit"] + words + ["--library", e.root.path], environment: environment
@@ -132,6 +135,33 @@ struct ResearchTopicSubmitTests {
         #expect(try T().snapshot(w.e.root).filter { !$0.key.contains("/records/research/") } == before)
     }
 
+    @Test("Every step says that it started, apart from the answer, and the answer tells how long each took")
+    func progressOfTheSteps() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let lines = Lines()
+        let result = try Self.decode(try w.run(["--draft", try w.write(w.draft()).path, "--sample", w.e.s.uidA], progress: lines.add))
+        #expect(lines.all == ["SpinLab [1/3] 正在画图", "SpinLab [2/3] 正在保存", "SpinLab [3/3] 正在发布并检查网页"], "\(lines.all)")
+        #expect(result.stepSeconds.map { $0.keys.sorted() } == ["figures", "publish", "save"] && result.figures?.images ?? 0 > 0)
+
+        // Inside a long step: the count and the time, until the step is over.
+        let long = Lines()
+        let progress = AgentProgress([.init(key: "a", text: "正在画图")], interval: 3600, write: long.add)
+        progress.begin("a")
+        progress.count(64, 156)
+        progress.beat()
+        #expect(long.all.first == "SpinLab [1/1] 正在画图" && long.all.dropFirst().first?.hasPrefix("SpinLab [1/1] 正在画图，64/156，已 ") == true, "\(long.all)")
+        #expect(progress.finish().keys.sorted() == ["a"])
+        progress.beat()
+        #expect(long.all.count == 2, "silent once it is over")
+    }
+
+    final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines: [String] = []
+        var all: [String] { lock.withLock { lines } }
+        @Sendable func add(_ line: String) { lock.withLock { lines.append(line) } }
+    }
+
     @Test("Evidence that matched no drawn figure is listed with why, instead of going out with zero figures unnoticed")
     func unmatchedEvidenceIsListed() throws {
         let w = try World.make(); defer { w.cleanup() }
@@ -152,8 +182,10 @@ struct ResearchTopicSubmitTests {
         wrong.evidence[0].temperatureK = 99
         let refused = try run(wrong)
         #expect(refused.state == "notSaved" && refused.save?.problems.contains { $0.contains("99 K") } == true, "\(refused)")
-        let result = try run(draft)
-        #expect(result.save?.state == "saved" && result.evidenceWithoutFigure.isEmpty, "\(result)")
+        // The evidence names its Sample, so the same selection need not be given: the coverage is that of the whole Sample.
+        let result = try Self.decode(try w.run(["--draft", try w.write(draft).path]))
+        #expect(result.save?.state == "saved" && result.evidenceWithoutFigure.isEmpty && result.selection == "evidence", "\(result)")
+        #expect(result.inputs?.selected == 2 && result.coverage?.total == 3)
         let url = w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")
         let item = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: url)).evidence[0]
         #expect(T().close(item.value, 0.002) && item.device == "30deg" && item.computed?.signal == "3ω X" && item.figures.count == 1, "\(item)")
@@ -209,7 +241,7 @@ struct ResearchTopicSubmitTests {
         let out = try w.run(["--draft", try w.write(w.draft(withEvidence: false)).path])
         let result = try Self.decode(out)
         #expect(out.exitCode == 0 && result.state == "localOnly" && result.figures == nil && result.coverage == nil && result.inputs == nil)
-        #expect(result.analysis == "notRun", "saved is not analysed")
+        #expect(result.analysis == "notRun" && result.selection == nil, "saved is not analysed")
         let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")))
         #expect(stored.figures.isEmpty && stored.coverage.isEmpty)
     }

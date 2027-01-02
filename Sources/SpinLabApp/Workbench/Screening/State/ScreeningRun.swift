@@ -10,6 +10,8 @@ import SpinLabCore
 /// measurement, adds its groups in `samples`.
 enum ScreeningRun {
     static let schemaName = "spinlab.screening/v1"
+    /// How the reason of a Sample with an unreadable measurement starts.
+    static let unreadPrefix = "could not be read: "
 
     struct Report: Codable, Equatable, Sendable {
         var schema = ScreeningRun.schemaName
@@ -32,9 +34,11 @@ enum ScreeningRun {
         var notes: [String]
     }
 
-    static func run(question text: String, sampleUIDs: [String], rootURL: URL, service: LibraryAssetService) throws -> Report {
+    static func run(
+        question text: String, sampleUIDs: [String], rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil
+    ) throws -> Report {
         let question = try ScreeningQuestion.parse(text)
-        let samples = try samples(sampleUIDs, rootURL: rootURL, service: service)
+        let samples = try samples(sampleUIDs, rootURL: rootURL, service: service, counting: counting)
         let results = samples.all.map { ScreeningEngine.judge($0, question: question) }
         func with(_ verdict: ScreeningVerdict) -> [ScreeningSampleResult] { ScreeningEngine.ordered(results.filter { $0.verdict == verdict }) }
         let settings = ThreeOmegaSampleComparison.Settings()
@@ -65,14 +69,14 @@ enum ScreeningRun {
     // MARK: The values
 
     private static func samples(
-        _ asked: [String], rootURL: URL, service: LibraryAssetService
+        _ asked: [String], rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)?
     ) throws -> (all: [ScreeningEngine.Sample], datasets: [String: Int]) {
         let listing = try ThreeOmegaReadOnlyAnalysis.list(rootURL: rootURL, service: service)
         var named: [String: (name: String, batch: String, substrate: String)] = [:]
         for source in listing.sourcesWithoutDataset { named[source.sampleUID] = (source.sample, source.batchID, "") }
         for dataset in listing.datasets { named[dataset.sampleUID] = (dataset.sample, dataset.batchID, dataset.substrate) }
         let uids = asked.isEmpty ? named.keys.sorted() : Array(Set(asked)).sorted()
-        let report = try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: uids), rootURL: rootURL, service: service)
+        let report = try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: uids), rootURL: rootURL, service: service, counting: counting)
         let sweeps = Dictionary(grouping: report.sweeps, by: \.sampleUID)
         let inputs = Dictionary(grouping: report.inputs, by: { $0.sampleUID ?? "" })
         let all = uids.map { uid in
@@ -80,7 +84,7 @@ enum ScreeningRun {
                 uid: uid, name: named[uid]?.name ?? uid, batchID: named[uid]?.batch ?? "", substrate: named[uid]?.substrate ?? "",
                 groups: groups(sweeps[uid] ?? []),
                 unread: (inputs[uid] ?? []).filter { $0.status == "failed" || ($0.status == "analyzed" && !$0.reasons.isEmpty) }.map {
-                    "could not be read: \($0.fileName ?? $0.datasetID ?? $0.sourceID ?? "a measurement") (\($0.reasons.joined(separator: " | ")))"
+                    "\(unreadPrefix)\($0.fileName ?? $0.datasetID ?? $0.sourceID ?? "a measurement") (\($0.reasons.joined(separator: " | ")))"
                 }.sorted()
             )
         }

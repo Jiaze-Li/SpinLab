@@ -271,11 +271,9 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
     if (mainDocStatus !== null && mainDocStatus >= 400) {
       return { status: 'notReadable', reason: `page returned HTTP ${mainDocStatus}`, failedAssets, failedFigures };
     }
-    // The site itself said that a script or style is missing and the page is complete: no file still on its way (the icon,
-    // which Chrome asks for last) can mend that.
-    const scriptMissing = info?.readyState === 'complete' && failedAssets.some((a) => a.status);
-    if (!scriptMissing && (!info || info.__error || ['', 'loading'].includes(info.state) && info.hasRoot)) {
-      const slow = unfinished();
+    if (!info || info.__error || ['', 'loading'].includes(info.state) && info.hasRoot) {
+      // A script the site answered with an error stays missing, whatever else is still on its way.
+      const slow = failedAssets.some((asset) => asset.status) && !unreachable ? null : unfinished();
       if (slow) return slow;
     }
     if (!info || info.__error) {
