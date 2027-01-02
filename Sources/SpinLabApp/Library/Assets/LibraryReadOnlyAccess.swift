@@ -390,8 +390,12 @@ enum LibraryReadOnlyQuery {
 
         var statusBySourceID: [String: SourceStatusSummary] = [:]
         for uid in matchedUIDs {
-            if let summaries = try? service.sourceStatusSummaries(forSampleUID: uid, rootURL: rootURL) {
-                for summary in summaries { statusBySourceID[summary.sourceID] = summary }
+            do {
+                for summary in try service.sourceStatusSummaries(forSampleUID: uid, rootURL: rootURL) {
+                    statusBySourceID[summary.sourceID] = summary
+                }
+            } catch {
+                decodeIssues.append("source status summary failed for sample '\(uid)': \(error.localizedDescription)")
             }
         }
 
@@ -412,7 +416,13 @@ enum LibraryReadOnlyQuery {
             }
             let growth: GrowthBatchRecord?
             if let cached = growthCache[sample.batchId] { growth = cached } else {
-                let loaded = try? store.loadGrowthRecord(batchID: sample.batchId, rootURL: rootURL)
+                let loaded: GrowthBatchRecord?
+                do {
+                    loaded = try store.loadGrowthRecord(batchID: sample.batchId, rootURL: rootURL)
+                } catch {
+                    decodeIssues.append("growth record decode failed for batch '\(sample.batchId)': \(error.localizedDescription)")
+                    loaded = nil
+                }
                 growthCache[sample.batchId] = loaded
                 growth = loaded
             }
@@ -507,7 +517,11 @@ enum LibraryReadOnlyRawFile {
         let written = try Data(contentsOf: outputFile)
         let writtenSHA = AssetHashing.sha256Hex(written)
         guard writtenSHA == verified.sha256 else {
-            try? FileManager.default.removeItem(at: outputFile)
+            do {
+                try FileManager.default.removeItem(at: outputFile)
+            } catch {
+                throw LibraryAssetError.sourceUnavailable("written copy failed SHA-256 verification and cleanup failed: \(error.localizedDescription)")
+            }
             throw LibraryAssetError.sourceUnavailable("written copy failed SHA-256 verification")
         }
         let sampleSources = try service.activeSourceReadMetadata(
