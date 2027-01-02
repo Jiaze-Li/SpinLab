@@ -210,6 +210,15 @@ The Workbench draws no title; titles only name saved Plots (specs/06 CS-9).
 **Gap.** `minGapFraction` is a workflow-owned semantic parameter shown in the shared Cartesian
 XY Plot section. DualAxis has no Gap.
 
+**Temperature styling and Plot Standard primitives.** `PlotColorPalette` provides the 6-stop
+blue-to-red linear gradient (`#1E3A8A` → `#B91C1C`) for temperature-varying curves. When
+`WorkbenchRenderPipeline` detects a temperature-varying chart without explicit per-series
+color overrides, it assigns `WorkbenchPlotSeries.colorHex` ascending by temperature and enables
+right-end black curve labels (`WorkbenchPlotLayout.curveEndLabels`), suppressing the legend
+box (`legendBoxRect == nil`) while keeping `legendRows` populated in canonical identity order.
+`WorkbenchPlotSeries.hollowMarkers` draws white-filled, color-stroked circle markers (used for
+`1st / I` curves alongside the `#000000` dashed linear-fit overlay).
+
 ## Code
 
 - `Sources/SpinLabApp/Workbench/Plot/` — `Canvas/` (`WorkbenchPlotCanvas`, `PlotCanvasMouseTracker`),

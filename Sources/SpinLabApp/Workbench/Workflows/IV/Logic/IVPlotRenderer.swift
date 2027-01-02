@@ -254,13 +254,17 @@ struct IVPlotRenderer {
                 stableSemanticID: stableSemanticID,
                 sourceHitID: sweep.sourceHitID
             )
+            let isFirstHarmonicRawIV = fitMode == .none
+                && tabKey == WorkbenchPlotSeriesIdentityTabKey.ivFirstHarmonicVsCurrent
             series.append(WorkbenchPlotSeries(
                 label: tempLabel,
                 x: projection.currentTransformed,
                 y: projection.voltageMV,
                 sourceRef: ref,
                 sampleID: sweep.id,
-                metadata: metadata
+                renderMode: isFirstHarmonicRawIV ? .scatter : .line,
+                metadata: metadata,
+                hollowMarkers: isFirstHarmonicRawIV
             ))
             if let identityKey = metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] {
                 projectionsByIdentityKey[identityKey] = projection
@@ -275,10 +279,35 @@ struct IVPlotRenderer {
             )
         )
 
+        let isFirstHarmonicRawIV = fitMode == .none
+            && tabKey == WorkbenchPlotSeriesIdentityTabKey.ivFirstHarmonicVsCurrent
         func makeOverlays(displayOffsets: [String: Double]) -> [WorkbenchPlotSeriesOverlay] {
             plan.visualSeries.compactMap { s in
                 guard let key = s.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey],
                       let projection = projectionsByIdentityKey[key] else { return nil }
+                if isFirstHarmonicRawIV {
+                    let xs = projection.currentTransformed
+                    let ys = projection.voltageMV
+                    let finiteXs = zip(xs, ys).compactMap { x, y in (x.isFinite && y.isFinite) ? x : nil }
+                    guard let xMin = finiteXs.min(), let xMax = finiteXs.max(),
+                          let fit = RawPlotLoop.ivLinearFit(current: xs, values: ys) else { return nil }
+                    let offset = displayOffsets[key] ?? 0
+                    let fitSeries = WorkbenchPlotSeries(
+                        label: "Linear fit",
+                        x: [xMin, xMax],
+                        y: [fit.slope * xMin + fit.intercept + offset, fit.slope * xMax + fit.intercept + offset],
+                        renderMode: .line,
+                        renderModeLocked: true,
+                        lineWidth: 1.5,
+                        colorHex: "#000000",
+                        dashed: true
+                    )
+                    return WorkbenchPlotSeriesOverlay(
+                        overlayIdentityKey: "\(key)#ivLinearFit",
+                        parentSeriesIdentityKey: key,
+                        series: fitSeries
+                    )
+                }
                 return IVPowerLawFitAdapter.makeOverlay(
                     identityKey: key,
                     projection: projection,

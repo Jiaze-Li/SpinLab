@@ -89,7 +89,7 @@ Tabs (`ThreeOmegaWorkbenchTab.visibleTabs`): RAHE (1ω and nω vs T, method per 
 AHE (nω), RAHE(1ω) Dev, RAHE(nω) Dev (Sample comparison by temperature or by device), Hc, RT,
 Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are saved as `rahe`.
 
-- Field sweeps stack by temperature, Gap-only: `minGapFraction` (default 0.15) is the only
+- Field sweeps stack by temperature, Gap-only: `minGapFraction` (default 0.3) is the only
   spacing parameter; old `stackOffsetMultiplier` is ignored, saved Gap kept (specs/06 CS-35a).
 - Scaling Law: temperature point labels; R² is added to the plot title (seen on saved Plots) only for one full-range fit; the result panel shows R² for every segment.
 - Default title template `#tab #method #device #sample #氧压 #能量`; series labels default to

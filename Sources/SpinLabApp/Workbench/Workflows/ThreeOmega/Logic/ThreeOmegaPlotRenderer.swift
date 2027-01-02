@@ -24,7 +24,7 @@ struct ThreeOmegaPlotRenderer {
 
     var workflowID: String = WorkflowKey.threeOmega.rawValue
     /// The Gap input: net gap between stacked curves = max peak-to-peak × Gap; 0 = not stacked.
-    var minGapFraction: Double = 0.15
+    var minGapFraction: Double = 0.3
     /// The 3ω default title template; the Workbench page starts from it too.
     static let defaultTitleTemplate = "#tab #method #device #sample #氧压 #能量"
 
@@ -289,6 +289,10 @@ struct ThreeOmegaPlotRenderer {
                 sampleID: sweep.sampleID,
                 fallback: sweep.device
             ) ?? sweep.device
+            var metaBase = sweep.sampleMetadata ?? [:]
+            if metaBase["temperature"]?.isEmpty != false {
+                metaBase["temperature"] = _tempLabel(sweep.temperatureK)
+            }
             return ThreeOmegaLoopDrawing.Line(
                 label: _tempLabel(sweep.temperatureK),
                 field: sweep.hField,
@@ -296,7 +300,7 @@ struct ThreeOmegaPlotRenderer {
                 sourceRef: sweep.stableSourceRef,
                 sampleID: sweep.sampleID,
                 metadata: _seriesMetadata(
-                    base: sweep.sampleMetadata ?? [:],
+                    base: metaBase,
                     tabKey: tabKey,
                     seriesRole: "sweep",
                     stableSemanticID: stableID,

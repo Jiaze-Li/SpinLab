@@ -413,8 +413,8 @@ SwiftUI `Layout` containers — never on workflow ids or window width.
   data is unchanged. In particular a curve set that was **not** stacked in the old version (Stack 0,
   Gap 0.15 — the saved Gap was there but unused) is restored with Gap 0.15 and so **becomes stacked**;
   this is an accepted display change, not only an adjustment of existing spacing, and it is never
-  converted to Gap 0. New sessions start with Gap 0 (not stacked) except 3ω, which starts at 0.15 so
-  its field sweeps stay separated.
+  converted to Gap 0. New sessions start with Gap 0.3 for AHE, XY Rotation and 3ω (matching
+  `specs/05_PLOT_RULES.md`), and Gap 0 for R–T and I–V.
 - **CS-39** *Logical rows.* Layout units are logical groups, not modules (CS-1b). Several modules may
   share a row when their relationship is clear and every control has its VC-4 size (e.g. Draw · Line ·
   Scatter; X label · Y label; Range X · Y with Ticks X · Y; the Font row). Shared and

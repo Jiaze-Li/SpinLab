@@ -171,7 +171,7 @@ final class ThreeOmegaWorkspaceStore {
     // MARK: - Plot controls (workflow-specific)
 
     var titleTemplate: String = ThreeOmegaPlotRenderer.defaultTitleTemplate
-    var minGapFraction: Double = 0.15            // Gap: net gap × max peak-to-peak; 0 = not stacked
+    var minGapFraction: Double = 0.3            // Gap: net gap × max peak-to-peak; 0 = not stacked
     var displayUnitSettings = ThreeOmegaDisplayUnitSettings()
 
     /// Cached per-sample numericDisplay from library index, populated by WorkbenchFeatureStore after search.

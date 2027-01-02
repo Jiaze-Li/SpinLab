@@ -14,7 +14,7 @@ enum XYRotationPlotComputation {
     struct Settings: Sendable, Equatable {
         var workflowID: String = WorkflowKey.xyRotation.rawValue
         /// Net gap between stacked curves = max peak-to-peak × gap; 0 = not stacked.
-        var minGapFraction: Double = 0
+        var minGapFraction: Double = 0.3
         var centerBaseline: Bool = false
         var linearDetrend: Bool = false
         var phiOffsetOverrides: [String: Double] = [:]

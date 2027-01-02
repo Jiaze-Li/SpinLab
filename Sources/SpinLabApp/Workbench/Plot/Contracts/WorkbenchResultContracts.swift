@@ -37,12 +37,18 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
     /// device against others) sets it so the same thing keeps its colour in every figure.
     var colorSlot: Int?
 
+    /// Explicit opaque hex color (`#RRGGBB`) override (e.g. temperature gradient or black fit line).
+    var colorHex: String?
+
     /// A lighter (above 0, up to 1 = white) or darker (below 0, down to -1 = black) shade of the series' colour; nil = the
     /// colour itself. Repeated sweeps of one thing keep its colour and differ in shade.
     var colorShade: Double?
 
     /// Draw the line dashed (a second sweep direction of the same device keeps its colour).
     var dashed: Bool
+
+    /// Draw scatter markers as hollow circles (white fill, series-color stroke).
+    var hollowMarkers: Bool
 
     init(
         label: String,
@@ -56,8 +62,10 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
         lineWidth: Double = 2.0,
         metadata: [String: String] = [:],
         colorSlot: Int? = nil,
+        colorHex: String? = nil,
         colorShade: Double? = nil,
-        dashed: Bool = false
+        dashed: Bool = false,
+        hollowMarkers: Bool = false
     ) {
         self.label = label
         self.x = x
@@ -70,8 +78,10 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
         self.lineWidth = lineWidth
         self.metadata = metadata
         self.colorSlot = colorSlot
+        self.colorHex = colorHex
         self.colorShade = colorShade
         self.dashed = dashed
+        self.hollowMarkers = hollowMarkers
     }
 
 }
@@ -80,7 +90,7 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
 
 extension WorkbenchPlotSeries: Codable {
     private enum CodingKeys: String, CodingKey {
-        case label, x, y, sourceRef, sampleID, renderMode, renderModeLocked, pointLabels, lineWidth, metadata, colorSlot, colorShade, dashed
+        case label, x, y, sourceRef, sampleID, renderMode, renderModeLocked, pointLabels, lineWidth, metadata, colorSlot, colorHex, colorShade, dashed, hollowMarkers
         case isScatter  // legacy key — read-only
     }
 
@@ -96,8 +106,10 @@ extension WorkbenchPlotSeries: Codable {
         renderModeLocked = try c.decodeIfPresent(Bool.self, forKey: .renderModeLocked) ?? false
         metadata    = try c.decodeIfPresent([String: String].self, forKey: .metadata) ?? [:]
         colorSlot   = try c.decodeIfPresent(Int.self, forKey: .colorSlot)
+        colorHex    = try c.decodeIfPresent(String.self, forKey: .colorHex)
         colorShade  = try c.decodeIfPresent(Double.self, forKey: .colorShade)
         dashed      = try c.decodeIfPresent(Bool.self, forKey: .dashed) ?? false
+        hollowMarkers = try c.decodeIfPresent(Bool.self, forKey: .hollowMarkers) ?? false
         // Prefer renderMode; fall back to legacy isScatter
         if let mode = try? c.decode(SeriesRenderMode.self, forKey: .renderMode) {
             renderMode = mode
@@ -121,8 +133,10 @@ extension WorkbenchPlotSeries: Codable {
         try c.encode(lineWidth, forKey: .lineWidth)
         if !metadata.isEmpty { try c.encode(metadata, forKey: .metadata) }
         try c.encodeIfPresent(colorSlot, forKey: .colorSlot)
+        try c.encodeIfPresent(colorHex, forKey: .colorHex)
         try c.encodeIfPresent(colorShade, forKey: .colorShade)
         if dashed { try c.encode(true, forKey: .dashed) }
+        if hollowMarkers { try c.encode(true, forKey: .hollowMarkers) }
         // Do NOT encode isScatter — new format only
     }
 }

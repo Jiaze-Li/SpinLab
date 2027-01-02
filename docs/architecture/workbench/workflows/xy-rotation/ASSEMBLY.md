@@ -38,10 +38,10 @@ payload when no sweep has Rxy.
 Per sweep, in order: optional linear detrend (subtract the straight line through the first and
 last points); optional center baseline (subtract the mean); φ rebase (subtract the offset, wrap
 to [0, 360), sort) with periodic ghost points mirrored past both ends; stacking by
-`.uniformGapVertical(gapFraction: minGapFraction)`. Series are reorderable
+`.uniformGapVertical(gapFraction: minGapFraction)` (default 0.3). Series are reorderable
 (`AlignXYSeriesOrderUseCase`), labelled by temperature. Chart height grows with sweep count.
 
-- Default title template `#tab #device #sample`; Gap only (default 0), legacy Stack ignored
+- Default title template `#tab #device #sample`; Gap only (default 0.3), legacy Stack ignored
   on restore (specs/06 CS-35a).
 - Specific controls (`XYRotationSpecificControls`): Data Correction (Center, Detrend), Plot
   Annotation (`x = 180` reference line, `showAuxiliaryLine180`), per-sweep φ offsets

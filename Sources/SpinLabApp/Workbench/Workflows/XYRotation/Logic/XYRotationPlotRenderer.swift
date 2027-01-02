@@ -10,7 +10,7 @@ struct XYRotationPlotRenderer {
 
     var workflowID: String = WorkflowKey.xyRotation.rawValue
     /// The Gap input: net gap between stacked curves = max peak-to-peak × Gap; 0 = not stacked.
-    var minGapFraction: Double = 0.0
+    var minGapFraction: Double = 0.3
     var titleTemplate: String = "#tab #device #sample"
     var titleTokens: [String: String] = [:]
     var phiOffsetOverrides: [String: Double] = [:]
@@ -179,6 +179,10 @@ struct XYRotationPlotRenderer {
                 sampleID: nil,
                 fallback: sweep.stem
             ) ?? sweep.stem
+            var metaBase = sweep.sampleMetadata ?? [:]
+            if metaBase["temperature"]?.isEmpty != false {
+                metaBase["temperature"] = _tempLabel(sweep.temperatureK)
+            }
             return WorkbenchPlotSeries(
                 label: _tempLabel(sweep.temperatureK),
                 x: WorkbenchDisplayUnitSettings.convert(paired.x, for: .angleOffset, to: xUnit),
@@ -186,7 +190,7 @@ struct XYRotationPlotRenderer {
                 sourceRef: (sweep.measurementFilePath ?? "").isEmpty ? (sweep.sourceHitID ?? sweep.stem) : (sweep.measurementFilePath ?? ""),
                 sampleID: sweep.id,
                 metadata: _seriesMetadata(
-                    base: sweep.sampleMetadata ?? [:],
+                    base: metaBase,
                     tabKey: tabKey,
                     seriesRole: "sweep",
                     stableSemanticID: stableSemanticID,
