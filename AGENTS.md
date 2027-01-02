@@ -25,7 +25,7 @@ Follow the [six layers](specs/02_STRUCTURE.md) and [area boundaries](docs/archit
 2. **Archive.** Preserve original bytes and stable IDs. Store confirmed Sources, standardize eligible Datasets without scientific processing, retain Source-only cases per [data rules K1–K13](specs/03_DATA_MODEL.md). Reject legacy or mixed libraries without writing or migrating. Add formats via adapters and mappings under the [table contract](specs/07_MEASUREMENT_TABLE_FORMAT.md). Check active revisions and actual behavior in the [Library](docs/architecture/library/INDEX.md) before changing storage.
 3. **Compute.** One independent calculation per measurement type. No UI state or last-used defaults. Use the [analysis package](Analysis/README.md) for new tools.
 4. **Plot.** Keep values intact. Use the shared pipeline and [plot rules](specs/05_PLOT_RULES.md).
-5. **Call.** CLI, Workbench and automation share computation and drawing. Check parity. Add new analysis through [agent commands](docs/architecture/inbox/AGENT_CLI.md). Keep the existing [Workbench](docs/architecture/workbench/INDEX.md) for verification and adoption. Follow [workflow guidance](docs/architecture/workbench/ADDING_WORKFLOW.md) where applicable.
+5. **Call.** Check parity across CLI, Workbench and automation using shared calculations and plots. Add new analysis only as CLI [agent commands](docs/architecture/inbox/AGENT_CLI.md). Never add Workbench analysis controls. Preserve existing screens for verification and adoption. See [workflow maintenance](docs/architecture/workbench/ADDING_WORKFLOW.md).
 6. **Save.** One save path per result. Saving plots never adopts results. Require user confirmation.
 
 ## Adding Swift code
