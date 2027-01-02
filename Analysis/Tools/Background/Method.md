@@ -19,7 +19,7 @@ V₁、V₃ 是同时读的 1ω 和 3ω 霍尔电压，没有去掉偏移。⟨ 
 
 ## 出处
 
-- 接触会产生三次谐波：E. P. Vandamme, L. K. J. Vandamme, Microelectron. Reliab. **40**, 1847 (2000)，doi:10.1016/S0026-2714(00)00091-3。多点接触处电流拥挤，局部温升正比于接触电压的平方，于是有三次谐波。
+- 接触会产生三次谐波：E. P. Vandamme, L. K. J. Vandamme, Microelectron. Reliab. **40**, 1847 (2000)，doi:10.1016/S0026-2714(00)00091-3。电流在接触点处拥挤，那里的温升 ΔT = V_c²/(8k₀ρ₀)（式 12），电阻率 ρ ∝ Tᶜ 跟着变，于是接触电压里有三次谐波 V₃ = c I₁³R_c³/(32T₀ρ₀k₀)（式 15）：和电流的三次方、接触电阻的三次方成正比。I₁ 是峰值，R_c 是接触电阻。这篇是半导体电阻的模型，和早先的实验只做了定性比较；没有我们的比例 D，没有给界线，也没有霍尔数据。
 - 用三次谐波检验接触好坏：K. Hajek, J. Sikula, IEEE Trans. Compon. Packag. Technol. **28**, 717 (2005)，doi:10.1109/TCAPT.2005.859756。
 - V = aI + bI³ 这样的非线性给出三次谐波：P. L. Kirby, The Non-linearity of Fixed Resistors (1965)，式 (1) 和表 1。
 - 发热给的底子：S. Furuta et al., Phys. Rev. B **110**, 174402 (2024)，doi:10.1103/PhysRevB.110.174402，式 (9)。用在混进来的纵向电阻上就是 b = −½ ΔT (dR/dT)/R。
@@ -39,6 +39,8 @@ V₁、V₃ 是同时读的 1ω 和 3ω 霍尔电压，没有去掉偏移。⟨ 
 ## 不能回答的
 
 - 是接触还是电流源。两者都可能让电流失真，也可能在电压上加一个 3ω。
+- 电流端的接触好不好。四端测量里，电流端接触上的电压不在霍尔电压里；电流源理想时，它坏了也看不出。只有它让电流失真（电流源到电压上限），或者漏进电压端时才看得到。电压端自己几乎没有电流，要有电流从那个接触流过才会直接显出来。这是按四端接法推的，不是上面论文里的。所以 D 低不证明接触好。
+- 换频率也分不出接触：接触点的热弛豫可以短到 10⁻⁷ s，约 1 MHz 以下温度都跟得上（同一篇，第 3 节假设 3）。所以几十到几百赫兹之间 3ω 不变，不排除接触；随频率升高变小的是膜和衬底的发热。
 - 发热混进纵向、电容耦合、薄膜自己不随磁场变的 3ω 也会抬高 D。
 - D 低不说明数据没有别的问题：噪声、1ω 的比例错了、接线反了都看不出。
 
@@ -55,6 +57,6 @@ V₁、V₃ 是同时读的 1ω 和 3ω 霍尔电压，没有去掉偏移。⟨ 
 
 ## 写论文可以用
 
-每次扫描都检查了三次谐波的本底：不随磁场变的 3ω 电压与同时测得的 1ω 电压之比小于（数值），排除了接触非线性和电流波形失真的主要贡献 (Vandamme and Vandamme 2000)。
+每次扫描都检查了三次谐波的本底：不随磁场变的 3ω 电压与同时测得的 1ω 电压之比小于（数值），所以测到的电压里没有明显的接触非线性 (Vandamme and Vandamme 2000) 或电流波形失真的贡献。
 
-For every field sweep the field-independent third-harmonic voltage was compared with the first-harmonic voltage recorded at the same time; the ratio stayed below (value), which leaves no room for a sizeable contribution from non-ohmic contacts (Vandamme and Vandamme 2000) or a distorted excitation current.
+For every field sweep the field-independent third-harmonic voltage was compared with the first-harmonic voltage recorded at the same time; the ratio stayed below (value), which leaves no room for a sizeable contribution to the measured voltage from non-ohmic contacts (Vandamme and Vandamme 2000) or a distorted excitation current.
