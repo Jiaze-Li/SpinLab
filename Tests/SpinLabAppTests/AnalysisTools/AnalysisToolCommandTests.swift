@@ -43,8 +43,15 @@ struct AnalysisToolCommandTests {
         let file = folder.appending(path: "points.json")
         try #"{"points":[{"angleDeg":0,"value":1,"source":"ds-1"},{"angleDeg":30,"value":2}]}"#.write(to: file, atomically: true, encoding: .utf8)
         #expect(try report(["symmetry", "--in", file.path]).input.points.first?.source == "ds-1")
-        #expect(try run(["symmetry", "--help"]).output == SymmetryTool.help)
-        for wrong in [[], ["fold"], ["symmetry"], ["symmetry", "--points", "0:1", "--in", "x"], ["symmetry", "--in", "x", "--error", "1"]] {
+        #expect(try run(["symmetry", "--help"]).output?.hasSuffix(SymmetryTool.help) == true)
+        // Nothing is assumed about half a turn; who knows it says so.
+        #expect(try report(["symmetry", "--points", "0:1, 30:2"]).input.halfTurn == nil)
+        #expect(try report(["symmetry", "--points", "0:1, 30:2", "--half-turn", "opposite"]).input.halfTurn == .opposite)
+        try #"{"halfTurn":"same","points":[{"angleDeg":0,"value":1,"device":"a"},{"angleDeg":180,"value":2,"device":"b"}]}"#.write(to: file, atomically: true, encoding: .utf8)
+        let read = try report(["symmetry", "--in", file.path])
+        #expect(read.input.halfTurn == .same && read.angles == 1 && read.input.points.map(\.device) == ["a", "b"])
+        for wrong in [["symmetry", "--points", "0:1", "--half-turn", "even"], ["symmetry", "--in", file.path, "--half-turn", "same"],
+                      ["symmetry", "--points", "0:1", "--harmonic", "3"], ["symmetry", "--sample", "a", "--points", "0:1"], [], ["fold"], ["symmetry"], ["symmetry", "--points", "0:1", "--in", "x"], ["symmetry", "--in", "x", "--error", "1"]] {
             #expect(throws: AppError.self, "\(wrong)") { try run(wrong) }
         }
     }

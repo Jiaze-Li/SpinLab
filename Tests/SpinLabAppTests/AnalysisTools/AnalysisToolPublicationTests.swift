@@ -23,8 +23,8 @@ struct AnalysisToolPublicationTests {
         }
 
         /// What `tool symmetry` does.
-        func run(_ points: [SymmetryInput.Point]) throws -> SymmetryReport {
-            let report = try SymmetryTool.run(.init(points: points))
+        func run(_ points: [SymmetryInput.Point], halfTurn: SymmetryInput.HalfTurn? = .same) throws -> SymmetryReport {
+            let report = try SymmetryTool.run(.init(points: points, halfTurn: halfTurn))
             try tools.keep(report)
             return report
         }
@@ -48,11 +48,11 @@ struct AnalysisToolPublicationTests {
     func stored() throws {
         let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
         let points = try (0..<12).map { step in
-            try lab.measure(step * 30, factor: 1 + 0.5 * cos(3 * Double(step) * .pi / 6), salt: step)
+            try lab.measure(step * 30, factor: 1 + 0.5 * cos(2 * Double(step) * .pi / 6), salt: step)
         }
         let again = try lab.measure(0, factor: 0.4, salt: 20)
         let report = try lab.run(points)
-        #expect(report.state == .conclusion && report.fold == 3, "\(report.summary)")
+        #expect(report.state == .conclusion && report.fold == 2, "\(report.summary)")
         let result = try lab.save([report.id])
         let update = try lab.world.update(result)
         let kept = try #require(update.toolResults?.first)
@@ -85,6 +85,10 @@ struct AnalysisToolPublicationTests {
         try lab.expectRefused(try lab.run(change(1) { $0.source = nil }).id, saying: "names no Dataset")
         try lab.expectRefused(try lab.run(change(1) { $0.value *= 1.01 }).id, saying: "its values are not the R_AHE")
         try lab.expectRefused(try lab.run(change(1) { $0.angleDeg = 120 }).id, saying: "is device 30deg, not 120°")
+        try lab.expectRefused(try lab.run(change(1) { $0.device = "60deg" }).id, saying: "is device 30deg, not 60deg")
+        // 3ω is the same after half a turn: a result that says nothing about it, or something else, is not SpinLab's.
+        try lab.expectRefused(try lab.run(points, halfTurn: nil).id, saying: "calculated without saying so")
+        try lab.expectRefused(try lab.run(points, halfTurn: .opposite).id, saying: "calculated with opposite")
         try lab.expectRefused(try lab.run(change(1) { $0.source = "dst_nobody" }).id, saying: "not all in this Library")
         let warm = try lab.measure(120, factor: 1, salt: 9, temperature: "60")
         try lab.expectRefused(try lab.run(points + [warm]).id, saying: "one temperature, current and frequency")
@@ -97,6 +101,9 @@ struct AnalysisToolPublicationTests {
         try lab.expectRefused(report.id, saying: "the tool gives another answer")
         try AnalysisToolResults.encode(report).write(to: lab.tools.folder.appending(path: "sym-12345678.json"))
         try lab.expectRefused("sym-12345678", saying: "holds another one")
+        // One that an older version kept, without what a result has today.
+        try Data(#"{"id": "sym-87654321", "tool": "symmetry"}"#.utf8).write(to: lab.tools.folder.appending(path: "sym-87654321.json"))
+        try lab.expectRefused("sym-87654321", saying: "another version of SpinLab")
 
         // The true one is stored, also when it cannot be judged.
         try lab.tools.keep(report)

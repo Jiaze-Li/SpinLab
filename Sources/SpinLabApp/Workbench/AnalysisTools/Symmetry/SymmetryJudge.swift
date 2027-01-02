@@ -24,7 +24,7 @@ struct SymmetryVerdict: Equatable, Sendable {
     }
 
     enum Reason: String, Codable, Sendable {
-        case tooFewAngles, arcTooShort, restsOnOneAngle, flatButNotVisible, notSeparated, repeatsDisagree
+        case tooFewAngles, arcTooShort, restsOnOneAngle, flatButNotVisible, notSeparated, repeatsDisagree, withinNoise
     }
 
     var state = State.cannotJudge
@@ -53,6 +53,11 @@ enum SymmetryJudge {
     static let spareAngles = 3
     /// A fold order counts as seen only when the angles reach over this part of its period.
     static let periodSeen = 0.75
+    private static func reached(_ fold: Int, in evidence: SymmetryEvidence) -> Bool {
+        let needed = periodSeen * 360 / Double(fold)
+        // With the sign changing, half a turn shows the whole curve.
+        return evidence.arc >= (evidence.constant ? needed : min(needed, periodSeen * evidence.turn)) - 1e-9
+    }
     /// "No angle dependence" allows a hidden amplitude up to this part of the mean.
     static let flatLimit = 0.1
     /// Above this many angles no single one can carry the result.
@@ -65,7 +70,7 @@ enum SymmetryJudge {
         guard verdict.state == .conclusion, verdict.kind != .flat, angles.count <= manyAngles, angles.count >= 7 || verdict.parts.count > 1 else { return verdict }
         for angle in angles {
             let key = SymmetryInput.Point(angleDeg: angle, value: 0).key
-            let without = SymmetryEvidence(evidence.points.filter { $0.key != key })
+            let without = SymmetryEvidence(evidence.points.filter { $0.key != key }, halfTurn: evidence.halfTurn)
             let holds = (verdict.fold.map { without.support($0) >= likely } ?? true)
                 && (verdict.parts.count == 1 || verdict.parts.allSatisfy { without.present($0) >= likely })
             guard holds else {
@@ -83,22 +88,20 @@ enum SymmetryJudge {
         var verdict = SymmetryVerdict()
         let present = evidence.seen.filter { evidence.present($0) >= sure }
         if !present.isEmpty {
-            let fit = SymmetryFit(evidence.used, folds: present)
+            let fit = evidence.fit(present)
             if let found = answer(present, fit: fit, evidence: evidence) {
-                let spare = evidence.angles.count - 1 - fit.rank
-                let reached = present.allSatisfy { evidence.arc >= periodSeen * 360 / Double($0) - 1e-9 }
-                if spare >= spareAngles, reached { return found }
-                verdict.reason = spare < spareAngles ? .tooFewAngles : .arcTooShort
+                if fit.freedom >= spareAngles, present.allSatisfy({ reached($0, in: evidence) }) { return found }
+                verdict.reason = fit.freedom < spareAngles ? .tooFewAngles : .arcTooShort
             }
-        } else if evidence.angles.count >= 5 {
+        } else if evidence.angles.count >= 5, evidence.constant {
             let hidden = evidence.seen.map { fold -> Double in
-                let fit = SymmetryFit(evidence.used, folds: [fold])
-                let noise = evidence.errorsHold ? 1 : evidence.scatter / Double(evidence.used.count - 1)
+                let fit = evidence.fit([fold])
+                let noise = evidence.errorsHold ? 1 : evidence.scatter / Double(evidence.freedom)
                 return fit.powers[0].squareRoot() + 2 * (max(fit.covariance[1][1], fit.covariance[2][2]) * noise).squareRoot()
             }.max() ?? 0
             verdict.hiddenAmplitude = hidden
-            if hidden <= flatLimit * abs(evidence.mean), evidence.arc >= 270 {
-                guard evidence.seen == SymmetryEvidence.candidates else {
+            if hidden <= flatLimit * abs(evidence.mean), evidence.arc >= periodSeen * evidence.turn {
+                guard evidence.seen == evidence.candidates else {
                     verdict.reason = .flatButNotVisible
                     return verdict
                 }
@@ -113,14 +116,14 @@ enum SymmetryJudge {
             guard let best else { return next }
             return next.1 > best.1 + 1e-9 ? next : best
         }
-        if let best, best.1 >= likely, evidence.angles.count - 1 - (evidence.visible[best.0] ?? 0) >= 1 {
+        if let best, best.1 >= likely, evidence.freedom - (evidence.visible[best.0] ?? 0) >= 1 {
             verdict.state = .leaning
             verdict.kind = .fold
             verdict.fold = best.0
             verdict.parts = [best.0]
             verdict.support = best.1
         }
-        verdict.reason = verdict.reason ?? (evidence.angles.count < 5 ? .tooFewAngles : .notSeparated)
+        verdict.reason = verdict.reason ?? (evidence.angles.count < 5 ? .tooFewAngles : !evidence.constant && evidence.flat >= likely ? .withinNoise : .notSeparated)
         return verdict
     }
 

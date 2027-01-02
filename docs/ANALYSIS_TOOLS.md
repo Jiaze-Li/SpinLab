@@ -11,10 +11,14 @@ When an AI agent uses a SpinLab analysis tool, which data it feeds it and how it
 
 ## Symmetry
 
-1. **Get the values from SpinLab.** For a named sample: its uid from `samples --query <name>`, then `analyze run --sample <uid>` ([how](SCIENCE_OPERATIONS.md#numbers-come-from-spinlab)). Values a person gives you directly are used as given; say that they were not read from the Library.
-2. **Feed one curve at a time:** one sample, one quantity (for example R_AHE of 3ω), one method (HFE, the primary one, unless asked otherwise), one temperature, current and frequency. Each Dataset is one point, with its id as `source`. Include every repeat and every value you doubt: the tool finds the ones that do not fit, and choosing beforehand can create a symmetry. Leave a value out only when its measurement is unfinished or has no value, and say so.
+**For a Sample or a topic, one command does it:** `tool symmetry --sample <name, uid or batch>` or `--topic <id>`, where needed with `--harmonic`, `--temperature` or `--method WA`. SpinLab reads R_AHE, groups it by Sample, temperature, current, frequency and harmonic, sets the rule for half a turn, and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
+
+**For values that are not in the Library** (a person gave them, or another quantity than R_AHE) use `--points` or `--in`, and say that they were not read from the Library:
+
+1. **Feed one curve at a time:** one sample, one quantity, one method, one temperature, current and frequency. Include every repeat and every value you doubt: the tool finds the ones that do not fit, and choosing beforehand can create a symmetry. Leave a value out only when its measurement is unfinished or has no value, and say so.
+2. **Say what half a turn does** (`--half-turn`, `halfTurn`) whenever you know it: for a Hall resistance whose leads turn with the current, 1ω and 3ω are `same`, 2ω is `opposite`. When you do not know it, leave it out and say that θ and θ+180° were taken as two directions. Never choose it by what the values look like.
 3. **Errors:** give one only when it was measured or the researcher states it. Otherwise leave it out. Never estimate one to get a conclusion.
-4. Each temperature or harmonic is its own call with its own id.
+4. **Name the device** of each value (`device`) when you know it: a repeat of one device says how well a value repeats, another device of the same direction says how much devices differ.
 
 **Report in two parts, always marked:**
 
@@ -28,12 +32,14 @@ When an AI agent uses a SpinLab analysis tool, which data it feeds it and how it
 
 The first part is the tool's answer and nothing else. The second is yours: interpret, disagree, suggest. A symmetry without a `sym-` id was not calculated by SpinLab.
 
-**In a research update** put the id into the draft (`"toolResults": ["sym-1a2b3c4d"]`) and your reading of it into the summary and the claims; a claim cites the result by the same id in `evidence`. SpinLab calculates the result again, checks every point against its Dataset and writes the block marked `SpinLab Computed` itself; your text stands under `AI Analysis`. It refuses a point without `source`, a value that is not the R_AHE of that Dataset, and mixed conditions. Anything else, such as values a person gave you, belongs in your text, with its id.
+**In a research update** put the id into the draft (`"toolResults": ["sym-1a2b3c4d"]`) and your reading of it into the summary and the claims; a claim cites the result by the same id in `evidence`. SpinLab calculates the result again, checks every point against its Dataset and writes the block marked `SpinLab Computed` itself; your text stands under `AI Analysis`. It refuses a point without `source`, a value that is not the R_AHE of that Dataset, mixed conditions, and another rule for half a turn than the harmonic has. Anything else, such as values a person gave you, belongs in your text, with its id.
 
 **Do not claim:**
 
 - a symmetry as found when `state` is `leaning`, `candidate` or `cannotJudge`: say that it cannot be judged yet, what is likeliest and which angles to measure;
 - an exact symmetry: a conclusion leaves small parts open (`mayHide`), and one that rests on the given errors (`restsOnErrors`) is as good as those errors;
+- a 2-fold axis of the crystal from a 2-fold curve of 1ω or 3ω: half a turn is the same measurement there, so every such curve is at least 2-fold;
+- an angle dependence of the material while each direction has one device (`devices.single`): devices that differ look the same;
 - a crystal symmetry, point group, space group or inversion from the curve: the curve has the symmetry, the crystal may have another one;
 - a mirror plane because one fold order has mirror axes (`mirror.alwaysThere`);
 - that a suspect is a bad measurement: it is suspected until it is repeated or the same device shows it in another temperature or harmonic.

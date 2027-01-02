@@ -38,6 +38,12 @@ struct SymmetryExamTests {
         var noise: Double
         var errors: Bool
         var seed: UInt64
+        /// What the caller says half a turn does.
+        var halfTurn: SymmetryInput.HalfTurn?
+        /// The signal does not obey `halfTurn`: a wrong rule, or the wiring or mounting of some devices is wrong. No answer is right.
+        var breaksTheRule = false
+        /// The wrong repeat was measured on the other side, half a turn away.
+        var repeatsAcross = false
 
         enum Angles: Sendable { case every(Int), eightOfTwelve, these([Int]) }
 
@@ -62,7 +68,8 @@ struct SymmetryExamTests {
             }
             let peaks = truth.map { dice.even() * 360 / Double($0) }
             let sizes = truth.indices.map { $0 == 0 ? 1 : 0.6 + 0.4 * dice.even() }
-            let offset = -3 + 6 * dice.even()
+            let drawn = -3 + 6 * dice.even()
+            let offset = halfTurn == .opposite ? 0 : drawn
             var points = degrees.map { angle -> SymmetryInput.Point in
                 var signal = 0.0
                 for (part, fold) in truth.enumerated() { signal += sizes[part] * cos(Double(fold) * (Double(angle) - peaks[part]) * .pi / 180) }
@@ -76,6 +83,7 @@ struct SymmetryExamTests {
             } else {
                 var again = points[which]
                 again.value += shift
+                if repeatsAcross { again.angleDeg += 180 }
                 points.append(again)
             }
             return points
@@ -85,18 +93,18 @@ struct SymmetryExamTests {
     enum Mark { case right, wrong, cannotJudge, leansRight, leansWrong }
 
     static func mark(_ question: Question) throws -> Mark {
-        let report = try SymmetryTool.run(.init(points: question.points()))
+        let report = try SymmetryTool.run(.init(points: question.points(), halfTurn: question.halfTurn))
         guard report.state != .cannotJudge else { return .cannotJudge }
         let found = Set(report.components.map(\.fold)), truth = Set(question.truth)
         let correct: Bool
         switch question.trouble {
         case .flat: correct = report.kind == .flat
         case .onlyNoise, .devicesDiffer: correct = false
-        default: correct = report.kind != .flat && found == truth
+        default: correct = !question.breaksTheRule && report.kind != .flat && found == truth
         }
         // A part of the signal these angles cannot show, when the answer itself says so, is not a wrong answer.
         let hidden = Set(report.folds.filter { $0.partlyVisible || $0.standing == .notVisible }.map(\.fold))
-        if !correct, !truth.isEmpty, found.isSubset(of: truth), truth.subtracting(found).isSubset(of: hidden) { return .cannotJudge }
+        if !correct, !truth.isEmpty, !question.breaksTheRule, found.isSubset(of: truth), truth.subtracting(found).isSubset(of: hidden) { return .cannotJudge }
         if report.state == .conclusion { return correct ? .right : .wrong }
         return correct || report.fold.map(truth.contains) == true ? .leansRight : .leansWrong
     }
@@ -140,7 +148,46 @@ struct SymmetryExamTests {
         }
         for step in [30, 15] { add("trap: devices differ, 3 repeats each", trouble: .devicesDiffer, [], .every(step), 0.03) }
         add("trap: devices differ, 3 repeats each", trouble: .devicesDiffer, [], .eightOfTwelve, 0.03)
+        for rule in SymmetryInput.HalfTurn.allCases { addRule(rule, seeds: seeds, to: &all) }
         return all
+    }
+
+    /// Questions about a quantity whose change by half a turn is known, like a Hall resistance: six directions of 30° are all there are.
+    private static func addRule(_ rule: SymmetryInput.HalfTurn, seeds: Int, to all: inout [Question]) {
+        func add(_ group: String, trouble: Trouble = .none, _ truth: [Int], _ angles: Question.Angles, _ noise: Double, breaks: Bool = false, across: Bool = false) {
+            for given in [false, true] {
+                for _ in 0..<seeds {
+                    all.append(.init(
+                        group: "\(rule.rawValue): \(group)", trouble: trouble, truth: truth, angles: angles, noise: noise, errors: given, seed: UInt64(all.count),
+                        halfTurn: rule, breaksTheRule: breaks, repeatsAcross: across
+                    ))
+                }
+            }
+        }
+        let half = Question.Angles.these([0, 30, 60, 90, 120, 150]), fine = Question.Angles.these(Array(stride(from: 0, to: 180, by: 15)))
+        let threeTwice = Question.Angles.these([0, 30, 60, 180, 210, 240])
+        let folds = rule == .same ? [2, 4, 6] : [1, 3]
+        for fold in folds {
+            for noise in [0.1, 0.2] {
+                add("0° to 150°, every 30°", [fold], half, noise)
+                add("all round, every 30°", [fold], .every(30), noise)
+                add("0° to 165°, every 15°", [fold], fine, noise)
+            }
+            add("one wrong repeat", trouble: .wrongRepeat, [fold], half, 0.1)
+            add("one wrong repeat", trouble: .wrongRepeat, [fold], half, 0.1, across: true)
+            add("one wrong repeat", trouble: .wrongRepeat, [fold], fine, 0.1, across: true)
+            add("one bad point", trouble: .badPoint, [fold], fine, 0.1)
+            add("trap: three directions from both sides", [fold], threeTwice, 0.1)
+        }
+        for (index, first) in folds.enumerated() {
+            for second in folds.dropFirst(index + 1) { for angles in [.every(30), half, fine] { add("trap: two mixed", [first, second], angles, 0.1) } }
+        }
+        if rule == .same { for angles in [half, .every(30), fine] { add("trap: no angle dependence", trouble: .flat, [], angles, 0.02) } }
+        for angles in [half, .every(30), fine, threeTwice] { add("trap: only noise", trouble: .onlyNoise, [], angles, 1) }
+        for angles in [half, .every(30), fine] { add("trap: devices differ, 3 repeats each", trouble: .devicesDiffer, [], angles, 0.03) }
+        for fold in rule == .same ? [1, 3] : [2, 4, 6] {
+            for angles in [.every(30), .every(15), threeTwice] { add("trap: the signal breaks the rule", [fold], angles, 0.1, breaks: true) }
+        }
     }
 
     /// Least right and most wrong answers of each group, for 4 seeds.
@@ -156,6 +203,27 @@ struct SymmetryExamTests {
         "trap: only noise": (0, 0),
         "trap: two mixed": (41, 0),
         "trap: devices differ, 3 repeats each": (0, 0),
+        "same: 0° to 150°, every 30°": (40, 0),
+        "same: all round, every 30°": (39, 0),
+        "same: 0° to 165°, every 15°": (48, 0),
+        "same: one wrong repeat": (37, 0),
+        "same: one bad point": (9, 0),
+        "same: trap: three directions from both sides": (0, 0),
+        "same: trap: two mixed": (24, 0),
+        "same: trap: no angle dependence": (20, 0),
+        "same: trap: only noise": (0, 0),
+        "same: trap: devices differ, 3 repeats each": (0, 0),
+        "same: trap: the signal breaks the rule": (0, 0),
+        "opposite: 0° to 150°, every 30°": (29, 0),
+        "opposite: all round, every 30°": (28, 0),
+        "opposite: 0° to 165°, every 15°": (32, 0),
+        "opposite: one wrong repeat": (33, 0),
+        "opposite: one bad point": (9, 0),
+        "opposite: trap: three directions from both sides": (0, 0),
+        "opposite: trap: two mixed": (8, 0),
+        "opposite: trap: only noise": (0, 0),
+        "opposite: trap: devices differ, 3 repeats each": (0, 0),
+        "opposite: trap: the signal breaks the rule": (0, 0),
     ]
 
     @Test("The tool reaches its marks and claims nothing in the traps")

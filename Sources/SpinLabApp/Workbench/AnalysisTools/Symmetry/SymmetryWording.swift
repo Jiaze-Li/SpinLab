@@ -10,6 +10,9 @@ enum SymmetryWording {
             line += part.peakDeg.map { "，第一个峰在 \(number($0))°" + (part.peakErrorDeg.map { " ± \(number($0))°" } ?? "") } ?? "，这些角度定不出峰的位置"
             lines.append(line)
         }
+        lines.append(rule(report))
+        lines += opposites(report)
+        lines += devices(report)
         if let mirror = report.mirror { lines.append("对折轴：" + axes(mirror)) }
         lines += standing(report)
         lines += besides(report)
@@ -17,8 +20,41 @@ enum SymmetryWording {
         lines += basis(report)
         let next = report.nextAngles
         if !next.repeated.isEmpty { lines.append("先复测：\(degrees(next.repeated))") }
-        if !next.new.isEmpty { lines.append("建议补测：\(degrees(next.new))") }
+        if !next.new.isEmpty {
+            let side = report.input.halfTurn == nil ? "" : "（转 180° 的位置是同一个方向，不用另外测）"
+            lines.append((next.errorsFirst == true ? "30° 一格的方向都测过了。先把每个方向重复测几次，量出误差；还不够再补：" : "建议补测：") + degrees(next.new) + side)
+        }
         return lines
+    }
+
+    /// Which rule for half a turn was used, with the condition it stands on.
+    private static func rule(_ report: SymmetryReport) -> String {
+        let condition = "这是调用方声明的，前提是霍尔引线跟着电流一起转，磁场和磁化状态不变"
+        return switch report.input.halfTurn {
+        case .same: "角度规则：θ 和 θ+180° 是同一个测量，数值相同，所以 1、3 重不可能，2 重是必然有的、不说明晶体有 2 重轴。\(condition)"
+        case .opposite: "角度规则：θ 和 θ+180° 是同一个测量，只差一个负号，所以 2、4、6 重不可能。\(condition)，而且电流的正负方向没有接反"
+        case nil: "角度规则：没有声明，θ 和 θ+180° 当作两个方向。如果转 180° 其实是同一个测量，要声明后重算"
+        }
+    }
+
+    private static func opposites(_ report: SymmetryReport) -> [String] {
+        guard let pairs = report.opposites else { return [] }
+        let wrong = pairs.filter { !$0.agree }
+        guard !wrong.isEmpty else { return ["检查：转 180° 的 \(pairs.count) 对都和规则一致"] }
+        let found = wrong.map { "\(number($0.angleDeg))° 是 \(number($0.value))，\(number($0.oppositeDeg))° 是 \(number($0.oppositeValue))" }.joined(separator: "；")
+        let expected = report.input.halfTurn == .same ? "相同" : "只差一个负号"
+        return ["检查没通过：\(found)，按规则应该\(expected)。这不是角度依赖，先查接线、样品有没有装歪，或者两个器件本来就不同"]
+    }
+
+    private static func devices(_ report: SymmetryReport) -> [String] {
+        guard let devices = report.devices else { return [] }
+        guard let difference = devices.largestDifference, let at = devices.atDeg else {
+            return ["器件：每个方向只有一个器件，分不开这是角度造成的，还是器件本身的差别。要分开，同一方向得再测一个器件" + (report.input.halfTurn == nil ? "" : "（转 180° 的也行）")]
+        }
+        var line = "器件：同一方向的不同器件最多相差 \(number(difference))（\(number(at))°），各方向之间最多相差 \(number(devices.betweenDirections))"
+        if difference >= 0.5 * devices.betweenDirections { line += "。器件差别这么大，还说明不了有角度依赖" }
+        if !devices.single.isEmpty { line += "。只有一个器件的方向：\(degrees(devices.single))" }
+        return [line]
     }
 
     private static func answer(_ report: SymmetryReport, hiddenAmplitude: Double?, mean: Double) -> String {
@@ -47,12 +83,13 @@ enum SymmetryWording {
 
     private static func why(_ report: SymmetryReport) -> String {
         switch report.reason {
-        case .tooFewAngles: "只有 \(report.angles) 个角度，不够用来验证"
+        case .tooFewAngles: "只有 \(report.angles) 个\(report.input.halfTurn == nil ? "角度" : "方向")，不够用来验证"
         case .arcTooShort: "测到的角度范围太窄，没有走完一个周期"
         case .restsOnOneAngle: "去掉其中一个角度，结论就不成立"
         case .flatButNotVisible: "测到的角度上看不出变化，但有的重数在这些角度本来就看不见"
         case .notSeparated: "几种可能都说得通，现有的点分不开"
-        case .repeatsDisagree: "同一角度重复测的值不一致，选哪个会改变答案"
+        case .repeatsDisagree: report.input.halfTurn == nil ? "同一角度重复测的值不一致，选哪个会改变答案" : "同一方向的值不一致（包括转 180° 的），选哪个会改变答案"
+        case .withinNoise: "数值和 0 分不开，看不出信号"
         case nil: ""
         }
     }
@@ -100,18 +137,20 @@ enum SymmetryWording {
     private static func doubts(_ report: SymmetryReport) -> [String] {
         report.suspects.map { point in
             let value = "\(number(point.angleDeg))° 的 \(number(point.value))"
+            let whose = point.device.map { "（器件 \($0)）" } ?? ""
             let expected = "其他角度预测 \(number(point.expected ?? 0)) ± \(number(point.tolerance ?? 0))"
             return switch point.reason {
-            case .otherAnglesExpectAnotherValue: "疑似误测量：\(value)。\(expected)，而同一角度的另一次测量对得上。没有删除，只是没用它"
-            case .notChosen: "这个答案没有用：\(value)。其他角度不够判断谁对谁错，所以只是候选"
-            case .farFromTheOtherAngles: "可疑：\(value)。\(expected)。要复测才能确定"
+            case .otherAnglesExpectAnotherValue: "疑似误测量：\(value)\(whose)。\(expected)，而同一方向的另一个值对得上。没有删除，只是没用它"
+            case .notChosen: "这个答案没有用：\(value)\(whose)。其他角度不够判断谁对谁错，所以只是候选"
+            case .farFromTheOtherAngles: "可疑：\(value)\(whose)。\(expected)。要复测才能确定"
             }
         }
     }
 
     private static func basis(_ report: SymmetryReport) -> [String] {
-        var line = "依据：\(report.angles) 个角度，\(report.values) 个值"
-        if let spare = report.spareAngles { line += "，其中 \(max(spare, 0)) 个角度用来验证" }
+        let what = report.input.halfTurn == nil ? "角度" : "方向"
+        var line = "依据：\(report.angles) 个\(what)，\(report.values) 个值"
+        if let spare = report.spareAngles { line += "，其中 \(max(spare, 0)) 个\(what)用来验证" }
         line += report.errorsGiven ? "，用了给出的误差" : "，没有给误差"
         if report.restsOnErrors == true { line += "；这个结论靠误差成立，不用误差就还判断不了，所以误差必须是测出来的" }
         if report.choices > 1 { line += "；试了 \(report.choices) 种取舍，可信度已经扣掉" }

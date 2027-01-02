@@ -182,6 +182,14 @@ signal, so the part odd in the magnetisation is equal at 30° and 60°, and the 
 is needed: a fourfold rotation alone relates 30° only to 120°. A real difference in the odd part then means that this
 mirror is missing (an orthorhombic or strained film, for example) or that the mask is misoriented.
 
+**Half a turn is no new direction.** The Hall leads of a device turn with its current. Turning the device by 180° reverses
+both the current and the lead direction, so a voltage of order n in the current gets the factor (−1)ⁿ⁺¹, whatever the crystal
+is: 1ω and 3ω are the same at θ and θ+180°, 2ω changes its sign. An angle dependence of 1ω or 3ω therefore has no 1 or 3-fold
+part, and one of 2ω has only odd ones. The condition is one state of the film in both measurements: the field and the
+magnetization do not turn with the device (out of plane, or fixed to the film), and the polarity of the current is the one the
+angle stands for. Two devices half a turn apart then measure one direction, so a difference between them is a difference of
+the devices, the wiring or the mounting. `SymmetryValues` holds the rule in code.
+
 **What a measurement can tell apart.** Name the competing explanations before proposing one, and say for each outcome
 which of them it removes.
 

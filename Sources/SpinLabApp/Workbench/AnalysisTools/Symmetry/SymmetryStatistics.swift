@@ -22,9 +22,9 @@ enum SymmetryStatistics {
         return largest + log(step / 3 * sum)
     }
 
-    /// The noise is unknown: `count` values, `parameters` beside the mean, `explained` the share of the scatter they explain.
-    static func logEvidence(count: Int, parameters: Int, explained: Double) -> Double {
-        let rest = 1 - explained, power = Double(count - 1) / 2, falloff = Double(parameters + 1) / 2
+    /// The noise is unknown: `freedom` values beyond the constant part, `parameters` beside it, `explained` the share of the scatter they explain.
+    static func logEvidence(freedom: Int, parameters: Int, explained: Double) -> Double {
+        let rest = 1 - explained, power = Double(freedom) / 2, falloff = Double(parameters + 1) / 2
         var logs = grid
         for index in 0..<nodes { logs[index] = -logs[index] * falloff - power * log(rest + explained * decay[index]) }
         return log(0.5) + integral(logs)
