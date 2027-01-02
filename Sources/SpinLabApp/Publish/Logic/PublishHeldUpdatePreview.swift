@@ -53,7 +53,7 @@ enum PublishHeldUpdatePreview {
     }
 
     private static func ref(_ ref: ResearchClaimRef) -> String {
-        ref.updateID.map { "\(ref.claimID) of \($0)" } ?? ref.claimID
+        (ref.updateID.map { "\(ref.claimID) of \($0)" } ?? ref.claimID) + (ref.note.map { " (\($0))" } ?? "")
     }
 
     private static func datasets(_ refs: [ResearchDatasetRef]) -> String? {

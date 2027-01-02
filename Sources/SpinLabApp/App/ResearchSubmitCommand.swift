@@ -39,6 +39,10 @@ struct ResearchSubmitResult: Codable, Equatable {
         var topicCreated = false
         var filesWritten = 0
         var problems: [String] = []
+        /// Items taken over from the update before that nobody looked at again; the update marks them so.
+        var carriedOver: [String]? = nil
+        /// Items of the update before that are nowhere in this one.
+        var leftOut: [String]? = nil
     }
 
     var schema = "spinlab.research-submit/v1"
@@ -57,6 +61,8 @@ struct ResearchSubmitResult: Codable, Equatable {
     /// What the calculation of this run came to, apart from `state`, which only says where the update is: `notRun` (nothing
     /// was selected), `done`, `partial` (an input could not be read), `nothingToDraw` or `failed`.
     var analysis = "notRun"
+    /// Where the selection came from: `given` with the command, `evidence` (the Samples the draft names) or nil without one.
+    var selection: String? = nil
     var figures: Figures?
     var inputs: Inputs?
     var coverage: Coverage?
@@ -112,7 +118,7 @@ enum ResearchSubmitCommand {
         func ids(_ name: String) -> [String] {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
-        let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
+        var selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
         let request = try ThreeOmegaStandardFigureRun.parseRequest(views: words["--views"], with: words["--with"], offset: words["--offset"])
         let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics submit", words: words, writes: true, environment: environment)
         let given = try words["--draft"].map(InboxAgentCommandLine.readDraft)
@@ -122,6 +128,12 @@ enum ResearchSubmitCommand {
         try InboxAgentCommandLine.removeEarlierResult(at: output)
 
         var result = ResearchSubmitResult(state: "notSaved", step: "figures")
+        // The evidence names its Samples, so they need not be listed again. A draft without evidence stays judgement only.
+        result.selection = selection.isEmpty ? nil : "given"
+        if selection.isEmpty, let evidence = given?.evidence, !evidence.isEmpty {
+            selection.sampleUIDs = Set(evidence.map(\.sampleUID)).sorted()
+            result.selection = "evidence"
+        }
         var figuresFolder: URL?
         let work = FileManager.default.temporaryDirectory.appending(path: "spinlab-research-submit-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: work) }
@@ -243,7 +255,8 @@ enum ResearchSubmitCommand {
         var result = started
         result.step = "save"
         result.save = .init(
-            state: saved.state, writer: saved.writer, topicCreated: saved.topicCreated, filesWritten: saved.written.count, problems: saved.problems
+            state: saved.state, writer: saved.writer, topicCreated: saved.topicCreated, filesWritten: saved.written.count, problems: saved.problems,
+            carriedOver: saved.carriedOver, leftOut: saved.leftOut
         )
         result.topicID = saved.topicID
         result.updateID = saved.updateID
@@ -327,6 +340,9 @@ enum ResearchSubmitCommand {
                 }
             }
         default: break
+        }
+        if let leftOut = saved.leftOut, !leftOut.isEmpty {
+            result.next.append("The update before held items this one does not name (`save.leftOut`). If that was not meant, save a correction that carries them.")
         }
         if let link = published.topicLink, let updateID = saved.updateID {
             result.topicLink = link

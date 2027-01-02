@@ -66,7 +66,7 @@ extension ResearchTopicService {
     static func repeated(_ draft: ResearchDraft, set: ResearchFigureSet, of stored: ResearchUpdate) -> Repetition {
         guard draft.title == stored.title, draft.summary == stored.summary, draft.screening == stored.screening,
               draft.claims.map({ resolving($0, to: stored.id) }) == stored.claims,
-              resolving(draft.synthesis, to: stored.id) == stored.synthesis,
+              ResearchCarryOver.unmarked(resolving(draft.synthesis, to: stored.id)) == ResearchCarryOver.unmarked(stored.synthesis),
               draft.evidence.count == stored.evidence.count else { return .no }
         var lines: [String] = []
         for (new, old) in zip(draft.evidence, stored.evidence) {

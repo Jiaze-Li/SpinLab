@@ -182,8 +182,10 @@ struct ResearchTopicSubmitTests {
         wrong.evidence[0].temperatureK = 99
         let refused = try run(wrong)
         #expect(refused.state == "notSaved" && refused.save?.problems.contains { $0.contains("99 K") } == true, "\(refused)")
-        let result = try run(draft)
-        #expect(result.save?.state == "saved" && result.evidenceWithoutFigure.isEmpty, "\(result)")
+        // The evidence names its Sample, so the same selection need not be given: the coverage is that of the whole Sample.
+        let result = try Self.decode(try w.run(["--draft", try w.write(draft).path]))
+        #expect(result.save?.state == "saved" && result.evidenceWithoutFigure.isEmpty && result.selection == "evidence", "\(result)")
+        #expect(result.inputs?.selected == 2 && result.coverage?.total == 3)
         let url = w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")
         let item = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: url)).evidence[0]
         #expect(T().close(item.value, 0.002) && item.device == "30deg" && item.computed?.signal == "3ω X" && item.figures.count == 1, "\(item)")
@@ -239,7 +241,7 @@ struct ResearchTopicSubmitTests {
         let out = try w.run(["--draft", try w.write(w.draft(withEvidence: false)).path])
         let result = try Self.decode(out)
         #expect(out.exitCode == 0 && result.state == "localOnly" && result.figures == nil && result.coverage == nil && result.inputs == nil)
-        #expect(result.analysis == "notRun", "saved is not analysed")
+        #expect(result.analysis == "notRun" && result.selection == nil, "saved is not analysed")
         let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")))
         #expect(stored.figures.isEmpty && stored.coverage.isEmpty)
     }

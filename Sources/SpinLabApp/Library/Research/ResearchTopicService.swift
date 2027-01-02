@@ -197,7 +197,10 @@ struct ResearchTopicService {
             contentDigest: digest,
             kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
-            synthesis: Self.resolving(draft.synthesis, to: updateID),
+            // A screening result takes the synthesis over as it stands; it judges nothing.
+            synthesis: draft.screening == nil
+                ? ResearchCarryOver.marking(Self.resolving(draft.synthesis, to: updateID), claims: draft.claims, before: existing?.updates.last?.synthesis, own: updateID)
+                : Self.resolving(draft.synthesis, to: updateID),
             evidence: filled.draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
             figures: prepared.set.figures, coverage: prepared.set.coverage,
             localOnly: effectiveLocalOnly ? true : nil, planRevision: draft.planRevision,
@@ -214,7 +217,9 @@ struct ResearchTopicService {
         let written = try store.commit(update: update, newTopic: topic, files: prepared.files)
         return .init(
             state: "saved", topicID: topicID, updateID: updateID, screeningUpdateID: first?.updateID, topicCreated: topic != nil,
-            writer: writer, written: (first?.written ?? []) + written, problems: notes
+            writer: writer, written: (first?.written ?? []) + written, problems: notes,
+            carriedOver: draft.screening == nil ? ResearchCarryOver.markedItems(update.synthesis) : nil,
+            leftOut: draft.screening == nil ? ResearchCarryOver.leftOut(update.synthesis, claims: update.claims, before: existing?.updates.last?.synthesis) : nil
         )
     }
 
@@ -312,19 +317,20 @@ struct ResearchTopicService {
     }
 
     static func resolving(_ synthesis: ResearchSynthesis, to updateID: String) -> ResearchSynthesis {
-        func fix(_ refs: [ResearchClaimRef]) -> [ResearchClaimRef] { refs.map { .init(updateID: $0.updateID ?? updateID, claimID: $0.claimID) } }
+        func fix(_ refs: [ResearchClaimRef]) -> [ResearchClaimRef] { refs.map { .init(updateID: $0.updateID ?? updateID, claimID: $0.claimID, note: $0.note) } }
         return .init(
             known: fix(synthesis.known), uncertain: fix(synthesis.uncertain),
             conflicts: synthesis.conflicts.map { .init(text: $0.text, claims: fix($0.claims)) }, next: synthesis.next
         )
     }
 
-    /// SHA-256 over the draft's content (not the topic target, time, IDs or version, nor how SpinLab computed a number) and the
+    /// SHA-256 over the draft's content (not the topic target, time, IDs or version, nor how SpinLab computed a number or marked what was carried over) and the
     /// figure set with its file bytes.
     static func digest(draft: ResearchDraft, prepared: PreparedFigures) throws -> String {
         var body = draft
         for index in body.evidence.indices { body.evidence[index].computed = nil }
         body.topic = .init(id: nil, title: nil, question: nil)
+        body.synthesis = ResearchCarryOver.unmarked(body.synthesis)
         let encoder = ResearchTopicStore.makeEncoder()
         var hasher = SHA256()
         hasher.update(data: try encoder.encode(body))

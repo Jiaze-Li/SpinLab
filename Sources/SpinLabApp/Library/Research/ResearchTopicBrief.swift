@@ -21,6 +21,8 @@ struct ResearchTopicBrief: Codable, Equatable, Sendable {
         var state: ResearchClaimState?
         var scope: String?
         var limits: [String]
+        /// That nobody looked at it again when the latest update was saved, or what was looked at.
+        var note: String?
         /// The claims of later updates that revise or overturn it.
         var revisedBy: [String]?
     }
@@ -71,7 +73,7 @@ struct ResearchTopicBrief: Codable, Equatable, Sendable {
                 }.map { "\(update.id)/\($0.id)" }
             }
             return Claim(
-                ref: name(ref), text: found?.text ?? "this claim is not in the topic", state: found?.state, scope: found?.scope, limits: found?.limits ?? [],
+                ref: name(ref), text: found?.text ?? "this claim is not in the topic", state: found?.state, scope: found?.scope, limits: found?.limits ?? [], note: ref.note,
                 revisedBy: later.isEmpty ? nil : later
             )
         }

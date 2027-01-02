@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> [--update <id>] | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--approve <label>] [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | submit --approve <label> --topic <id> | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> [--update <id>] | draft --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--approve <label>] [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | submit --approve <label> --topic <id> | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -12,11 +12,12 @@ extension InboxAgentCommandLine {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
         if action == "screen-approve" { throw AppError.validation("topics screen-approve is part of topics submit now: give --approve <label> with the draft of the analysis, or with --topic <id> alone, so that both are published at once") }
-        guard ["plan", "list", "show", "save", "submit", "screen", "publish", "publish-scope"].contains(action) else {
+        guard ["plan", "list", "show", "draft", "save", "submit", "screen", "publish", "publish-scope"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
         if action == "submit" { return try ResearchSubmitCommand.run(arguments: arguments, index: index, environment: environment) }
+        if action == "draft" { return try ResearchDraftCommand.run(arguments: arguments, index: index, environment: environment) }
         if action == "screen" { return try ResearchScreenCommand.run(arguments: arguments, index: index, environment: environment) }
         let own: Set<String> = ["list": [], "show": ["--topic", "--update"], "save": ["--draft", "--figures"], "publish": ["--topic", "--verify-only"]][action] ?? []
         let words = try StrictArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
