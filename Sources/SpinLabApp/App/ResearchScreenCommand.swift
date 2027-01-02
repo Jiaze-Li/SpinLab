@@ -1,5 +1,6 @@
 import Foundation
 import SpinLabCore
+import SpinLabScreening
 
 /// One round of a screening task, for the agent to look at: `topics screen` prints it with a `ScreeningDigest` and writes it
 /// with the whole `ScreeningSummary` to `--out`.
@@ -70,10 +71,10 @@ enum ResearchScreenCommand {
         var rounds = context.rounds.flatMap { $0.publishedUpdateID == nil ? $0 : nil } ?? ScreeningTaskRounds(topicID: context.topic.topic.id, task: context.task)
         let task = context.task
         guard let conditions = words["--where"] ?? task.rule else {
-            throw AppError.validation("The Research Plan gives task \(task.label) no rule, so topics screen needs --where. Conditions: \(ScreeningConditions.usage()). Usage: \(usage)")
+            throw AppError.validation("The Research Plan gives task \(task.label) no rule, so topics screen needs --where. Conditions: \(ScreeningEngine.conditions). Usage: \(usage)")
         }
         if let rule = task.rule {
-            do { _ = try ScreeningQuestion.parse(rule) } catch {
+            do { try ScreeningEngine.check(question: rule) } catch {
                 throw AppError.validation("The rule of task \(task.label) in the Research Plan cannot be read: \(rule). Only the researcher can correct it; tell them and stop. (\(error.localizedDescription))")
             }
         }

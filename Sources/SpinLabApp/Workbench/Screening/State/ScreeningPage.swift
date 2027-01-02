@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabScreening
 
 /// A screening run as one page to read: the question, the matches with their numbers and figures, and every other Sample with
 /// the reason. It shows what the report holds and decides nothing. A figure is described in words, so that copied text holds no long id.

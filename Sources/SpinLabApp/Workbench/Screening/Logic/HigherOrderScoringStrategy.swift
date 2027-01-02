@@ -1,7 +1,7 @@
 import Foundation
 
 /// Three-way structural partition for higher-order AHE screening, independent of numerical thresholds.
-enum ScreeningBucket: String, Codable, Equatable, Sendable {
+package enum ScreeningBucket: String, Codable, Equatable, Sendable {
     case evaluable
     case needsRemeasurement
     case notMultiAngle
@@ -22,12 +22,12 @@ struct HigherOrderGroupMetrics: Sendable {
 }
 
 /// Interpretable sub-scores (each in 0...1, plus multi-temperature multiplier) explaining a sample's rank.
-struct HigherOrderScoreBreakdown: Codable, Equatable, Sendable {
-    var effect: Double
-    var significance: Double
-    var controlFlatness: Double
-    var quality: Double
-    var multiTemperatureFactor: Double
+package struct HigherOrderScoreBreakdown: Codable, Equatable, Sendable {
+    package var effect: Double
+    package var significance: Double
+    package var controlFlatness: Double
+    package var quality: Double
+    package var multiTemperatureFactor: Double
 }
 
 /// Score returned by a `HigherOrderScoringStrategy` for one (group, harmonic) candidate.

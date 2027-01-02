@@ -1,8 +1,8 @@
 import Foundation
 
 /// The values of one group as a table: one row per angle, one column per harmonic, every repeat kept.
-enum ScreeningTable {
-    static func rows(_ group: ScreeningSampleResult.Group) -> (harmonics: [Int], rows: [(angle: String, cells: [String])]) {
+package enum ScreeningTable {
+    package static func rows(_ group: ScreeningSampleResult.Group) -> (harmonics: [Int], rows: [(angle: String, cells: [String])]) {
         let harmonics = Set(group.values.map(\.harmonic)).sorted()
         let byAngle = Dictionary(grouping: group.values, by: { $0.angleDeg })
         let rows = byAngle.keys.sorted { ($0 ?? .infinity) < ($1 ?? .infinity) }.map { angle -> (angle: String, cells: [String]) in

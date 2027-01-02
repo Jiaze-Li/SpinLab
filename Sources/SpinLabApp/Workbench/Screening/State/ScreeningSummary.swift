@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabScreening
 
 /// The file `--out` of a screening command: the whole list with the numbers of every match and the reasons for every other Sample.
 /// All other numbers are in the saved run it names. What the command prints is `ScreeningDigest`.

@@ -2,21 +2,34 @@ import Foundation
 
 /// Asks one question of the groups of each Sample. The same groups and the same question always give the same answer. It knows
 /// no condition and no measurement type.
-enum ScreeningEngine {
-    struct Sample: Sendable {
-        var uid: String
-        var name: String
-        var batchID: String
-        var substrate: String
+///
+/// The engine is a module of its own without any dependency (`SpinLabScreening` in Package.swift): what is `package` here is all
+/// that SpinLab sees of it, and it sees nothing of SpinLab.
+package enum ScreeningEngine {
+    package struct Sample: Sendable {
+        package var uid: String
+        package var name: String
+        package var batchID: String
+        package var substrate: String
         /// Ordered by temperature, current and frequency.
-        var groups: [ScreeningGroup]
+        package var groups: [ScreeningGroup]
         /// Measurements of this Sample that could not be read, with the reason.
-        var unread: [String]
+        package var unread: [String]
+
+        package init(uid: String, name: String, batchID: String, substrate: String, groups: [ScreeningGroup], unread: [String]) {
+            (self.uid, self.name, self.batchID, self.substrate, self.groups, self.unread) = (uid, name, batchID, substrate, groups, unread)
+        }
     }
+
+    /// The conditions a question can be made of, in words for the caller.
+    package static var conditions: String { ScreeningConditions.usage() }
+
+    /// Refuses a question that cannot be read, so that nobody collects data for it.
+    package static func check(question: String) throws { _ = try ScreeningQuestion.parse(question) }
 
     /// The whole analysis: a question and the measured values in, the report out. It reads, draws and keeps nothing.
     /// `comparedWithin` says by what the source put sweeps into one group; `datasets` are the data with their revisions.
-    static func report(question text: String, samples: [Sample], askedSamples: [String], datasets: [String: Int], comparedWithin: String) throws -> ScreeningReport {
+    package static func report(question text: String, samples: [Sample], askedSamples: [String], datasets: [String: Int], comparedWithin: String) throws -> ScreeningReport {
         let question = try ScreeningQuestion.parse(text)
         let results = samples.map { judge($0, question: question) }
         func with(_ verdict: ScreeningVerdict) -> [ScreeningSampleResult] { ordered(results.filter { $0.verdict == verdict }) }
@@ -84,7 +97,7 @@ enum ScreeningEngine {
         }
     }
 
-    static func place(_ group: ScreeningSampleResult.Group) -> String {
+    package static func place(_ group: ScreeningSampleResult.Group) -> String {
         var parts = [String(format: "%.4g K", group.temperatureK), String(format: "%.3g mA", group.currentRmsA * 1000)]
         parts.append(group.frequencyHz.map { String(format: "%.4g Hz", $0) } ?? "frequency not recorded")
         return parts.joined(separator: ", ")

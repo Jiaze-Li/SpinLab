@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabScreening
 
 /// The answers of the screening engine over made-up Samples, compared word for word with those of v7.91.1 (#1167): every
 /// condition, its limits from both sides, every reason for a "cannot judge", the order, the scores and a saved run.

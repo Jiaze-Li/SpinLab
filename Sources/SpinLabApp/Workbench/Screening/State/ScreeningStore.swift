@@ -1,5 +1,6 @@
 import Foundation
 import SpinLabCore
+import SpinLabScreening
 
 /// The saved screening runs: one folder per id under `screenings/` of SpinLab's own data folder, never in the Library.
 /// `result.json` is the whole report, `index.html` the same for reading, `figures/` the figures SpinLab drew of the matches.

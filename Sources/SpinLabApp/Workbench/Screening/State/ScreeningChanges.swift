@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabScreening
 
 /// What is different from the result of the same task that was published last.
 struct ScreeningChanges: Codable, Equatable, Sendable {

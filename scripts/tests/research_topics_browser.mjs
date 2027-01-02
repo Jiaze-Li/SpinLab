@@ -798,7 +798,7 @@ try {
       await shot('10a-news');
       // B. Unread view and read state kept in this browser.
       await click('Unread tab', 'a.rs-tab[data-show="unread"]', `/show=unread/.test(location.search) && document.querySelectorAll('.rs-news-list > li').length === 5`);
-      await click('Open the newest update', '.rs-news-list h3 a', `/update=/.test(location.search) && document.getElementById('topics-root').dataset.state === 'ready'`);
+      await click('Open the newest update', '.rs-news-list h3 a', `/update=/.test(location.search) && document.getElementById('topics-root')?.dataset.state === 'ready'`);
       await goBack();
       await until(async () => /show=unread/.test(await run(`location.search`)) && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Back keeps the Unread view with the entry now read');
       followed.push({ size: sizeName, step: 'Back to Unread keeps the view', url: await run(`location.pathname + location.search`), result: 'ok' });
