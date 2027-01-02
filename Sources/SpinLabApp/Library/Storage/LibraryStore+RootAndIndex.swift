@@ -77,6 +77,7 @@ extension LibraryStore {
             try fileManager.createDirectory(at: verifyURL, withIntermediateDirectories: false)
             return verifyURL
         } catch {
+            logger.warning(.library, "Failed to create library root verification directory", metadata: ["path": verifyURL.path, "error": error.localizedDescription])
             return nil
         }
     }

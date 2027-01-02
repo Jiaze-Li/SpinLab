@@ -36,12 +36,14 @@ struct NewSampleFormSchema: Decodable, Equatable {
     var rheedFields: [RheedField]
 
     static let shared: NewSampleFormSchema = {
-        guard let url = Bundle.spinLabConfig.url(forResource: "new_sample_form_schema", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let schema = try? JSONDecoder().decode(NewSampleFormSchema.self, from: data)
-        else {
-            preconditionFailure("new_sample_form_schema.json is missing from the app bundle or unreadable.")
+        guard let url = Bundle.spinLabConfig.url(forResource: "new_sample_form_schema", withExtension: "json") else {
+            preconditionFailure("new_sample_form_schema.json is missing from the app bundle.")
         }
-        return schema
+        do {
+            let data = try Data(contentsOf: url)
+            return try JSONDecoder().decode(NewSampleFormSchema.self, from: data)
+        } catch {
+            preconditionFailure("new_sample_form_schema.json is unreadable: \(error.localizedDescription)")
+        }
     }()
 }

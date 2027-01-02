@@ -126,10 +126,22 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
             var newSampleFields: NewSampleFields?
             if let env = item.envelope {
                 let rawPayload = env.payload.mapValues(\.jsonObject)
-                if JSONSerialization.isValidJSONObject(rawPayload),
-                   let data = try? JSONSerialization.data(withJSONObject: rawPayload) {
-                    growthEnvelope = PhoneGrowthEnvelope.decode(fromFields: data)
-                    newSampleFields = try? JSONDecoder().decode(NewSampleFields.self, from: data)
+                if JSONSerialization.isValidJSONObject(rawPayload) {
+                    do {
+                        let data = try JSONSerialization.data(withJSONObject: rawPayload)
+                        growthEnvelope = PhoneGrowthEnvelope.decode(fromFields: data)
+                        do {
+                            newSampleFields = try JSONDecoder().decode(NewSampleFields.self, from: data)
+                        } catch {
+                            AppLogger.shared.warning(.library, "Failed to decode phone operation new-sample fields", metadata: [
+                                "operationId": item.operationId, "error": error.localizedDescription
+                            ])
+                        }
+                    } catch {
+                        AppLogger.shared.warning(.library, "Failed to serialize phone operation payload", metadata: [
+                            "operationId": item.operationId, "error": error.localizedDescription
+                        ])
+                    }
                 }
             }
             return PhonePendingOperation(

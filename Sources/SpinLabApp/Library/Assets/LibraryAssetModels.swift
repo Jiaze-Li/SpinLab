@@ -92,10 +92,13 @@ extension AssetFileEntry {
         }
     }
 
-    static func encodeList(_ entries: [AssetFileEntry]) -> String {
+    static func encodeList(_ entries: [AssetFileEntry]) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(entries), let text = String(data: data, encoding: .utf8) else { return "[]" }
+        let data = try encoder.encode(entries)
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw LibraryAssetError.invalidPayload("encoded files_json is not valid UTF-8")
+        }
         return text
     }
 

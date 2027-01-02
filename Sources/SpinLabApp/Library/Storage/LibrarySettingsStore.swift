@@ -51,10 +51,17 @@ final class LibrarySettingsStore {
 
         decoder = LibraryJSON.decoder()
 
-        try? fileManager.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
+        do {
+            try fileManager.createDirectory(
+                at: settingsURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+        } catch {
+            logger.warning(.library, "Failed to create Library settings directory", metadata: [
+                "path": settingsURL.deletingLastPathComponent().path,
+                "error": error.localizedDescription
+            ])
+        }
     }
 
     deinit {

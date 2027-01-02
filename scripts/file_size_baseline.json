@@ -2,7 +2,7 @@
   "files": {},
   "types": {
     "AHEWorkspaceStore": 838,
-    "LibraryAssetService": 3934,
+    "LibraryAssetService": 3917,
     "LibraryStore": 1046,
     "RulesBootstrapper": 975,
     "SpinLabAppState": 2463,

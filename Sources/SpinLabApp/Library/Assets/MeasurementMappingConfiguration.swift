@@ -35,8 +35,19 @@ struct MeasurementMappingConfiguration: Sendable {
     static func resolve(isolation: IsolatedLaunch.Configuration?) -> MeasurementMappingConfiguration {
         guard let isolation else { return .production }
         let directory = isolation.configDirectory.appending(path: syntheticDirectoryName, directoryHint: .isDirectory)
-        guard let data = try? Data(contentsOf: directory.appending(path: syntheticEnablementFileName)),
-              let workflows = try? JSONDecoder().decode([String].self, from: data) else { return .production }
+        let enablementURL = directory.appending(path: syntheticEnablementFileName)
+        let workflows: [String]
+        do {
+            let data = try Data(contentsOf: enablementURL)
+            workflows = try JSONDecoder().decode([String].self, from: data)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            return .production
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to load synthetic measurement mapping enablement", metadata: [
+                "path": enablementURL.path, "error": error.localizedDescription
+            ])
+            return .production
+        }
         return MeasurementMappingConfiguration(
             enabledWorkflows: Set(workflows),
             loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: directory) },

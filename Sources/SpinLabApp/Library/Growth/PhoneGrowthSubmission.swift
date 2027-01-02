@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// A phone submission of the Growth contract (design-growth-data-contract §5, C11). It rides the existing
 /// pending queue as `fields` with a `kind`; the desktop stays the only formal writer. The raw text the
@@ -37,8 +38,24 @@ struct PhoneGrowthEnvelope: Codable, Equatable, Sendable {
 
     /// Decodes only when the submission carries a `kind`; legacy submissions return nil.
     static func decode(fromFields data: Data) -> PhoneGrowthEnvelope? {
-        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], object["kind"] != nil else { return nil }
-        return try? JSONDecoder().decode(PhoneGrowthEnvelope.self, from: data)
+        let object: [String: Any]?
+        do {
+            object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to parse phone growth payload JSON", metadata: [
+                "error": error.localizedDescription
+            ])
+            return nil
+        }
+        guard let object, object["kind"] != nil else { return nil }
+        do {
+            return try JSONDecoder().decode(PhoneGrowthEnvelope.self, from: data)
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to decode phone growth envelope", metadata: [
+                "error": error.localizedDescription
+            ])
+            return nil
+        }
     }
 }
 

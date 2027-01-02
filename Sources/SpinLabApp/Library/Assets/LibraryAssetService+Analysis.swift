@@ -103,8 +103,6 @@ extension LibraryAssetService {
     }
 
     private func decodeChannelIDs(_ json: String?) -> [String] {
-        guard let json, let data = json.data(using: .utf8),
-              let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
-        return ids
+        LibraryAssetIOHelpers.decodeChannelIDs(json, context: "dataset locator")
     }
 }
