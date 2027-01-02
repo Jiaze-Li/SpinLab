@@ -11,14 +11,14 @@ import AnalysisList
 struct AnalysisOfSamplesTests {
     typealias Lab = AnalysisToolPublicationTests.Lab
 
-    func ask(_ lab: Lab, _ words: [String]) throws -> (answer: AnalysisOfSamples.Answer, exitCode: Int32) {
+    func ask(_ lab: Lab, _ words: [String], of name: String = "symmetry") throws -> (answer: AnalysisOfSamples.Answer, exitCode: Int32) {
         var environment = InboxAgentCommandLine.Environment()
         environment.configureRules = { "seeded" }
         environment.isolation = nil
         environment.toolResultsFolder = lab.tools.folder
         environment.progress = { _ in }
         let ran = try InboxAgentCommandLine.run(
-            command: "tool", arguments: ["SpinLab", "--inbox-agent", "tool", "symmetry"] + words + ["--library", lab.world.e.root.path], environment: environment
+            command: "tool", arguments: ["SpinLab", "--inbox-agent", "tool", name] + words + ["--library", lab.world.e.root.path], environment: environment
         )
         return (try JSONDecoder().decode(AnalysisOfSamples.Answer.self, from: Data(try #require(ran.output).utf8)), ran.exitCode)
     }
@@ -72,5 +72,39 @@ struct AnalysisOfSamplesTests {
         #expect(exitCode == 3 && answer.results.isEmpty && answer.leftOut.map(\.harmonic) == [3])
         #expect(throws: AppError.self) { try ask(lab, ["--sample", named.uid, "--harmonic", "4"]) }
         #expect(throws: AppError.self) { try ask(lab, ["--sample", named.uid, "--method", "best"]) }
+    }
+
+    @Test("An analysis of whole sweeps gets every reading as the Dataset has it, also of a loop that has no R_AHE, and its result can be published")
+    func sweeps() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        typealias T = ThreeOmegaReadOnlyAnalysisTests
+        let good = try lab.measure(0, factor: 1, salt: 1)
+        // 3 mV of 3ω that do not change with the field; nothing of a loop, so there is no R_AHE. One reading is missing.
+        let bad = try lab.world.add("30deg", ThreeOmegaAnalysisFactsTests.edit(T.csv(salt: 2), set: ["sr830_10_x_v": { $0 == 5 ? .nan : 3e-3 }]))
+        let alone = try lab.world.add("60deg", T.csv(harmonics: ["1", "2", "3"], instruments: ["10"], salt: 3))
+
+        let (answer, exitCode) = try ask(lab, ["--sample", lab.world.e.s.uidA], of: "background")
+        let result = try #require(answer.results.first), report = try lab.tools.load(result.id).report
+        #expect(exitCode == 0 && answer.results.count == 1 && result.quantity == "V(H)" && result.summary == report.summary, "\(answer)")
+        #expect(result.summary[0].hasPrefix("2 条 3ω 曲线，底子 D 最高 0.") && result.summary[0].contains("（30deg 30 K）") && result.summary.contains { $0.hasPrefix("没查 1 条，没有同时记录 1ω：60deg 30 K") }, "\(result.summary)")
+        #expect(answer.leftOut.filter { $0.datasetID == alone }.map(\.harmonic) == [1] && answer.leftOut.allSatisfy { $0.datasetID == alone }, "\(answer.leftOut)")
+
+        func readings(_ dataset: String, _ harmonic: String) -> [Int: Double] {
+            let sources = report.table.rows(of: "source"), harmonics = report.table.rows(of: "harmonic")
+            let points = report.table.rows(of: "point"), voltages = report.table.rows(of: "voltage_V")
+            var found: [Int: Double] = [:]
+            for row in sources.indices where sources[row] == dataset && harmonics[row] == harmonic {
+                found[Int(Double(points[row]) ?? -1)] = Double(voltages[row])
+            }
+            return found
+        }
+        #expect(readings(good, "1.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.map { ($0, T.loop($0, 8e-3, -4e-3)) }))
+        #expect(readings(good, "3.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.map { ($0, T.loop($0, 6e-6, -2e-6)) }))
+        #expect(readings(bad, "3.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.filter { $0 != 5 }.map { ($0, 3e-3) }))
+        // A missing reading of one harmonic takes nothing from the other: point 5 of 1ω stays, and the analysis pairs the two by their point.
+        #expect(Set(readings(bad, "1.0").keys) == Set(T.fields.indices))
+
+        let stored = try lab.world.update(try lab.save([result.id])).toolResults?.first
+        #expect(stored?.quantity == "V(H)" && stored?.summary == result.summary && Set(stored?.datasets?.map(\.id) ?? []) == [good, bad, alone])
     }
 }

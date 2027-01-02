@@ -26,7 +26,7 @@ struct AnalysisOfSamples {
         var id: String
         var sampleUID: String
         var sample: String
-        var quantity = AnalysisLibraryTable.quantity
+        var quantity: String
         var method: String
         var conditions: [String]
         var state: String
@@ -73,6 +73,8 @@ struct AnalysisOfSamples {
         for (name, given) in [("harmonic", !harmonics.isEmpty), ("temperature", temperatureK != nil)] where given && !analysis.columns.contains(where: { $0.name == name && $0.need == .each }) {
             throw AppError.validation("--\(name) goes with analyses that give each \(name) a result of its own. \(analysis.name) reads all of them at once, and leaving some out by hand would change its answer")
         }
+        // Nothing is extracted from a sweep that goes in as it was read.
+        let method = AnalysisLibraryTable.readsSweeps(analysis) ? "as read" : method
         let report = try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: samples.map(\.uid)), rootURL: rootURL, service: assets, counting: counting)
         var answer = Answer(tool: analysis.name, library: rootURL.path, samples: samples, results: [], leftOut: [], notes: [])
         for input in report.inputs where !input.reasons.isEmpty {
@@ -88,16 +90,21 @@ struct AnalysisOfSamples {
                 (harmonics.isEmpty || harmonics.contains(row.harmonic)) && temperatureK.map { abs($0 - row.temperatureK) <= limit } != false
             }
             let needsAngle = analysis.columns.contains { $0.name == "angle" && $0.need == .required }
-            let usable = rows.filter { row in
-                if row.value == nil { leave(row, "no value by \(method): \(row.absence)") } else if needsAngle, row.sweep.deviceAngleDeg == nil { leave(row, "the device name \"\(row.sweep.device)\" gives no angle") } else { return true }
-                return false
+            let usable = try rows.flatMap { row -> [AnalysisLibraryTable.Row] in
+                if AnalysisLibraryTable.readsSweeps(analysis) {
+                    let readings = try AnalysisLibraryTable.readings(row, rootURL: rootURL, assets: assets)
+                    if readings.isEmpty { leave(row, "the Dataset records no \(row.harmonic)ω signal") }
+                    return readings
+                }
+                if row.value == nil { leave(row, "no value by \(method): \(row.absence)") } else if needsAngle, row.sweep.deviceAngleDeg == nil { leave(row, "the device name \"\(row.sweep.device)\" gives no angle") } else { return [row] }
+                return []
             }
             guard !usable.isEmpty else { continue }
             let outcome = try analysis.run(AnalysisLibraryTable.table(usable, for: analysis))
             for refused in outcome.refused {
-                                // A Dataset gives one row for each harmonic, so the two name a row. Every table has both columns (`AnalysisLibraryTable.table`).
+                // A Dataset gives one row for each harmonic, so the two name a row. Every table has both columns (`AnalysisLibraryTable.table`).
                 let refusedRows = Set(zip(refused.table.rows(of: AnalysisTable.source), refused.table.rows(of: "harmonic")).map { "\($0) \($1)" })
-                for row in usable where refusedRows.contains("\(row.sweep.datasetID) \(Double(row.harmonic))") {
+                for row in rows where refusedRows.contains("\(row.sweep.datasetID) \(Double(row.harmonic))") {
                     leave(row, refused.reason + (refused.conditions.isEmpty ? "" : " (\(refused.conditions.joined(separator: ", ")))"))
                 }
             }
@@ -106,7 +113,7 @@ struct AnalysisOfSamples {
                 let doubts = Set(usable.filter { $0.harmonic > 1 && sources.contains($0.sweep.datasetID) }.flatMap { row in row.sweep.warnings.map { "\(row.sweep.device), \(row.sweep.datasetID): \($0)" } })
                 kept.append(result)
                 answer.results.append(.init(
-                    id: result.id, sampleUID: sample.uid, sample: sample.name, method: method, conditions: report.conditions, state: report.state, score: report.score,
+                    id: result.id, sampleUID: sample.uid, sample: sample.name, quantity: AnalysisLibraryTable.quantity(for: analysis), method: method, conditions: report.conditions, state: report.state, score: report.score,
                     summary: samples.count == 1 ? report.summary : Array(report.summary.prefix(1)), doubts: doubts.sorted()
                 ))
             }

@@ -49,7 +49,7 @@ struct AnalysisToolPublication {
         }
         return ResearchToolResult(
             id: result.id, tool: analysis.name, title: analysis.title, toolVersion: report.toolVersion, sampleUID: sampleUID, sample: sample,
-            quantity: AnalysisLibraryTable.quantity, method: method, conditions: report.conditions, state: report.state, summary: report.summary,
+            quantity: AnalysisLibraryTable.quantity(for: analysis), method: method, conditions: report.conditions, state: report.state, summary: report.summary,
             sources: report.methods.map { "\($0.formula)（\($0.paper)，doi:\($0.doi)）" }, table: report.table.csv, datasets: datasets
         )
     }
