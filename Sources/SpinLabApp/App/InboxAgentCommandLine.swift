@@ -54,6 +54,8 @@ enum InboxAgentCommandLine {
         var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
         var workflowDefinitions: () -> [WorkflowDefinition] = { WorkflowDefinitionStore().loadResult().definitions }
         var lease: LibraryWriteLease = .shared
+        /// Where a long command says how far it is (`AgentProgress`).
+        var progress: @Sendable (String) -> Void = AgentProgress.toStandardError
         var topicSaveRequestsDirectory: URL? = nil
         var topicSaveWaitTimeout: TimeInterval = ResearchTopicSaveQueue.defaultTimeout
         var topicSaveProcessingLimit: TimeInterval = ResearchTopicSaveQueue.defaultProcessingLimit
@@ -65,8 +67,6 @@ enum InboxAgentCommandLine {
         var afterSaveBeforeSyncHook: (() throws -> Void)? = nil
         /// Where screening runs are kept (nil: SpinLab's own data folder).
         var screeningFolder: URL? = nil
-        /// Where a long command says how far it is (`AgentProgress`).
-        var progress: @Sendable (String) -> Void = AgentProgress.toStandardError
     }
 
     /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
