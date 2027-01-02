@@ -236,6 +236,11 @@
       parts.push(`<line x1="${d.left}" y1="${num(toY(0), 1)}" x2="${d.w - d.right}" y2="${num(toY(0), 1)}" stroke="${ZERO_COLOR}" stroke-width="0.9" stroke-dasharray="3,3"/>`);
     }
     if (!d.small) {
+      const tickSize = opts.tickFontSize ?? 9.5;
+      const labelSize = opts.labelFontSize ?? 11;
+      const xTickY = d.h - d.bottom + Math.round(tickSize * 1.35);
+      const yTickShift = tickSize * 0.35;
+      const yLabelX = Math.max(14, Math.round(labelSize * 1.05));
       const xt = opts.xTicks ?? niceTicks(x0, x1, 5);
       const yt = opts.yTicks ?? niceTicks(y0, y1, 5);
       for (const tx of xt) {
@@ -243,20 +248,20 @@
         const px = toX(tx);
         parts.push(`<line x1="${num(px, 1)}" y1="${d.h - d.bottom}" x2="${num(px, 1)}" y2="${d.h - d.bottom - 4.5}" stroke="#000000" stroke-width="1"/>`);
         parts.push(`<line x1="${num(px, 1)}" y1="${d.top}" x2="${num(px, 1)}" y2="${d.top + 4.5}" stroke="#000000" stroke-width="1"/>`);
-        parts.push(`<text x="${num(px, 1)}" y="${d.h - d.bottom + 14}" text-anchor="middle" font-family="${FONT}" font-size="9.5" fill="#000000">${esc(tx)}</text>`);
+        parts.push(`<text x="${num(px, 1)}" y="${xTickY}" text-anchor="middle" font-family="${FONT}" font-size="${tickSize}" fill="#000000">${esc(tx)}</text>`);
       }
       for (const ty of yt) {
         if (ty < y0 - 1e-9 || ty > y1 + 1e-9) continue;
         const py = toY(ty);
         parts.push(`<line x1="${d.left}" y1="${num(py, 1)}" x2="${d.left + 4.5}" y2="${num(py, 1)}" stroke="#000000" stroke-width="1"/>`);
         parts.push(`<line x1="${d.w - d.right}" y1="${num(py, 1)}" x2="${d.w - d.right - 4.5}" y2="${num(py, 1)}" stroke="#000000" stroke-width="1"/>`);
-        parts.push(`<text x="${d.left - 6}" y="${num(py + 3.2, 1)}" text-anchor="end" font-family="${FONT}" font-size="9.5" fill="#000000">${esc(ty)}</text>`);
+        parts.push(`<text x="${d.left - 6}" y="${num(py + yTickShift, 1)}" text-anchor="end" font-family="${FONT}" font-size="${tickSize}" fill="#000000">${esc(ty)}</text>`);
       }
       if (opts.xLabel) {
-        parts.push(`<text x="${num(d.left + pw / 2, 1)}" y="${d.h - 6}" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#000000">${esc(opts.xLabel)}</text>`);
+        parts.push(`<text x="${num(d.left + pw / 2, 1)}" y="${d.h - 6}" text-anchor="middle" font-family="${FONT}" font-size="${labelSize}" fill="#000000">${esc(opts.xLabel)}</text>`);
       }
       if (opts.yLabel) {
-        parts.push(`<text transform="translate(14 ${num(d.top + ph / 2, 1)}) rotate(-90)" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#000000">${esc(opts.yLabel)}</text>`);
+        parts.push(`<text transform="translate(${yLabelX} ${num(d.top + ph / 2, 1)}) rotate(-90)" text-anchor="middle" font-family="${FONT}" font-size="${labelSize}" fill="#000000">${esc(opts.yLabel)}</text>`);
       }
     }
     // Closed frame
@@ -746,6 +751,43 @@
     };
   }
 
+  const REPEAT_SHADES = [
+    ["#FFFFFF", 0],
+    ["#FFFFFF", 0.5],
+    ["#000000", 0.4],
+    ["#FFFFFF", 0.25],
+    ["#000000", 0.2],
+  ];
+
+  function blendHex(hexA, hexB, ratio) {
+    const [r0, g0, b0] = hexToRgb(hexA);
+    const [r1, g1, b1] = hexToRgb(hexB);
+    const t = Math.max(0, Math.min(1, ratio));
+    return rgbToHex(r0 + (r1 - r0) * t, g0 + (g1 - g0) * t, b0 + (b1 - b0) * t);
+  }
+
+  /** Repeat sweep shading matching specs/05_PLOT_RULES.md (#1 base, #2 lighter, #3 darker, ...). */
+  function repeatShade(color, repeat) {
+    const [toward, ratio] = REPEAT_SHADES[(Math.max(repeat || 1, 1) - 1) % REPEAT_SHADES.length];
+    return ratio > 0 ? blendHex(color, toward, ratio) : color.toUpperCase();
+  }
+
+  function deviceColor(device, allDevices = []) {
+    const ordered = [...new Set(allDevices.filter((d) => typeof d === "string" && d.length > 0))].sort((a, b) => {
+      const a0 = a === "0deg" || angleOf(a) === 0;
+      const b0 = b === "0deg" || angleOf(b) === 0;
+      if (a0 !== b0) return a0 ? -1 : 1;
+      const aa = angleOf(a);
+      const bb = angleOf(b);
+      if (aa !== null && bb !== null) return aa - bb;
+      if (aa !== null) return -1;
+      if (bb !== null) return 1;
+      return a.localeCompare(b, "en", { numeric: true });
+    });
+    const idx = ordered.indexOf(device);
+    return SERIES[(idx >= 0 ? idx : 0) % SERIES.length];
+  }
+
   // 5. 1ω, 2ω, 3ω loops of one temperature & current, devices overlaid, one panel per harmonic
   function harmonicsByAngle(entries, curves, opts = {}) {
     const missing = [];
@@ -753,6 +795,7 @@
     const targetT = opts.temperatureK;
     const targetI = opts.currentMA;
     const targetF = opts.frequencyHz;
+    const harmonics = Array.isArray(opts.harmonics) && opts.harmonics.length ? opts.harmonics : [1, 2, 3];
     const filtered = entries.filter((e) => {
       if (!isSignalComponent(e)) return false;
       if (targetGroupID !== undefined) {
@@ -765,19 +808,20 @@
       return Boolean(curves[e.id]);
     });
     const panels = [];
-    const deviceAngles = [...new Set(filtered.map((e) => angleOf(e.device)).filter((a) => a !== null))].sort((a, b) => a - b);
-    const devColor = (dev) => {
-      const a = angleOf(dev);
-      const idx = a !== null ? deviceAngles.indexOf(a) : -1;
-      return SERIES[(idx >= 0 ? idx : 0) % SERIES.length];
-    };
+    const colorDevices = Array.isArray(opts.allDevices) && opts.allDevices.length
+      ? opts.allDevices
+      : filtered.map((e) => e.device);
     const small = (opts.size ?? "full") === "small";
     const pw = opts.panelWidth ?? (small ? 120 : 280);
     const ph = opts.height ?? (small ? 96 : 220);
     const gap = small ? 6 : 12;
 
+    const tickFontSize = opts.tickFontSize;
+    const labelFontSize = opts.labelFontSize;
+    const largeText = !small && ((tickFontSize ?? 0) >= 14 || (labelFontSize ?? 0) >= 14);
     const svgParts = [];
-    [1, 2, 3].forEach((h) => {
+    let lastUnit = "Ω";
+    harmonics.forEach((h) => {
       const list = sortDevices(filtered.filter((e) => e.harmonic === h));
       if (!list.length) {
         missing.push(`${h}ω panel: not measured`);
@@ -785,13 +829,18 @@
       }
       const xOffset = panels.length * (pw + gap);
       panels.push(h);
-      const d = { small, w: pw, h: ph, left: small ? 4 : 62, right: small ? 4 : 10, top: small ? 4 : 12, bottom: small ? 4 : 38 };
+      const d = small
+        ? { small, w: pw, h: ph, left: 4, right: 4, top: 4, bottom: 4 }
+        : largeText
+          ? { small, w: pw, h: ph, left: 76, right: 14, top: 14, bottom: 48 }
+          : { small, w: pw, h: ph, left: 62, right: 10, top: 12, bottom: 38 };
       const disp = list.map((e) => ({ e, c: toDisplayCurve(e, curves[e.id]) }));
       const [x0Raw, x1Raw] = extent(disp.map(({ c }) => c.x));
       const xInfo = formatFieldUnit(Math.max(Math.abs(x0Raw), Math.abs(x1Raw)));
       const yAll = disp.flatMap(({ c }) => c.y);
       const baseUnit = disp.some(({ c }) => c.baseUnit === "V") ? "V" : "Ω";
       const yInfo = formatSignalUnit(Math.max(Math.abs(Math.min(...yAll)), Math.abs(Math.max(...yAll))), baseUnit);
+      lastUnit = yInfo.unit;
       const [y0, y1] = extent(disp.map(({ c }) => c.y.map((v) => v * yInfo.factor)));
       const pad = (y1 - y0 || 1) * 0.08;
       const frame = frameAndTicks(d, x0Raw * xInfo.factor, x1Raw * xInfo.factor, y0 - pad, y1 + pad, {
@@ -799,17 +848,21 @@
         yZero: true,
         xLabel: `μ₀H (${xInfo.unit})`,
         yLabel: `${h}ω R_xy (${yInfo.unit})`,
+        tickFontSize,
+        labelFontSize,
       });
       const inner = [frame.svg];
       disp.forEach(({ e, c }) => {
-        inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x.map((v) => v * xInfo.factor), c.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${devColor(e.device)}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+        const stroke = repeatShade(deviceColor(e.device, colorDevices), e.repeat);
+        const rep = Number.isFinite(e.repeat) ? e.repeat : 0;
+        inner.push(`<path data-id="${esc(e.id)}" data-device="${esc(e.device ?? "")}" data-repeat="${rep}" d="${polylinePath(c.x.map((v) => v * xInfo.factor), c.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${stroke}" stroke-width="${small ? 1.0 : 1.3}"/>`);
       });
       svgParts.push(`<g transform="translate(${xOffset} 0)">${inner.join("")}</g>`);
     });
-    if (!panels.length) return { svg: "", panels: [], missing, caption: `No harmonic loops available. ${missing.join("; ")}.` };
+    if (!panels.length) return { svg: "", panels: [], missing, unit: lastUnit, caption: `No harmonic loops available. ${missing.join("; ")}.` };
     const totalW = panels.length * pw + (panels.length - 1) * gap;
     const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
-    return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops by angle"), panels, missing, width: totalW, height: ph, caption: `1ω X, 2ω Y, 3ω X overlaid by device.${missNote}` };
+    return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops by angle"), panels, missing, unit: lastUnit, width: totalW, height: ph, caption: `1ω X, 2ω Y, 3ω X overlaid by device.${missNote}` };
   }
 
   // 6. 1ω, 2ω, 3ω loops against temperature, one panel per harmonic, each stacked
@@ -1045,6 +1098,9 @@
     isSignalComponent,
     sameCurrent,
     formatField,
+    formatSignalUnit,
+    deviceColor,
+    repeatShade,
     rotationPlane,
     rotationPlanes,
     toDisplayCurve,
