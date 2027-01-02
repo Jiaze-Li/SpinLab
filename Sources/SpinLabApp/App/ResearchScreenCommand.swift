@@ -91,9 +91,10 @@ enum ResearchScreenCommand {
         guard fresh.state != "nothingToScreen" else { throw AppError.validation("This Library has no 3ω measurement to screen") }
         // Sealed as they are drawn, the figures can be published later without drawing them again.
         progress.begin("figures")
-        let report = try context.store.runs.save(fresh, rootURL: root, service: service, counting: progress.count) { folder in
-            _ = try ResearchSubmitCommand.seal(folder, parameters: figureParameters, keyURL: context.service.figureSealKeyURL)
-        }
+        let report = try context.store.runs.save(
+            fresh, draw: { try ScreeningRun.draw(&$0, into: $1, rootURL: root, service: service, counting: progress.count) },
+            seal: { _ = try ResearchSubmitCommand.seal($0, parameters: figureParameters, keyURL: context.service.figureSealKeyURL) }
+        )
         rounds.add(report, reason: words["--reason"], at: ISO8601DateFormatter().string(from: Date()))
         try context.store.save(rounds)
         let page = context.store.runs.runFolder(report.id).appending(path: "index.html")
@@ -166,7 +167,7 @@ enum ResearchScreenCommand {
     }
 
     /// The figures of the matching groups: those drawn for the run while they carry SpinLab's seal, else drawn again.
-    private static func figures(of report: ScreeningRun.Report, context: Context, work: URL) throws -> (figures: [ResearchFigure], folder: URL?, analysis: String) {
+    private static func figures(of report: ScreeningReport, context: Context, work: URL) throws -> (figures: [ResearchFigure], folder: URL?, analysis: String) {
         let wanted = Set(report.matches.flatMap(\.groups).filter { $0.verdict == .yes }.flatMap(\.values).map(\.datasetID)).sorted()
         guard !wanted.isEmpty else { return ([], nil, "notRun") }
         let shown = context.store.runs.figuresFolder(report.id)

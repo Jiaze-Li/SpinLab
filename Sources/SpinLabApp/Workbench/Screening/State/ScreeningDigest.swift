@@ -40,7 +40,7 @@ struct ScreeningDigest: Codable, Equatable, Sendable {
     private static let nearby = 3
 
     /// `page` is nil where the run is not named.
-    init(_ report: ScreeningRun.Report, page: URL?, more: String) {
+    init(_ report: ScreeningReport, page: URL?, more: String) {
         run = page == nil ? nil : report.id
         state = report.state
         question = report.question

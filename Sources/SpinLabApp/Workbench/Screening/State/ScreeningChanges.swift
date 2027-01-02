@@ -18,7 +18,7 @@ struct ScreeningChanges: Codable, Equatable, Sendable {
     var datasetsRevised: Int
     var datasetsGone: Int
 
-    init?(_ report: ScreeningRun.Report, since update: ResearchUpdate, status: ResearchScreeningStatus?) {
+    init?(_ report: ScreeningReport, since update: ResearchUpdate, status: ResearchScreeningStatus?) {
         guard let before = update.screening else { return nil }
         since = update.id
         publishedAt = update.createdAt

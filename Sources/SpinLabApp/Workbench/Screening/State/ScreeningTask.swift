@@ -101,7 +101,7 @@ struct ScreeningTaskStore {
 
 extension ScreeningTaskRounds {
     /// Adds the result an agent is about to be shown.
-    mutating func add(_ report: ScreeningRun.Report, reason: String?, at time: String) {
+    mutating func add(_ report: ScreeningReport, reason: String?, at time: String) {
         rounds.append(.init(run: report.id, shown: .init(
             conditions: report.question, reason: reason, at: time, matches: report.matches.map(\.sample),
             cannotJudge: report.cannotJudge.count, nonMatches: report.nonMatches.count
@@ -110,7 +110,7 @@ extension ScreeningTaskRounds {
 
     /// The approved result as it is stored. `figures` are those SpinLab drew for it, from the Datasets of the matching groups
     /// only. A group that ended without a figure is said in the notes.
-    func published(_ report: ScreeningRun.Report, figures: [ResearchFigure], measured: [ResearchDatasetRef]) -> ResearchScreening {
+    func published(_ report: ScreeningReport, figures: [ResearchFigure], measured: [ResearchDatasetRef]) -> ResearchScreening {
         var screening = ResearchScreening(
             task: task.label, question: task.question, conditions: report.conditions, comparedWithin: report.comparedWithin, rounds: rounds.map(\.shown),
             matches: report.matches.map { match in

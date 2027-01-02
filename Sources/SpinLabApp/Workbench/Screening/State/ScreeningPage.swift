@@ -3,7 +3,7 @@ import Foundation
 /// A screening run as one page to read: the question, the matches with their numbers and figures, and every other Sample with
 /// the reason. It shows what the report holds and decides nothing. A figure is described in words, so that copied text holds no long id.
 enum ScreeningPage {
-    static func html(_ report: ScreeningRun.Report) -> String {
+    static func html(_ report: ScreeningReport) -> String {
         """
         <!DOCTYPE html>
         <html lang="en"><head><meta charset="utf-8"><title>\(safe(report.id))</title><style>

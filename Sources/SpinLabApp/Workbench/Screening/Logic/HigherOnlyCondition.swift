@@ -1,5 +1,4 @@
 import Foundation
-import SpinLabCore
 
 /// `higheronly(2w, 3w)`: whether R_AHE of 2ω or 3ω depends on the angle while that of 1ω does not, judged on usable loops only.
 ///
@@ -34,7 +33,7 @@ struct HigherOnlyCondition: ScreeningCondition {
         let split = arguments.firstIndex { !"wω".contains($0.last ?? " ") } ?? arguments.count
         harmonics = try arguments[..<split].map { try ScreeningConditions.harmonic($0, in: name) }
         let limits = arguments[split...].map { $0.hasSuffix("%") ? Double($0.dropLast()) : nil }
-        let usage = AppError.validation("\(name) takes 2w, 3w or both, then no limit or all three, for example \(name)(2w, 3w, 30%, 10%, 8)")
+        let usage = ScreeningRefusal("\(name) takes 2w, 3w or both, then no limit or all three, for example \(name)(2w, 3w, 30%, 10%, 8)")
         guard !harmonics.isEmpty, !harmonics.contains(1), Set(harmonics).count == harmonics.count else { throw usage }
         guard !limits.isEmpty else { return }
         guard limits.count == 3, let varies = limits[0], let flat = limits[1], let ratio = Double(arguments[split + 2]),

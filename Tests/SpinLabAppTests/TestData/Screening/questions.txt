@@ -1,0 +1,46 @@
+flat(1w) | cases: 17 cannotJudge, 12 no, 59 yes | dd6300e3196ae03b99ae918ae94230c4
+flat(1w) | mixed: 217 cannotJudge, 45 no, 138 yes | 1090ffc3659a440e8ea3ac057852e3b2
+flat(1w, 5%, WA) | cases: 16 cannotJudge, 15 no, 57 yes | 031656c46fd9a9a180295e65d4352e7e
+flat(1w, 5%, WA) | mixed: 276 cannotJudge, 74 no, 50 yes | 4af35936a27d2d7c83ebf73b5f482ff8
+flat(3w, 200%) | cases: 19 cannotJudge, 69 yes | 3fa2e4e75cd68d55dce58e32e72e337c
+flat(3w, 200%) | mixed: 147 cannotJudge, 253 yes | 354452c0a4e60d5ebf8ed5f8b1e12b60
+varies(1w) | cases: 18 cannotJudge, 59 no, 11 yes | c4f25a2f1f9315f6cd11a5f93e2e93f2
+varies(1w) | mixed: 255 cannotJudge, 74 no, 71 yes | 48ed27d95b03807e7a41a366d2de4a14
+varies(2w) | cases: 85 cannotJudge, 1 no, 2 yes | a23926c556825f8a3e0dbf8e2dad300b
+varies(2w) | mixed: 241 cannotJudge, 79 no, 80 yes | 5b89f7b1b8f9645e07a0ae8a407ef06a
+varies(3w) | cases: 22 cannotJudge, 4 no, 62 yes | 4bd0d087a604ed71cfe095b32717d992
+varies(3w) | mixed: 228 cannotJudge, 85 no, 87 yes | 23a9601e96c7f3daffcd65569e47c793
+varies(3w, 30%, WA) | cases: 19 cannotJudge, 5 no, 64 yes | 990b37025979445c72bca46983035a4e
+varies(3w, 30%, WA) | mixed: 230 cannotJudge, 87 no, 83 yes | 858f9493569b53410bc204cb4558c8cc
+above(1w, 3) | cases: 7 cannotJudge, 17 no, 64 yes | 8c082fa1f884b27ac306706792743a31
+above(1w, 3) | mixed: 166 cannotJudge, 169 no, 65 yes | d09cb98fa8a498de809edd70d78d01a5
+above(3w, 1, WA) | cases: 7 cannotJudge, 1 no, 80 yes | 3ee2423ec034d4c33d1863ebbbe83610
+above(3w, 1, WA) | mixed: 99 cannotJudge, 105 no, 196 yes | 3bf1d28a526fa8cba26ba97f32e51c30
+below(1w, 3) | cases: 9 cannotJudge, 60 no, 19 yes | 660eabc5ec58b97fcfd79811900bed90
+below(1w, 3) | mixed: 26 cannotJudge, 374 yes | 98022433c66878cdcb221ae170f97ef5
+below(2ω, 0.5) | cases: 85 cannotJudge, 1 no, 2 yes | 7b9f3b1285c9faea912ab85849b51288
+below(2ω, 0.5) | mixed: 115 cannotJudge, 92 no, 193 yes | 324d808dda8348d2860dcafb3b34288b
+higheronly(2w, 3w) | cases: 11 cannotJudge, 37 no, 40 yes | 4985e661ff6c4968d588f77660ed7844
+higheronly(2w, 3w) | mixed: 102 cannotJudge, 270 no, 28 yes | 87a5ac517fef7b362c175668e1c039f4
+higheronly(3w) | cases: 12 cannotJudge, 37 no, 39 yes | 4cd938e88b7c83a1030471cbf60d39d9
+higheronly(3w) | mixed: 133 cannotJudge, 251 no, 16 yes | 36409b55732acf56c0e1ca61dfb2f8fd
+higheronly(3w, 40%, 5%, 10) | cases: 12 cannotJudge, 42 no, 34 yes | 0f0053fc67aaed91ede3f0410bf2c121
+higheronly(3w, 40%, 5%, 10) | mixed: 128 cannotJudge, 269 no, 3 yes | e099e4b5bf4cb9515ef01423d80d2eca
+higheronly(3w, 30%, 10%, 200) | cases: 7 cannotJudge, 81 no | 3406ea1eeb6bd4e782710e3f796df1cd
+higheronly(3w, 30%, 10%, 200) | mixed: 101 cannotJudge, 298 no, 1 yes | f265af1308ec5889e2fef268718bf9d1
+scorehigher(2w, 3w) | cases: 14 cannotJudge, 17 no, 57 yes | 1a25042970ca0437b7916a319941d2dc
+scorehigher(2w, 3w) | mixed: 77 cannotJudge, 206 no, 117 yes | 6d98e76eaa9112cef98295a89e04df2a
+scorehigher(3w, bottleneck, 80) | cases: 15 cannotJudge, 31 no, 42 yes | ccd3591932278d76ff0930e7aa39ec19
+scorehigher(3w, bottleneck, 80) | mixed: 118 cannotJudge, 256 no, 26 yes | 25e35c976eabdcbdd5389784105085bf
+scorehigher(2w) or scorehigher(3w) | cases: 27 cannotJudge, 4 no, 57 yes | 195b766162435c16f4f417226e81f4a8
+scorehigher(2w) or scorehigher(3w) | mixed: 136 cannotJudge, 147 no, 117 yes | 978648fdc3a2f74e691f346784c3a5c3
+flat(1w) and (varies(2w) or varies(3w)) | cases: 30 cannotJudge, 12 no, 46 yes | 567ccce94a77e5f3481d9a37c4dc20be
+flat(1w) and (varies(2w) or varies(3w)) | mixed: 290 cannotJudge, 69 no, 41 yes | 9a2a6c023cd4a24741eb08c2bcc9e215
+not varies(3w) | cases: 21 cannotJudge, 60 no, 7 yes | e28b262d4c6f3b26d3dd72df49ede6d4
+not varies(3w) | mixed: 202 cannotJudge, 33 no, 165 yes | 6725d9f7b34c8935c9996d118198a222
+not higheronly(2w, 3w) and above(1w, 1) | cases: 14 cannotJudge, 39 no, 35 yes | 20b1d01dab33eafed3ec747fdb8f8646
+not higheronly(2w, 3w) and above(1w, 1) | mixed: 112 cannotJudge, 124 no, 164 yes | 9c9dafd5162e6c06882389141f9f60c9
+higheronly(3w) and scorehigher(3w, bottleneck, 60) | cases: 10 cannotJudge, 39 no, 39 yes | 6f5d45bacedb50c8df26b2490628de08
+higheronly(3w) and scorehigher(3w, bottleneck, 60) | mixed: 64 cannotJudge, 320 no, 16 yes | d424ce82a16d5ec7fc4ec4838836ab69
+(flat(1w) or below(1w, 0.5)) and not (varies(2w) or varies(3w, 50%)) | cases: 32 cannotJudge, 56 no | 7c73c4a86d81e1c524ad5e7c2cba9e88
+(flat(1w) or below(1w, 0.5)) and not (varies(2w) or varies(3w, 50%)) | mixed: 295 cannotJudge, 63 no, 42 yes | 2bd5bfad59c69d6c2bfcfd4cd7cd772d

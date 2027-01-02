@@ -58,7 +58,7 @@ struct ScreeningSummary: Codable, Sendable {
     var page: String?
     var repeatWith: String?
 
-    init(_ report: ScreeningRun.Report, page: URL) {
+    init(_ report: ScreeningReport, page: URL) {
         let folder = page.deletingLastPathComponent()
         run = report.id
         state = report.state
