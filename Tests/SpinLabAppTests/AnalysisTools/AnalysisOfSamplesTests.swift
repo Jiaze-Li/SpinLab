@@ -78,18 +78,17 @@ struct AnalysisOfSamplesTests {
     func oneCurve() throws {
         let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
         typealias T = ThreeOmegaReadOnlyAnalysisTests
-        /// One device over temperature; 1ω falls with it, as heating needs. No frequency: the file does not record it.
-        func measure(_ device: String, _ kelvin: [Int], salt: Int, frequency: (Int) -> Double?, current: (Int) -> Double = { _ in 2 }) throws {
+        /// One device over temperature; 1ω falls with it, as heating needs. A frequency that is no number was not recorded.
+        func measure(_ device: String, _ kelvin: [Int], salt: Int, frequency: @escaping (Int) -> Double, current: (Int) -> Double = { _ in 2 }) throws {
             for (index, temperature) in kelvin.enumerated() {
                 let csv = T.csv(salt: salt + index, temperature: "\(temperature)", current: current(index), scale: 1 - Double(temperature) / 200)
-                let known = frequency(index).map { value in ThreeOmegaAnalysisFactsTests.edit(csv, set: ["6221_frequency_hz": { _ in value }]) }
-                _ = try lab.world.add(device, known ?? ThreeOmegaAnalysisFactsTests.edit(csv, without: ["6221_frequency_hz"]), temperature: "\(temperature)")
+                _ = try lab.world.add(device, ThreeOmegaAnalysisFactsTests.edit(csv, set: ["6221_frequency_hz": { _ in frequency(index) }]), temperature: "\(temperature)")
             }
         }
         let seven = Array(stride(from: 10, through: 130, by: 20))
         try measure("0deg", seven, salt: 1, frequency: { $0 % 2 == 0 ? 317.27 : 317.3 }, current: { $0 % 3 == 0 ? 2 : 2.01 })
         try measure("0deg", [10, 30, 50], salt: 20, frequency: { _ in 417 })
-        try measure("0deg", [10, 30, 50, 70], salt: 30, frequency: { _ in nil })
+        try measure("0deg", [10, 30, 50, 70], salt: 30, frequency: { _ in .nan })
         try measure("0deg", [10, 30, 50], salt: 40, frequency: { _ in 317.3 }, current: { _ in 1 })
         // Always the same frequency, but measured beside a device with another one at some temperatures only.
         try measure("30deg", seven, salt: 50, frequency: { _ in 317.3 })
