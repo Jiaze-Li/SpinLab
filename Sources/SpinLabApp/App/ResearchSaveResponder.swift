@@ -9,6 +9,7 @@ enum ResearchSaveResponder {
     static func start(publishing publishStore: PublishFeatureStore) -> Task<Void, Never> {
         Task.detached(priority: .utility) {
             await ResearchTopicSaveQueue.runLoop(
+                // Results of the analysis tools come from SpinLab's own data folder, where the command line keeps them too; only tests name another.
                 filling: ThreeOmegaResearchEvidence.Filling(),
                 shouldKeepLocal: { draft, libraryRoot in
                     PublishFeatureStore.shouldKeepResearchSaveLocal(
