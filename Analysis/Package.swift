@@ -2,7 +2,7 @@
 // Made by analysis.py from the folders in Tools. Do not edit: change analysis.py.
 import PackageDescription
 
-let analyses = ["Symmetry"]
+let analyses = ["Heating", "Symmetry"]
 let strict: [SwiftSetting] = [.enableUpcomingFeature("MemberImportVisibility")]
 
 // Nothing of SpinLab is here, and an analysis sees the framework and nothing else.
