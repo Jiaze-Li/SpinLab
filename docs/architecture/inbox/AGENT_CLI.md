@@ -25,6 +25,9 @@ SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,�
 SpinLab --inbox-agent raw-plots list [--sample <uid,…>] [--library <folder>] [--out <plots.json>]
 SpinLab --inbox-agent raw-plots table [--sample <uid,…>] [--library <folder>] [--out <loops.csv>]
 SpinLab --inbox-agent raw-plots mr-stack --sample <uid> --out <folder> [--device <name>] [--library <folder>]
+SpinLab --inbox-agent library query [--sample <name, uid or batch,…>] [--workflow <id>] [--library <folder>] [--out <file.json>]
+SpinLab --inbox-agent library export-table --dataset <id> --out <folder> [--library <folder>]
+SpinLab --inbox-agent library raw-file --source <id> --out <file> [--library <folder>]
 SpinLab --inbox-agent relay on --watch <folder> --library <folder> | off --library <folder> | status | run --folder <name> --library <folder> [--answers <answers.json>], each with [--out <file>]
 SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> --library <folder> | remove --prefix <PN> --library <folder>
 SpinLab --inbox-agent analyze list [--sample <name, uid or batch,…>] [--temperature <K>] [--harmonic <n>] [--topic <id>] \
@@ -458,6 +461,16 @@ A failure names its step and keeps what is already safe. The same command run ag
 - Nothing is written unless every Batch passes. Without a Rules Book the command stops. A Batch is refused when it is already in the Library, when a substrate, Lab or material is not in the Rules Book, when a field does not belong to the Growth Type, or when a value cannot be read. The New Sample window adds Samples to an existing Batch; this command does not.
 - The Sample and Growth identities come from `submissionID`. Running the same plan again writes nothing (`alreadyCreated`), and completes a Batch that an interrupted run left without its Growth.
 - `state` is `checked` or `created` (exit 0), `partial` (exit 1: a write failed, that Batch was taken back and the ones after it were not touched) or `refused` (exit 3, nothing written).
+
+## Read-only Library access (`library`)
+
+Three general read-only commands give agents full read access to a V2 Library through SpinLab's existing readers, without adding physics-specific endpoints (#1012 Stage 1):
+
+- **`library query`** (`spinlab.library-query/v1`): lists active (non-trashed) Samples (including Samples with no measurements), standardized Datasets, Source-only entries, `conflicts`, and `decodeIssues`. Filter with `--sample <name, uid or batch,…>` and confirmed `--workflow <id>`. Every metadata and condition field carries its value, `origin`, and `note`; unrecorded fields stay `null` with `note: "未记录"`.
+- **`library export-table --dataset <id> --out <folder>`** (`spinlab.library-export-table/v1`): decodes a `measurement_table_v1` Dataset through `VersionedMeasurementTableCodec` (both codec v2 mapped and codec v1 legacy unmapped) and writes every row and column without truncation to `<out>/table.csv` (via `CSVText.table`) plus `<out>/metadata.json` containing `tableSHA256`, `datasetSHA256`, `sourceSHA256`, `revision`, `workflow`, `measuredAt`, `conditions`, `mappingProvenance`, `diagnostics`, `conflicts`, and per-column descriptions (`csvColumnName`, `rawHeader`, `physicalQuantity`, `unit`, `sourceUnit`, `harmonic`, `component`, `amplitudeBasis`, `valueOrigin`, `role`, `channelSlot`, `meaningConfirmed`, `meaningNote`).
+- **`library raw-file --source <id> --out <file>`** (`spinlab.library-raw-file/v1`): copies any stored Source's original bytes regardless of file type or standardization state, verifies SHA-256 against the asset record before writing and against the output file after writing, and writes nothing if verification fails.
+- **Conflict reporting**: when active Sources of the same Sample share the same file name and have different SHA-256 digests, all three actions report the group instead of picking one (`conflict` when `measuredAt` matches, or `possibleConflictUnknownTime` with `"可能冲突，时间未知"` when `measuredAt` is missing).
+- All three actions take no write lease, refuse `--out` inside the Library (and `export-table` refuses `--out` containing the Library), and check every argument with `StrictArguments`.
 
 ## Limits
 
