@@ -138,6 +138,7 @@
     if (!p) return null;
     const v = harmonic === 2 ? p.correlation : p.deltaVolts;
     if (!Number.isFinite(v) || (harmonic === 2 && Math.abs(v) > 1)) return null;
+    if (harmonic === 3 && (!Number.isFinite(row.current) || row.current <= 0)) return null;
     // Resistance difference in Ω (R_xy = V / I); ranking scales all finite values together.
     return harmonic === 3 ? v / row.current : v;
   }
@@ -255,8 +256,11 @@
     si.addEventListener("toggle", () => { if (si.open) fill(); });
     const render = () => {
       const second = harmonic === 2, metric = e => result(e, sort, harmonic);
-      const entries = [...model.series].sort((a, b) => (Number.isFinite(metric(a)) ? metric(a) : Infinity) -
-        (Number.isFinite(metric(b)) ? metric(b) : Infinity) || model.names.get(a.sample).localeCompare(model.names.get(b.sample)));
+      const multiCurrent = new Set(model.series.map(e => e.current.toPrecision(2))).size > 1;
+      const entries = [...model.series].sort((a, b) =>
+        (!second && multiCurrent ? a.current - b.current : 0) ||
+        (Number.isFinite(metric(a)) ? metric(a) : Infinity) - (Number.isFinite(metric(b)) ? metric(b) : Infinity) ||
+        model.names.get(a.sample).localeCompare(model.names.get(b.sample)));
       const maxOhms = second ? 1 : entries.reduce((m, e) => model.temps.reduce((n, t) => Math.max(n, Math.abs(result(e, t, harmonic) || 0)), m), 0);
       const unitInfo = second ? { factor: 1, unit: "" } : CF.formatSignalUnit(maxOhms, "Ω");
       const max = second ? 1 : maxOhms * unitInfo.factor;
@@ -271,13 +275,14 @@
         <div class="hr-head"><h3>${second ? "2ω Y correlation" : "Δ3ω X"}</h3><div>${[3, 2].map(h =>
           `<button data-metric="${h}" aria-pressed="${h === harmonic}">${channels[h][0]}</button>`).join("")}</div></div>
         <p>${second ? "Loop correlation (r) vs 0°" : `Device − 0° · Zero-field window (${unitInfo.unit})`}</p>
+        ${!second && multiCurrent ? `<p class="rs-note">Multiple currents shown — compare ΔR_xy only within the same excitation current (rows are grouped by current).</p>` : ""}
         <div class="hr-legend"><span style="--trace:var(--hr-neg)">${second ? "Opposite" : "Lower"}</span>
           <span style="--trace:var(--hr-pos)">${second ? "Aligned" : "Higher"}</span></div>
         <div class="hr-scroll"><div class="hr-table" style="--count:${model.temps.length}">
           <div class="hr-rank"><strong>Device</strong>${model.temps.map(t =>
             `<button data-sort="${t}" aria-pressed="${t === sort}">${degrees(t)} K${t === sort ? " ↑" : ""}</button>`).join("")}</div>
           ${entries.map(e => `<button class="hr-rank" data-sample="${ids.indexOf(e.sample)}" aria-pressed="${uid === e.sample}">
-            <strong>${esc(model.short.get(e.sample))} · ${esc(label(e.device))}${multi ? `<small>${units(e)}</small>` : ""}</strong>
+            <strong>${esc(model.short.get(e.sample))} · ${esc(label(e.device))}${multi || multiCurrent ? `<small>${units(e)}</small>` : ""}</strong>
             ${model.temps.map(temp => cell(result(e, temp, harmonic))).join("")}</button>`).join("")}
         </div></div><p>— Failed 1ω check · N/A No reliable comparison</p>
         <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check is an exploratory screen: ${model.limits}. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
