@@ -45,6 +45,7 @@ struct XYRotationIngestionResult: Codable, Hashable, Sendable {
 
 /// Tab identifiers for the XY Rotation workbench.
 enum XYRotationWorkbenchTab: String, CaseIterable, Hashable, Identifiable {
+    case combined
     case rxxVsPhi
     case rxyVsPhi
 
@@ -52,6 +53,7 @@ enum XYRotationWorkbenchTab: String, CaseIterable, Hashable, Identifiable {
 
     var displayName: String {
         switch self {
+        case .combined: return "Rxx + Rxy vs φ"
         case .rxxVsPhi: return "Rxx vs φ"
         case .rxyVsPhi: return "Rxy vs φ"
         }

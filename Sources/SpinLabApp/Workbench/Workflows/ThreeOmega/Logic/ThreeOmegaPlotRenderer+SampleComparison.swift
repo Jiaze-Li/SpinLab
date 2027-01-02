@@ -21,6 +21,8 @@ extension ThreeOmegaPlotRenderer {
         let xQuantity: WorkbenchPhysicalQuantity = view == .byTemperature ? .deviceAngle : .temperature
         let xUnit = displayUnits[xQuantity]
         let yUnit = displayUnits[yQuantity]
+        let isAngleView = view == .byTemperature
+        let isSingleGroup = isAngleView && result.comparableGroups.count == 1
 
         func series(label: String, id: String, points: [ThreeOmegaSampleComparison.Point], x: (ThreeOmegaSampleComparison.Point) -> Double, tag: (ThreeOmegaSampleComparison.Point) -> String) -> WorkbenchPlotSeries {
             WorkbenchPlotSeries(
@@ -30,7 +32,9 @@ extension ThreeOmegaPlotRenderer {
                 renderMode: .scatter,
                 renderModeLocked: true,
                 pointLabels: points.map(tag),
-                metadata: _seriesMetadata(tabKey: identityTab, seriesRole: "series", stableSemanticID: id)
+                metadata: _seriesMetadata(tabKey: identityTab, seriesRole: "series", stableSemanticID: id),
+                colorHex: isSingleGroup ? "#000000" : nil,
+                hollowMarkers: isAngleView
             )
         }
 
@@ -66,6 +70,21 @@ extension ThreeOmegaPlotRenderer {
         }
         guard !plotSeries.isEmpty else { return nil }
 
+        var styleParams: [String: String] = [:]
+        if isAngleView {
+            styleParams["xTickStep"] = "90"
+            styleParams["showZeroYLine"] = "true"
+            let distinctAngles = Set(
+                result.comparableGroups
+                    .flatMap(\.points)
+                    .compactMap(\.angle)
+                    .map { Int($0.rounded()) }
+            )
+            if distinctAngles.count >= 3 {
+                styleParams["polarCompanion"] = "true"
+            }
+        }
+
         return WorkbenchPlotPayload(
             workflowID: workflowID,
             workflowDisplayName: "3w",
@@ -79,7 +98,8 @@ extension ThreeOmegaPlotRenderer {
                 "device": device, "tabKey": tabKey, "harmonic": hLabel, "v3method": methodTag, "comparison": view.rawValue,
                 // A series covers many sweeps, so the files that put a point on the plot are recorded here.
                 "sourceFiles": result.plottedSourceRefs(view: view).sorted().joined(separator: "\n"),
-            ]
+            ],
+            styleParams: styleParams
         )
     }
 }

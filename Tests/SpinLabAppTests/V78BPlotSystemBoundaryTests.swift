@@ -213,7 +213,7 @@ struct V78BPlotSystemBoundaryTests {
 
         #expect(store.cachedSearchResults == hits)
         #expect(store.ingestionResult == nil)
-        #expect(store.tabs.state(for: .rxxVsPhi).xLabelOverride == "New XY label")
+        #expect(store.tabs.state(for: .combined).xLabelOverride == "New XY label")
     }
 
     @MainActor

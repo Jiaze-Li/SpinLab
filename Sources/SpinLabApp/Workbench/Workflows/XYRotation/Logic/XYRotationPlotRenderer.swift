@@ -231,6 +231,7 @@ struct XYRotationPlotRenderer {
                 yField: WorkbenchPlotDisplayVocabulary.plotLabel(for: yQuantity, displayUnit: yUnit)
             ),
             series: plan.displaySeries,
+            styleParams: ["xTickStep": "90"],
             reverseSeriesForLegend: false,
             seriesReorderable: true
         )

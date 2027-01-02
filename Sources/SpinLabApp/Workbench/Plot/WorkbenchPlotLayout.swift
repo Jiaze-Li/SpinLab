@@ -141,7 +141,7 @@ struct WorkbenchPlotLayout: Sendable {
     /// Canvas uses this instead of recomputing from default Options.
     let plotRect:       CGRect
     /// The renderer image size in pixels.
-    let rendererSize:   CGSize
+    var rendererSize:   CGSize
 
     let titleCenter:    CGPoint
     /// Whether the chart title should be drawn and hit-testable. When false, no top

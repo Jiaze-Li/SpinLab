@@ -58,7 +58,7 @@ This page says how to work. The science and the data rules live in their own doc
 
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
-| Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics draft`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `growths check`, `new-samples check`, `relay status` | nothing | no |
+| Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics draft`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `raw-plots mr-stack`, `growths check`, `new-samples check`, `relay status` | nothing | no |
 | Screening | `analyze screen`, `topics screen` | the run (`result.json`, a page and the figures of the matches) and, for a task, the list of rounds in SpinLab's own data folder, never the Library | no |
 | Screening result of a task | `topics submit --approve` | one immutable update under `records/research/` of the Library, written by SpinLab from the result it showed last | as for a research draft |
 | Analysis tools | `tool symmetry` | the result under its id (`tool-results/` of SpinLab's own data folder), and a new `--out` file; with `--sample` or `--topic` it reads the Library, never writes it | no |

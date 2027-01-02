@@ -31,7 +31,7 @@ final class XYRotationWorkspaceStore {
 
     // MARK: - Multi-tab render state (shell capability)
 
-    var tabs = TabRenderManager<XYRotationWorkbenchTab>(defaultTab: .rxxVsPhi)
+    var tabs = TabRenderManager<XYRotationWorkbenchTab>(defaultTab: .combined)
     var globalPlotDefaults: [String: String] = [:]
     var displayUnitSettings = WorkbenchDisplayUnitSettings()
 
@@ -125,6 +125,12 @@ final class XYRotationWorkspaceStore {
         guard let ingestion = ingestionResult else { return }
         let tab = tabs.activeTab
         let tabState = tabs.displayStateSnapshot(for: tab)
+
+        if tab == .combined {
+            _renderRevision &+= 1
+            _rerenderCombinedTab(ingestion: ingestion, revision: _renderRevision)
+            return
+        }
 
         guard let render = XYRotationPlotComputation.plotData(
             tab, ingestion: ingestion, settings: _computationSettings(),
@@ -220,7 +226,112 @@ final class XYRotationWorkspaceStore {
         cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
-    /// Re-renders both tabs after loadPack.
+    /// Renders the combined vertical `R_xx` + optional `R_xy` tab, keeping each panel bound to its own tab state.
+    private func _rerenderCombinedTab(ingestion: XYRotationIngestionResult, revision: UInt64) {
+        let settings = _computationSettings()
+        let rxxState = tabs.displayStateSnapshot(for: .rxxVsPhi)
+        let rxyState = tabs.displayStateSnapshot(for: .rxyVsPhi)
+        guard let combined = XYRotationPlotComputation.combinedPlotData(
+            ingestion: ingestion,
+            settings: settings,
+            rxxSeriesOrder: rxxState.seriesOrder,
+            rxxHiddenSeriesKeys: rxxState.hiddenSeriesKeys,
+            rxySeriesOrder: rxyState.seriesOrder,
+            rxyHiddenSeriesKeys: rxyState.hiddenSeriesKeys
+        ) else { return }
+        let rxxData = combined.rxx
+        let rxyData = combined.rxy
+
+        let rxxInput = tabs.buildPipelineInput(
+            payload: rxxData.displayPayload,
+            baseOptions: rxxData.baseOptions,
+            globalPlotDefaults: globalPlotDefaults,
+            extraStyleParams: _extraStyleParams,
+            for: .rxxVsPhi
+        )
+        let rxyInput: WorkbenchRenderPipeline.Input? = rxyData.map { data in
+            tabs.buildPipelineInput(
+                payload: data.displayPayload,
+                baseOptions: data.baseOptions,
+                globalPlotDefaults: globalPlotDefaults,
+                extraStyleParams: _extraStyleParams,
+                for: .rxyVsPhi
+            )
+        }
+        let displayWarnings = rxxData.warnings + (rxyData?.warnings ?? [])
+
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let topOut = try? WorkbenchRenderPipeline.render(rxxInput) else { return }
+            let botOut = rxyInput.flatMap { try? WorkbenchRenderPipeline.render($0) }
+            let topPanel = WorkbenchMultiPanelRenderer.Panel(
+                payload: topOut.displayPayload,
+                options: rxxData.baseOptions,
+                style: WorkbenchChartStyle.from(styleParams: topOut.displayPayload.styleParams),
+                layout: topOut.layout
+            )
+            let botPanel = botOut.flatMap { out in
+                rxyData.map { data in
+                    WorkbenchMultiPanelRenderer.Panel(
+                        payload: out.displayPayload,
+                        options: data.baseOptions,
+                        style: WorkbenchChartStyle.from(styleParams: out.displayPayload.styleParams),
+                        layout: out.layout
+                    )
+                }
+            }
+            guard let multi = try? WorkbenchMultiPanelRenderer.renderVertical(top: topPanel, bottom: botPanel) else { return }
+            let combinedLayout: WorkbenchPlotLayout = {
+                var copy = topOut.layout
+                copy.rendererSize = multi.totalSize
+                return copy
+            }()
+            let warnings = topOut.warnings + (botOut?.warnings ?? []) + displayWarnings
+            await MainActor.run { [weak self] in
+                guard let self, self._renderRevision == revision else { return }
+                let rxxPresentations = TabRenderManager<XYRotationWorkbenchTab>.resolvedPresentations(from: topOut)
+                self.tabs.setOutput(
+                    TabRenderOutput(
+                        imageData: multi.imageData,
+                        pdfData: multi.pdfData,
+                        layout: combinedLayout,
+                        manifestPayload: rxxData.manifestPayload,
+                        displayPayload: rxxData.displayPayload,
+                        resolvedPresentations: rxxPresentations
+                    ),
+                    for: .combined
+                )
+                self.tabs.setOutput(
+                    TabRenderOutput(
+                        imageData: topOut.imageData,
+                        pdfData: topOut.pdfData,
+                        layout: topOut.layout,
+                        manifestPayload: rxxData.manifestPayload,
+                        displayPayload: rxxData.displayPayload,
+                        resolvedPresentations: rxxPresentations
+                    ),
+                    for: .rxxVsPhi
+                )
+                if let botOut, let rxyData {
+                    self.tabs.setOutput(
+                        TabRenderOutput(
+                            imageData: botOut.imageData,
+                            pdfData: botOut.pdfData,
+                            layout: botOut.layout,
+                            manifestPayload: rxyData.manifestPayload,
+                            displayPayload: rxyData.displayPayload,
+                            resolvedPresentations: TabRenderManager<XYRotationWorkbenchTab>.resolvedPresentations(from: botOut)
+                        ),
+                        for: .rxyVsPhi
+                    )
+                }
+                for warning in warnings {
+                    self.appendWarning(source: "Render", message: warning)
+                }
+            }
+        }
+    }
+
+    /// Re-renders all tabs after loadPack.
     private func _rerenderAllTabs() {
         guard let ingestion = ingestionResult else { return }
         let settings = _computationSettings()
@@ -228,9 +339,17 @@ final class XYRotationWorkspaceStore {
         _renderRevision &+= 1
         let revision = _renderRevision
 
-        for tab in XYRotationWorkbenchTab.allCases {
+        _rerenderCombinedTab(ingestion: ingestion, revision: revision)
+
+        for tab in XYRotationWorkbenchTab.allCases where tab != .combined {
             let tabState = tabs.displayStateSnapshot(for: tab)
-            guard let render = XYRotationPlotComputation.plotData(
+            if tab == .combined {
+            _renderRevision &+= 1
+            _rerenderCombinedTab(ingestion: ingestion, revision: _renderRevision)
+            return
+        }
+
+        guard let render = XYRotationPlotComputation.plotData(
                 tab, ingestion: ingestion, settings: settings,
                 seriesOrder: tabState.seriesOrder, hiddenSeriesKeys: tabState.hiddenSeriesKeys
             ) else { continue }
@@ -398,6 +517,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
         saveMessage = nil
         // Not tabs.clearOutputs(): that also wipes the source-identity tracker preparedDisplayState
         // relies on below to detect a source change.
+        tabs.clearOutputPreservingSourceIdentity(for: .combined)
         tabs.clearOutputPreservingSourceIdentity(for: .rxxVsPhi)
         tabs.clearOutputPreservingSourceIdentity(for: .rxyVsPhi)
         _renderRevision &+= 1  // invalidate any in-flight rerenders
@@ -468,18 +588,38 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
 
             // Stage 3 (detached): pixel rendering — CPU-heavy, kept off the main actor.
             let rendered = await Task.detached(priority: .userInitiated) {
-                () -> (WorkbenchRenderPipeline.Output?, WorkbenchRenderPipeline.Output?, [String]) in
+                () -> (WorkbenchRenderPipeline.Output?, WorkbenchRenderPipeline.Output?, (imageData: Data, pdfData: Data, totalSize: CGSize)?, [String]) in
                 let rxxOutput: WorkbenchRenderPipeline.Output? = rxxInput.flatMap { try? WorkbenchRenderPipeline.render($0) }
                 let rxyOutput: WorkbenchRenderPipeline.Output? = rxyInput.flatMap { try? WorkbenchRenderPipeline.render($0) }
+                var combinedResult: (imageData: Data, pdfData: Data, totalSize: CGSize)?
+                if let rxxOutput, let rxxData {
+                    let topPanel = WorkbenchMultiPanelRenderer.Panel(
+                        payload: rxxOutput.displayPayload,
+                        options: rxxData.baseOptions,
+                        style: WorkbenchChartStyle.from(styleParams: rxxOutput.displayPayload.styleParams),
+                        layout: rxxOutput.layout
+                    )
+                    let botPanel = rxyOutput.flatMap { out in
+                        rxyData.map { d in
+                            WorkbenchMultiPanelRenderer.Panel(
+                                payload: out.displayPayload,
+                                options: d.baseOptions,
+                                style: WorkbenchChartStyle.from(styleParams: out.displayPayload.styleParams),
+                                layout: out.layout
+                            )
+                        }
+                    }
+                    combinedResult = try? WorkbenchMultiPanelRenderer.renderVertical(top: topPanel, bottom: botPanel)
+                }
                 // Deduplicate pipeline + planner warnings from both tabs
                 let pipelineWarnings = Array(Set(
                     (rxxOutput?.warnings ?? []) + (rxxData?.warnings ?? []) +
                     (rxyOutput?.warnings ?? []) + (rxyData?.warnings ?? [])
                 ))
-                return (rxxOutput, rxyOutput, pipelineWarnings)
+                return (rxxOutput, rxyOutput, combinedResult, pipelineWarnings)
             }.value
 
-            let (rxxOutput, rxyOutput, pipelineWarnings) = rendered
+            let (rxxOutput, rxyOutput, combinedResult, pipelineWarnings) = rendered
             guard !Task.isCancelled else { return }
 
             self.ingestionResult = result
@@ -487,6 +627,9 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             let rxyPayload = rxyData?.manifestPayload
             let rxxPresentations = rxxOutput.map { TabRenderManager<XYRotationWorkbenchTab>.resolvedPresentations(from: $0) } ?? []
             let rxyPresentations = rxyOutput.map { TabRenderManager<XYRotationWorkbenchTab>.resolvedPresentations(from: $0) } ?? []
+            var combinedLayout = rxxOutput?.layout
+            if let totalSize = combinedResult?.totalSize { combinedLayout?.rendererSize = totalSize }
+            self.tabs.setOutput(TabRenderOutput(imageData: combinedResult?.imageData, pdfData: combinedResult?.pdfData, layout: combinedLayout, manifestPayload: rxxPayload, displayPayload: rxxData?.displayPayload, resolvedPresentations: rxxPresentations), for: .combined, policy: .clearDisplayOverridesIfSourceChanged)
             self.tabs.setOutput(TabRenderOutput(imageData: rxxOutput?.imageData, pdfData: rxxOutput?.pdfData, layout: rxxOutput?.layout, manifestPayload: rxxPayload, displayPayload: rxxData?.displayPayload, resolvedPresentations: rxxPresentations), for: .rxxVsPhi, policy: .clearDisplayOverridesIfSourceChanged)
             self.tabs.setOutput(TabRenderOutput(imageData: rxyOutput?.imageData, pdfData: rxyOutput?.pdfData, layout: rxyOutput?.layout, manifestPayload: rxyPayload, displayPayload: rxyData?.displayPayload, resolvedPresentations: rxyPresentations), for: .rxyVsPhi, policy: .clearDisplayOverridesIfSourceChanged)
 

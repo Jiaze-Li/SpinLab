@@ -30,6 +30,17 @@ struct RawPlotStore {
         return decoded
     }
 
+    /// The stored curve points for a record; nil when missing, unexpected schema, or identity disagrees with its path.
+    func curves(sampleUID: String, sourceID: String) throws -> RawPlotCurves? {
+        let url = curvesURL(sampleUID, sourceID)
+        guard fileManager.fileExists(atPath: url.path) else { return nil }
+        let data = try Data(contentsOf: url)
+        guard try JSONDecoder().decode(Schema.self, from: data).schema == RawPlotCurves.schemaName else { return nil }
+        let decoded = try JSONDecoder().decode(RawPlotCurves.self, from: data)
+        guard decoded.sampleUID == sampleUID, decoded.sourceID == sourceID else { return nil }
+        return decoded
+    }
+
     func hasRecord(sampleUID: String, sourceID: String) -> Bool {
         guard let decoded = try? record(sampleUID: sampleUID, sourceID: sourceID) else { return false }
         return (decoded.failedDatasets ?? []).isEmpty

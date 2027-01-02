@@ -31,8 +31,11 @@ The retained readings must still cover a full turn. The sweep measures stage pos
 
 ## Plot
 
-`XYRotationPlotComputation` / `XYRotationPlotRenderer`, Cartesian XY path, two tabs:
-`Rxx vs φ` and `Rxy vs φ` (x `φ (deg)` fixed 0–360, y `Rxx`/`Rxy` in Ω). The Rxy tab has no
+`XYRotationPlotComputation` / `XYRotationPlotRenderer`, Cartesian XY path, three tabs:
+`Rxx + Rxy vs φ` (default combined vertical dual-panel figure rendered via
+`WorkbenchMultiPanelRenderer.renderVertical` with shared `φ (deg)` 0–360°, 90° tick axis;
+the `Rxy` panel is omitted when no sweep has `Rxy`), plus `Rxx vs φ` and `Rxy vs φ`
+(x `φ (deg)` fixed 0–360 with `xTickStep = 90`, y `Rxx`/`Rxy` in Ω). The Rxy tab has no
 payload when no sweep has Rxy.
 
 Per sweep, in order: optional linear detrend (subtract the straight line through the first and
