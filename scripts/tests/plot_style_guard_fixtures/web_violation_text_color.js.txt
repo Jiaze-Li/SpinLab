@@ -1,0 +1,4 @@
+// Violation: non-pure-black/white text color inside combined-figures.js.
+function badLabel() {
+  return `<text x="10" y="10" fill="currentColor">μ₀H (T)</text>`;
+}

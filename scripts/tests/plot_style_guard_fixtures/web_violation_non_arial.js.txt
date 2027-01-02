@@ -1,0 +1,2 @@
+// Violation: non-Arial font family inside combined-figures.js.
+const FONT = "Helvetica, sans-serif";
