@@ -82,6 +82,9 @@ class GuardTests(unittest.TestCase):
         folder = f"{APP}/Core/"
         self.rules["closed_folders"] = [{"folder": folder, "instead": "Make it in Analysis/.", "files": {"Log.swift": 1}}]
         self.assert_passes()
+        self.rules["closed_folders"] *= 2
+        self.assert_fails("names " + folder + " twice")
+        self.rules["closed_folders"].pop()
         self.write(folder + "Seebeck.swift", "struct Seebeck {}\n")
         self.assert_fails("takes no new file. Make it in Analysis/.")
         (self.root / folder / "Seebeck.swift").unlink()

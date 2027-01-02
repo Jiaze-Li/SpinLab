@@ -388,6 +388,8 @@ def write_layer_baseline(root, keep):
 
 def check_closed_folders(root, rules, files, errors):
     """A folder that takes no new file: every file in it is listed, and one listed with a number of lines may only shrink."""
+    folders = [closed["folder"] for closed in rules.get("closed_folders", [])]
+    errors += [f"{RULES}: closed_folders names {folder} twice." for folder in sorted(set(folders)) if folders.count(folder) > 1]
     for closed in rules.get("closed_folders", []):
         folder, listed = closed["folder"], closed["files"]
         found = {path[len(folder):]: path for path in files if path.startswith(folder)}
