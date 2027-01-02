@@ -11,6 +11,8 @@ struct ResearchToolResult: Codable, Equatable, Sendable {
     var title: String?
     var toolVersion: Int
     var sampleUID: String
+    /// All of them, when the result is about several Samples.
+    var sampleUIDs: [String]?
     var sample: String?
     var quantity: String
     var method: String

@@ -3,8 +3,13 @@ import CryptoKit
 import Foundation
 import SpinLabCore
 
+/// What is kept under an id.
+protocol KeptToolResult: Codable {
+    var id: String { get }
+}
+
 /// What an analysis answered, as SpinLab keeps and cites it.
-struct AnalysisToolResult: Codable, Equatable, Sendable {
+struct AnalysisToolResult: KeptToolResult, Equatable, Sendable {
     /// Made from everything the answer depends on: the table, the analysis and its version.
     var id: String
     var report: AnalysisReport
@@ -27,19 +32,21 @@ struct AnalysisToolResults {
 
     private func file(_ id: String) -> URL { folder.appending(path: "\(id).json") }
 
-    func keep(_ results: [AnalysisToolResult]) throws {
+    func keep(_ results: [some KeptToolResult]) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for result in results { try ScreeningRun.encode(result).write(to: file(result.id), options: .atomic) }
     }
 
+    func load(_ id: String) throws -> AnalysisToolResult { try kept(id) }
+
     /// An id nobody kept is an error, not an empty answer.
-    func load(_ id: String) throws -> AnalysisToolResult {
+    func kept<Kept: KeptToolResult>(_ id: String) throws -> Kept {
         guard id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }), FileManager.default.fileExists(atPath: file(id).path) else {
             throw AppError.validation("There is no tool result \(id) on this Mac: a result is kept only where it was calculated. Calculate it again with the tool (tool <name> --sample <name>); the same values give the same id in the same version of SpinLab. What has no result id was not calculated by SpinLab")
         }
         let data = try Data(contentsOf: file(id))
-        let result: AnalysisToolResult
-        do { result = try JSONDecoder().decode(AnalysisToolResult.self, from: data) } catch is DecodingError {
+        let result: Kept
+        do { result = try JSONDecoder().decode(Kept.self, from: data) } catch is DecodingError {
             throw AppError.validation("Tool result \(id) was kept by another version of SpinLab, which wrote other fields. Calculate it again with the tool and use the new id")
         }
         guard result.id == id else { throw AppError.validation("The file of tool result \(id) holds another one, \(result.id)") }

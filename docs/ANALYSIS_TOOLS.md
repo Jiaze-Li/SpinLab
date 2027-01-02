@@ -38,6 +38,14 @@ The first part is the answer of the analysis and nothing else. The second is you
 - a mirror plane because one fold order has mirror axes;
 - that a suspect is a bad measurement: it is suspected until it is repeated or the same device shows it in another temperature or harmonic.
 
+## Compare
+
+**For Samples or a topic:** `SpinLab --inbox-agent analyze compare --sample <name, uid or batch,…> | --topic <id> --by <variable>` (e.g. `frontEnergy`, `oxygenPressure`, `temperature`), optionally with `--harmonic`, `--method HFE|WA`, `--quantity R_AHE|Hc`, `--temperature <K>`, `--device <name>`, and `--figures <folder>`. SpinLab verifies comparability (same substrate, harmonic, excitation current and frequency, and temperature when comparing a growth variable), computes deterministic group summaries, pairwise differences and trends with a stable `cmp-…` id, and lists what was excluded in `leftOut`.
+
+**For values outside the Library:** use `--in <compare.json>` or re-check a kept result with `--result <cmp-id>`. Publish a Library-backed result through `toolResults` or `topics submit --tool-result <cmp-…> --topic <id>`; SpinLab recalculates it and verifies every point against its Dataset before showing it under `SpinLab Computed` in the Research `Analyses` tab.
+
+It is the one calculation that is not in `Analysis/` yet ([#1175](https://github.com/Jiaze-Li/SpinLab/issues/1175)): it has its own input and command, and the same way out as every analysis.
+
 ## Adding a Tool
 
 An analysis is a folder in `Analysis/Tools/`, made by `python3 Analysis/analysis.py new <Name>`; [Analysis/README.md](../Analysis/README.md) says what goes in. `Analysis/` is a package of its own that knows nothing of SpinLab: the compiler keeps SpinLab and every other analysis out of a calculation, and `Analysis/analysis.py` checks the rest in every pull request and runs each analysis without SpinLab and without the others.

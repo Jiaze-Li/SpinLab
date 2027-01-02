@@ -188,7 +188,7 @@ is: 1ω and 3ω are the same at θ and θ+180°, 2ω changes its sign. An angle 
 part, and one of 2ω has only odd ones. The condition is one state of the film in both measurements: the field and the
 magnetization do not turn with the device (out of plane, or fixed to the film), and the polarity of the current is the one the
 angle stands for. Two devices half a turn apart then measure one direction, so a difference between them is a difference of
-the devices, the wiring or the mounting. `SymmetryValues` holds the rule in code.
+the devices, the wiring or the mounting. The symmetry analysis (`Analysis/Tools/Symmetry`) holds the rule in code.
 
 **What a measurement can tell apart.** Name the competing explanations before proposing one, and say for each outcome
 which of them it removes.

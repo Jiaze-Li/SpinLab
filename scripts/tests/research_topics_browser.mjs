@@ -414,7 +414,7 @@ try {
       spinlabBadges: document.querySelectorAll('[data-panel="analyses"] .rs-prov-spinlab').length,
     })`);
     assert.deepEqual(analysesView.activePanel, ['analyses']);
-    assert.deepEqual(analysesView.filters, ['All', 'Screening', 'Symmetry', 'Compare', 'History']);
+    assert.deepEqual(analysesView.filters, ['All', 'Screening', 'Compare', 'Symmetry', 'History']);
     assert.equal(analysesView.historyOpen, false, 'History & corrections starts collapsed');
     assert.match(analysesView.historySummary, /History & corrections/);
     assert.ok(analysesView.aiBadges >= 1, 'History updates carry AI Analysis badge');
@@ -423,6 +423,9 @@ try {
     assert.deepEqual([symmetry.hidden, symmetry.ids], [false, ['sym-1a2b3c4d']], 'a published symmetry result stands in its section');
     assert.equal(await run(`document.querySelectorAll('[id^="tool-"]').length`), 0, 'only the page of an update has anchors for results');
     assert.match(symmetry.text, /SpinLab Computed[\s\S]*sym-1a2b3c4d[\s\S]*结论：3 重/);
+    const compare = await run(`(() => { const x = document.querySelector('[data-section="tool-compare"]'); return { hidden: x.hidden, text: x.innerText, ids: [...x.querySelectorAll('.rs-tool')].map((r) => r.dataset.tool) }; })()`);
+    assert.deepEqual([compare.hidden, compare.ids], [false, ['cmp-1a2b3c4d']], 'a published compare result stands in its section');
+    assert.match(compare.text, /SpinLab Computed[\s\S]*cmp-1a2b3c4d[\s\S]*frontEnergy/);
     await run(`document.querySelector('#rs-analysis-filters [data-filter="history"]').click()`);
     assert.equal(await run(`document.querySelector('.rs-history-disclosure')?.open`), true, 'History filter opens History disclosure');
     await quality('topic home analyses');
@@ -524,14 +527,17 @@ try {
     assert.equal(upd.claims, 4);
     // SpinLab's calculation and the agent's text are marked apart, and each mark says whose it is.
     const origin = await run(`({ calculated: [...document.querySelectorAll('[data-section="tool-symmetry"]')].map((x) => x.innerText),
+      compare: [...document.querySelectorAll('[data-section="tool-compare"]')].map((x) => x.innerText),
       ai: [...document.querySelectorAll('[data-provenance="ai"]')].map((x) => x.parentElement.textContent), values: document.querySelectorAll('.rs-tool tbody tr').length,
       mixed: document.querySelectorAll('.rs-tool [data-provenance="ai"], .rs-claim [data-provenance="spinlab"]').length })`);
     assert.equal(origin.calculated.length, 1);
     assert.match(origin.calculated[0], /SpinLab Computed[\s\S]*sym-1a2b3c4d[\s\S]*R_AHE HFE · harmonic 3 · temperature 30 K[\s\S]*结论：3 重/);
+    assert.equal(origin.compare.length, 1);
+    assert.match(origin.compare[0], /SpinLab Computed[\s\S]*cmp-1a2b3c4d[\s\S]*PN11-a[\s\S]*PN12-a[\s\S]*R_AHE HFE · by frontEnergy/);
     assert.ok(origin.ai.length === 2 && origin.ai.every((x) => /AI Analysis \S.* · 2026-12-12/.test(x)), JSON.stringify(origin.ai));
-    assert.deepEqual([origin.values, origin.mixed], [12, 0]);
+    assert.deepEqual([origin.values, origin.mixed], [14, 0]);
     assert.match(await run(`document.querySelector('#claim-c1 a[href$="#tool-sym-1a2b3c4d"]')?.closest('li').textContent ?? ''`), /SpinLab sym-1a2b3c4d 结论：3 重/, 'a claim cites the result');
-    assert.deepEqual(await run(`[...document.querySelectorAll('[id^="tool-"], [id="symmetry-h"]')].map((x) => x.id)`), ['symmetry-h', 'tool-sym-1a2b3c4d'], 'one anchor for each result');
+    assert.deepEqual(await run(`[...document.querySelectorAll('[id^="tool-"], [id="symmetry-h"], [id="compare-h"]')].map((x) => x.id)`), ['compare-h', 'tool-cmp-1a2b3c4d', 'symmetry-h', 'tool-sym-1a2b3c4d'], 'one anchor for each result');
     await shot('3a-calculated');
     assert.equal(await run(`document.querySelectorAll('.rs-claim details.rs-scope:not([open])').length`), 4, 'conditions are secondary');
     assert.equal(await run(`document.querySelector('.rs-coverage').open`), false);

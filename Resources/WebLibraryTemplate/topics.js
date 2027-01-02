@@ -155,16 +155,11 @@
         <button type="button" class="rs-filter-pill is-active" data-filter="all">All</button>
         <button type="button" class="rs-filter-pill" data-filter="screening">Screening</button>
         ${R.toolFilters(all.updates)}
-        <button type="button" class="rs-filter-pill" data-filter="compare">Compare</button>
         <button type="button" class="rs-filter-pill" data-filter="history">History</button>
       </div>
       <div class="rs-analysis-list">
         ${R.screeningSection(all)}
         ${R.toolSections(ctx, all.updates)}
-        <section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare" data-empty="true" hidden>
-          <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="cmp-h">Compare</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Comparison Tool</span></div>
-          <p class="rs-empty">No comparison analyses published for this topic yet.</p>
-        </section>
         ${historySection}
       </div>
     </div>`;

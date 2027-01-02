@@ -55,6 +55,20 @@ def tool_result(n: int, temp: int) -> dict:
             "datasets": [{"id": uid, "revision": 1} for uid in ids]}
 
 
+def compare_tool_result(n1: int, n2: int, temp: int) -> dict:
+    """A result of `analyze compare` as SpinLab stores it, comparing two Samples across frontEnergy."""
+    samples = [sample(n1), sample(n2)]
+    ids = [f"dst_pn{n:02d}_h3_{temp}k_0" for n in (n1, n2)]
+    rows = [f"{x},{s['name']},{y},0deg,{temp}.0,{uid}" for x, s, y, uid in zip((1.5, 2.5), samples, (0.002, 0.0032), ids)]
+    return {"id": "cmp-1a2b3c4d", "tool": "compare", "title": "对比", "toolVersion": 1, "sampleUID": samples[0]["uid"], "sampleUIDs": [s["uid"] for s in samples],
+            "sample": ", ".join(s["name"] for s in samples), "quantity": "R_AHE", "method": "HFE",
+            "conditions": ["by frontEnergy", "STO(111)", "harmonic 3", f"temperature {temp} K", "current 0.002 A", "frequency 17 Hz"], "state": "compared",
+            "summary": ["R_AHE(3ω) HFE vs frontEnergy (mJ): increasing across 2 groups (span Δ = 0.0012 Ω, slope = 0.0012 Ω/mJ).",
+                        "Groups: 1.5 mJ: 0.002 Ω (n=1); 2.5 mJ: 0.0032 Ω (n=1)."],
+            "table": "\n".join(["frontEnergy_mJ,sample,R_AHE_Ω,device,temperature_K,source", *rows]),
+            "datasets": [{"id": uid, "revision": 1} for uid in ids]}
+
+
 def digest(payload: dict) -> str:
     body = json.dumps({k: v for k, v in payload.items() if k != "contentDigest"}, sort_keys=True)
     return "sha256:" + hashlib.sha256(body.encode()).hexdigest()[:24]
@@ -290,7 +304,7 @@ def build(out: Path, images: bool = True) -> None:
             limits=["Rescaling assumes linear response up to 4 mA, which is untested."], evidence=[e7])
     b.claim("c4", "PN15 may reverse the sign of its third-harmonic loop at 60 K.", "uncertain", "new", "PN15 only.",
             limits=["One Sample, one loop."], evidence=[b.evidence(15, 3, 60, "loop", None, "Ω", figures=["fig_a2_15_60k_h3_processed"])])
-    b.u["toolResults"] = [tool_result(11, 30)]
+    b.u["toolResults"] = [tool_result(11, 30), compare_tool_result(11, 12, 30)]
     b.u["claims"][0]["evidence"].append("sym-1a2b3c4d")
     b.ref("known", UPD_A2, "c1")
     b.ref("known", UPD_A2, "c3")

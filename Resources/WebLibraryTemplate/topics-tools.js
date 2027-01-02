@@ -3,7 +3,7 @@
 // tool that SpinLab calculated again and checked against the Datasets when it saved them. "AI Analysis" stands over everything
 // the agent wrote, with its name and the date; that text may interpret, cite or disagree.
 //
-// What it can use, the same for every analysis. `update.data.toolResults[]`: id, tool, title, toolVersion, sampleUID, sample, quantity, method,
+// What it can use, the same for every analysis. `update.data.toolResults[]`: id, tool, title, toolVersion, sampleUID, sampleUIDs[] (only for several Samples), sample, quantity, method,
 // conditions[] ("harmonic 3"), state, summary[] (the analysis's own words), sources[] (formula and paper), table (the values that went in:
 // a line with the columns, then one for each row, separated by commas; `source` is the Dataset), datasets[] {id, revision}.
 (function () {
@@ -21,7 +21,8 @@
 
   // Only the update's own page gives a result an anchor: links from claims lead there, and no page has an id twice.
   function result(ctx, update, r, anchor) {
-    const sample = list(update.data.samples).find((x) => x.uid === r.sampleUID) || { uid: r.sampleUID, name: r.sample };
+    const uids = list(r.sampleUIDs).length ? r.sampleUIDs : [r.sampleUID];
+    const samples = uids.map((uid) => list(update.data.samples).find((x) => x.uid === uid) || { uid, name: uids.length > 1 ? uid : r.sample });
     const [answer, ...rest] = list(r.summary);
     const [columns = [], ...rows] = String(r.table || "").split("\n").filter(Boolean).map((line) => line.split(","));
     const source = columns.indexOf("source");
@@ -33,7 +34,7 @@
     };
     return `<article class="rs-tool"${anchor ? ` id="tool-${esc(r.id)}"` : ""} data-tool="${esc(r.id)}">
       <p class="rs-origin">${esc(r.id)}</p>
-      <h3>${R.sampleChip(sample)} · ${[`${r.quantity} ${r.method}`, ...list(r.conditions)].map(esc).join(" · ")}</h3>
+      <h3>${samples.map(R.sampleChip).join(" ")} · ${[`${r.quantity} ${r.method}`, ...list(r.conditions)].map(esc).join(" · ")}</h3>
       <p class="rs-tool-answer">${esc(answer)}</p>
       <ul class="rs-limits">${rest.concat(list(r.sources)).map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
       ${rows.length ? `<details class="rs-details"><summary>Values used (${rows.length})</summary><div class="rs-screen-at"><table class="rs-screen-values">

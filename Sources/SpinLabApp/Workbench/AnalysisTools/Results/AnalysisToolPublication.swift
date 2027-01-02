@@ -16,6 +16,11 @@ struct AnalysisToolPublication {
         if Set(ids).count < ids.count { problems.append("toolResults names an id twice.") }
         for id in ids {
             func refuse(_ why: String) { problems.append("Tool result \(id): \(why)") }
+            // The one calculation that is not in the package yet (#1175).
+            if id.hasPrefix("cmp-") {
+                do { results.append(try CompareCheck(rootURL: rootURL, assets: assets).result(store.kept(id))) } catch { refuse(error.localizedDescription) }
+                continue
+            }
             let kept: AnalysisToolResult
             do { kept = try store.load(id) } catch {
                 refuse(error.localizedDescription)

@@ -242,7 +242,7 @@ struct ResearchTopicService {
 
     /// The Samples of the draft with those only a tool result names.
     private func samples(_ named: [ResearchSample], of results: [ResearchToolResult]) -> [ResearchSample] {
-        let missing = Set(results.map(\.sampleUID)).subtracting(named.map(\.uid)).sorted()
+        let missing = Set(results.flatMap { $0.sampleUIDs ?? [$0.sampleUID] }).subtracting(named.map(\.uid)).sorted()
         return named + missing.compactMap { uid in assets.activeSample(uid, rootURL: rootURL).map { ResearchSample($0, uid: uid) } }
     }
 

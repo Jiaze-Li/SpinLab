@@ -66,7 +66,7 @@ struct AnalysisLibraryTable {
     }
 
     /// The 1ω value comes from the sweep of the lowest harmonic, and only when all used the same rows.
-    private static func value(_ harmonic: Int, _ method: String, in sweeps: [Sweep]) -> (Double?, absence: String) {
+    static func value(_ harmonic: Int, _ method: String, in sweeps: [Sweep]) -> (Double?, absence: String) {
         if harmonic == 1, Set(sweeps.map(\.omittedRows)).count > 1 { return (nil, "the harmonics of this Dataset used different rows, so there is no single 1ω value") }
         guard let sweep = harmonic == 1 ? sweeps.min(by: { $0.harmonic < $1.harmonic }) : sweeps.first(where: { $0.harmonic == harmonic }) else { return (nil, "no \(harmonic)ω signal") }
         let value = switch (harmonic == 1, method == "HFE") {
