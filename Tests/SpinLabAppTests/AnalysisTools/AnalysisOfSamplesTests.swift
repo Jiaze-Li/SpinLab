@@ -11,7 +11,7 @@ import AnalysisList
 struct AnalysisOfSamplesTests {
     typealias Lab = AnalysisToolPublicationTests.Lab
 
-    func ask(_ lab: Lab, _ name: String = "symmetry", _ words: [String]) throws -> (answer: AnalysisOfSamples.Answer, exitCode: Int32) {
+    func ask(_ lab: Lab, _ words: [String], of name: String = "symmetry") throws -> (answer: AnalysisOfSamples.Answer, exitCode: Int32) {
         var environment = InboxAgentCommandLine.Environment()
         environment.configureRules = { "seeded" }
         environment.isolation = nil
@@ -83,15 +83,20 @@ struct AnalysisOfSamplesTests {
         let bad = try lab.world.add("30deg", ThreeOmegaAnalysisFactsTests.edit(T.csv(salt: 2), set: ["sr830_10_x_v": { $0 == 5 ? .nan : 3e-3 }]))
         let alone = try lab.world.add("60deg", T.csv(harmonics: ["1", "2", "3"], instruments: ["10"], salt: 3))
 
-        let (answer, exitCode) = try ask(lab, "background", ["--sample", lab.world.e.s.uidA])
+        let (answer, exitCode) = try ask(lab, ["--sample", lab.world.e.s.uidA], of: "background")
         let result = try #require(answer.results.first), report = try lab.tools.load(result.id).report
         #expect(exitCode == 0 && answer.results.count == 1 && result.quantity == "V(H)" && result.summary == report.summary, "\(answer)")
         #expect(result.summary[0].hasPrefix("2 条 3ω 曲线，底子 D 最高 0.") && result.summary[0].contains("（30deg 30 K）") && result.summary.contains { $0.hasPrefix("没查 1 条，没有同时记录 1ω：60deg 30 K") }, "\(result.summary)")
         #expect(answer.leftOut.filter { $0.datasetID == alone }.map(\.harmonic) == [1] && answer.leftOut.allSatisfy { $0.datasetID == alone }, "\(answer.leftOut)")
 
         func readings(_ dataset: String, _ harmonic: String) -> [Int: Double] {
-            let columns = ["source", "harmonic", "point", "voltage_V"].map(report.table.rows(of:))
-            return columns[0].indices.filter { columns[0][$0] == dataset && columns[1][$0] == harmonic }.reduce(into: [:]) { $0[Int(Double(columns[2][$1]) ?? -1)] = Double(columns[3][$1]) }
+            let sources = report.table.rows(of: "source"), harmonics = report.table.rows(of: "harmonic")
+            let points = report.table.rows(of: "point"), voltages = report.table.rows(of: "voltage_V")
+            var found: [Int: Double] = [:]
+            for row in sources.indices where sources[row] == dataset && harmonics[row] == harmonic {
+                found[Int(Double(points[row]) ?? -1)] = Double(voltages[row])
+            }
+            return found
         }
         #expect(readings(good, "1.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.map { ($0, T.loop($0, 8e-3, -4e-3)) }))
         #expect(readings(good, "3.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.map { ($0, T.loop($0, 6e-6, -2e-6)) }))
