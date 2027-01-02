@@ -124,6 +124,12 @@ extension AnalysisTable {
         // Which column of the analysis each column of the table is.
         let given = split(first)
         guard Set(given).count == given.count else { throw refuse("The first line names a column twice: \(first)") }
+        // The report holds its table with commas between the cells, so none may hold one, also where the table came with semicolons.
+        func plain(_ cell: String, _ place: String) throws -> String {
+            guard !cell.contains(",") else { throw refuse("\(place): \"\(cell)\" has a comma in it. Write it without one") }
+            return cell
+        }
+        for header in given { _ = try plain(header, "The first line") }
         var place: [String: Int] = [:], unused: [String] = []
         for (index, header) in given.enumerated() {
             // `value_error_mohm` is never the value in the unit "error_mohm".
@@ -153,13 +159,10 @@ extension AnalysisTable {
                     if column.need == .required { throw refuse("Row \(number + 1) has no \(column.header). Every row needs one: fill it in or leave the row out") }
                     return ""
                 }
-                guard column.unit != nil else {
-                    guard !cell.contains(",") else { throw refuse("Row \(number + 1): \"\(cell)\" has a comma in it. Write it without one") }
-                    return cell
-                }
+                guard column.unit != nil else { return try plain(cell, "Row \(number + 1)") }
                 guard let value = Double(cell), value.isFinite else { throw refuse("Row \(number + 1): \"\(cell)\" in the column \(column.header) is not a number") }
                 return "\(value)"
-            } + (sourceIndex.map { [cells[$0]] } ?? []))
+            } + (sourceIndex.map { [try plain(cells[$0], "Row \(number + 1)")] } ?? []))
         }
 
         // One order for the same rows, whatever order they came in; then the rows of each series together.

@@ -59,6 +59,7 @@
     const seen = new Set();
     const results = [...updates].reverse().filter((u) => u.data).flatMap((u) => list(u.data.toolResults).map((r) => [u, r]))
       .filter(([, r]) => r.tool === tool && !seen.has(r.id) && seen.add(r.id));
+    if (!results.length) return "";
     return `<section class="rs-analysis-section" aria-labelledby="${esc(tool)}-h" data-section="tool-${esc(tool)}">
       <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="${esc(tool)}-h">${esc(heading(tool))}</h2>${mark("spinlab", "SpinLab Computed")}</div><span class="rs-analysis-engine">${esc(results[0][1].title || "")}</span></div>
       ${results.map(([u, r]) => result(ctx, u, r, anchor)).join("")}</section>`;

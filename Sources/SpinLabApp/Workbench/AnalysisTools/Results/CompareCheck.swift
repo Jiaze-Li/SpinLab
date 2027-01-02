@@ -46,7 +46,7 @@ struct CompareCheck {
             guard let uid = item.entry.sampleUID, !uid.isEmpty else {
                 throw AnalysisToolRefusal("an entry in group \(item.group.label) names no `sampleUID`")
             }
-            guard let catalogEntry = try assets.listMeasurementCatalog(query: .init(datasetID: source), includeSourceOnly: false, rootURL: rootURL).datasets.first, catalogEntry.sampleUID == uid else {
+            guard let catalogEntry = try assets.listMeasurementCatalog(query: .init(datasetID: source), includeSourceOnly: false, rootURL: rootURL).datasets.first(where: { $0.datasetID == source }), catalogEntry.sampleUID == uid else {
                 throw AnalysisToolRefusal("Dataset \(source) is not in this Library under Sample \(uid)")
             }
             sampleUIDs.append(uid)

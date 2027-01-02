@@ -10,7 +10,7 @@ protocol KeptToolResult: Codable {
 
 /// What an analysis answered, as SpinLab keeps and cites it.
 struct AnalysisToolResult: KeptToolResult, Equatable, Sendable {
-    /// Made from everything the answer depends on: the table, the analysis and its version.
+    /// Made from everything the answer stands on: the table, the analysis and its version, and for values of the Library the Sample and method.
     var id: String
     var report: AnalysisReport
     /// For values SpinLab took from the Library itself: whose they are and how they were read. nil for a table somebody handed in.
@@ -18,7 +18,7 @@ struct AnalysisToolResult: KeptToolResult, Equatable, Sendable {
     var method: String?
 
     init(_ report: AnalysisReport, sampleUID: String? = nil, method: String? = nil) {
-        let digest = SHA256.hash(data: Data("\(report.tool) \(report.toolVersion)\n\(report.table.csv)".utf8))
+        let digest = SHA256.hash(data: Data("\(report.tool) \(report.toolVersion) \(sampleUID ?? "") \(method ?? "")\n\(report.table.csv)".utf8))
         id = "\(report.tool.prefix(3))-" + digest.prefix(4).map { String(format: "%02x", $0) }.joined()
         (self.report, self.sampleUID, self.method) = (report, sampleUID, method)
     }

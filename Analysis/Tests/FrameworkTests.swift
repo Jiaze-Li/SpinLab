@@ -53,7 +53,7 @@ struct FrameworkTests {
         ("temperature_C,value_V\n1,2", "temperature_C has to be given as temperature_K: convert its values to K"), ("temperature,value_V\n1,2", "given as temperature_K"),
         ("temperature_K,value\n1,2", "given as value_<unit>"), ("harmonic_1,temperature_K,value_V\n1,1,2", "given as harmonic."), ("temperature_K,value_V,value_V\n1,2,3", "twice"),
         ("temperature_K,value_V,value_mV\n1,2,3", "value twice"), ("temperature_K,value_V\n1", "Row 1 has 1 cells"), ("temperature_K,value_V\n1,2\n3,x", "Row 2: \"x\" in the column value_<unit> is not a number"),
-        ("temperature_K,value_V\n1,nan", "not a number"), ("temperature_K,value_V\n,2", "Row 1 has no temperature_K"), ("temperature_K;value_V;device\n1;2;a,b", "comma"),
+        ("temperature_K,value_V\n1,nan", "not a number"), ("temperature_K,value_V\n,2", "Row 1 has no temperature_K"), ("temperature_K;value_V;device\n1;2;a,b", "comma"), ("temperature_K;value_V;source\n1;2;a,b", "comma"),
     ])
     func whatDoesNotFitIsRefusedWithWhatToDo(csv: String, why: String) {
         #expect { try largest.run(.init(csv: csv)) } throws: { error in

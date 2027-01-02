@@ -33,7 +33,7 @@ repeat (the same name) from another device of the same direction.
 half_turn is what turning by 180° does to the quantity. With `harmonic` the tool knows it. Otherwise say it whenever you know it; without it θ and
 θ+180° are different directions and the answer says so. For a resistance V/I of order n in the current, with the leads turning with the
 current and the field and the magnetic state left as they are, the current and the lead direction both change sign: n odd (1ω, 3ω) is
-`same`, n even (2ω) is `opposite`. This holds for every crystal.
+`same`, n even (2ω) is `opposite`. Under these conditions it holds for every crystal, and only under these.
   same      only 2, 4 and 6-fold are possible. 2-fold comes from the rule itself and is no evidence for a 2-fold axis
   opposite  only 1 and 3-fold are possible, and there is no constant part
 
