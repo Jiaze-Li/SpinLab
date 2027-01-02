@@ -83,7 +83,7 @@ enum SymmetryJudge {
         var verdict = SymmetryVerdict()
         let present = evidence.seen.filter { evidence.present($0) >= sure }
         if !present.isEmpty {
-            let fit = SymmetryFit(evidence.points, folds: present)
+            let fit = SymmetryFit(evidence.used, folds: present)
             if let found = answer(present, fit: fit, evidence: evidence) {
                 let spare = evidence.angles.count - 1 - fit.rank
                 let reached = present.allSatisfy { evidence.arc >= periodSeen * 360 / Double($0) - 1e-9 }
@@ -92,8 +92,8 @@ enum SymmetryJudge {
             }
         } else if evidence.angles.count >= 5 {
             let hidden = evidence.seen.map { fold -> Double in
-                let fit = SymmetryFit(evidence.points, folds: [fold])
-                let noise = evidence.errorsHold ? 1 : evidence.scatter / Double(evidence.points.count - 1)
+                let fit = SymmetryFit(evidence.used, folds: [fold])
+                let noise = evidence.errorsHold ? 1 : evidence.scatter / Double(evidence.used.count - 1)
                 return fit.powers[0].squareRoot() + 2 * (max(fit.covariance[1][1], fit.covariance[2][2]) * noise).squareRoot()
             }.max() ?? 0
             verdict.hiddenAmplitude = hidden
@@ -126,12 +126,14 @@ enum SymmetryJudge {
 
     /// What the fold orders that are surely present amount to; nil when something else may be there as well.
     private static func answer(_ present: [Int], fit: SymmetryFit, evidence: SymmetryEvidence) -> SymmetryVerdict? {
+        guard evidence.explains(fit) else { return nil }
         let common = SymmetryEvidence.common(present)
         let powers = fit.powers, total = powers.reduce(0, +)
         let largest = powers.indices.reduce(0) { powers[$1] > powers[$0] ? $1 : $0 }
         var found = SymmetryVerdict(state: .conclusion, parts: present)
         if common > 1 || present == [1] {
-            (found.kind, found.fold, found.support) = (.fold, common, evidence.support(common))
+            // More likely than not something else is there too, only not yet which: the rotation does not hold strictly.
+            (found.kind, found.fold, found.support) = (evidence.exactly(common) >= likely ? .fold : .mainly, common, evidence.support(common))
         } else if powers[largest] >= SymmetryEvidence.mainShare * total {
             (found.kind, found.fold, found.support) = (.mainly, present[largest], evidence.support(present[largest]))
         } else {

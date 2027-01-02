@@ -28,6 +28,36 @@ struct SymmetryToolTests {
         // Every 60° only the size along one direction shows, so there is no peak and no axis.
         #expect(with.components.first?.peakDeg == nil && with.mirror?.state == .cannotJudge)
         #expect(with.folds.first { $0.fold == 6 }?.standing == .notVisible)
+        // It says that it rests on the errors, and that six angles leave room for another part.
+        #expect(with.restsOnErrors == true && (with.mayHide?.map(\.atMost).max() ?? 0) > 0.5)
+    }
+
+    @Test("A conclusion says what may still be there beside it, and a likely part is no clean symmetry")
+    func hiddenPart() throws {
+        let clean = try SymmetryTool.run(.init(points: curve([(1, 3, 10)])))
+        #expect(clean.kind == .fold && clean.mayHide?.map(\.fold) == [1, 2, 4] && clean.mayHide?.allSatisfy { $0.atMost < 0.05 } == true)
+        #expect(clean.restsOnErrors == nil)
+        let rough = (0..<12).map { step -> SymmetryInput.Point in
+            let angle = Double(step * 30)
+            func part(_ fold: Double, _ peak: Double) -> Double { cos(fold * (angle - peak) * .pi / 180) }
+            return .init(angleDeg: angle, value: 5 + part(3, 10) + 0.3 * part(1, 25) + 0.15 * sin(angle * 9.1))
+        }
+        let report = try SymmetryTool.run(.init(points: rough))
+        #expect(report.state == .conclusion && report.kind == .mainly && report.fold == 3 && report.components.map(\.fold) == [3])
+        let one = try #require(report.mayHide?.first { $0.fold == 1 })
+        #expect(one.probability > 0.5 && one.probability < 0.8 && one.atMost > 0.3 && one.atMost < 0.5)
+        #expect(report.summary.contains { $0.hasPrefix("可能还有的成分：1 重") })
+    }
+
+    @Test("Repeats make the value of an angle surer; they are not further angles")
+    func repeatsAreNotAngles() throws {
+        let data = curve([(1, 3, 10)], every: 60)
+        let once = try SymmetryTool.run(.init(points: data))
+        let thrice = try SymmetryTool.run(.init(points: data + data + data))
+        #expect(thrice.support == once.support && thrice.state == once.state && thrice.values == 18 && thrice.angles == 6)
+        // Errors that hold shrink with the repeats.
+        let noisy = curve([(1, 3, 10)], error: 0.6)
+        #expect(try SymmetryTool.run(.init(points: noisy + noisy + noisy)).support > SymmetryTool.run(.init(points: noisy)).support)
     }
 
     @Test("Equal values at 0, 120 and 240 alone show nothing")
