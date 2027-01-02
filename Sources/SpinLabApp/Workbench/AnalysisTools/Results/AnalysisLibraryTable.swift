@@ -26,13 +26,74 @@ struct AnalysisLibraryTable {
         /// As the group has them that was measured alike: a few millikelvin do not make two temperatures, and one excitation is the same
         /// number at every temperature of the Sample.
         var temperatureK: Double, currentRmsA: Double, frequencyHz: Double?
+        /// For multi-sample and parameter-comparison analyses.
+        var sampleName = ""
+        var substrate = ""
+        var parameterName: String?
+        var parameterValue: Double?
         /// For an analysis of whole sweeps only.
         var reading: Reading?
     }
 
     /// Whether this analysis reads whole sweeps and not their R_AHE.
     static func readsSweeps(_ analysis: Analysis) -> Bool { analysis.columns.contains { $0.name == "voltage" } }
+    static func takesMultipleSamples(_ analysis: Analysis) -> Bool { analysis.columns.contains { $0.name == "sample" } }
+    static func takesParameter(_ analysis: Analysis) -> Bool { analysis.columns.contains { $0.name == "parameter" } }
     static func quantity(for analysis: Analysis) -> String { readsSweeps(analysis) ? "V(H)" : "R_AHE" }
+
+    /// Resolves a `--by` parameter name to its canonical name, unit, and Growth tag IDs (empty for `temperature`).
+    static func resolveParameter(_ name: String) -> (canonical: String, unit: String, tagIDs: [String])? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let lowered = trimmed.lowercased()
+        if lowered == "temperature" || lowered == "temperaturek" || lowered == "t" {
+            return ("temperature", "K", [])
+        }
+        let fromFacts = GrowthSearchFacts.tagIDs(forField: trimmed)
+        let tagIDs: [String]
+        if !fromFacts.isEmpty {
+            tagIDs = fromFacts
+        } else if let match = GrowthTagDictionary.tags.first(where: { $0.id.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            tagIDs = [match.id]
+        } else {
+            return nil
+        }
+        let canonical = tagIDs[0]
+        let rawUnit = GrowthTagDictionary.tag(canonical)?.canonicalUnit ?? ""
+        let unit = rawUnit.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " ", with: "")
+        return (canonical, unit.isEmpty ? "1" : unit, tagIDs)
+    }
+
+    /// Reads one numeric growth parameter for a Sample across its Growth layers (checking consistency) or legacy sampleNumericTags.
+    static func growthValue(tagIDs: [String], entries: [MeasurementCatalogEntry], variableName: String) -> (value: Double?, problem: String?) {
+        guard let entry = entries.first else {
+            return (nil, "no catalog entry for sample")
+        }
+        if let layers = entry.growthLayers {
+            var values: [Double] = []
+            for layer in layers {
+                for tagID in tagIDs {
+                    if let val = layer[tagID], val.isFinite {
+                        values.append(val)
+                    }
+                }
+            }
+            let unique = Set(values.map { (($0 * 1e9).rounded()) / 1e9 })
+            if unique.isEmpty {
+                return (nil, "missing growth parameter \(variableName)")
+            }
+            if unique.count > 1 {
+                return (nil, "multiple growth layers have different \(variableName) values")
+            }
+            return (values[0], nil)
+        }
+        for tagID in tagIDs {
+            if let val = entry.sampleNumericTags[tagID], val.isFinite {
+                return (val, nil)
+            }
+        }
+        return (nil, "missing growth parameter \(variableName)")
+    }
 
     /// What an analysis can ask for, by name: the heading and the cell.
     private static let columns: [String: (header: String, cell: @Sendable (Row, _ same: Bool) -> String)] = [
@@ -41,6 +102,10 @@ struct AnalysisLibraryTable {
         "harmonic": ("harmonic", { row, _ in "\(row.harmonic)" }),
         "angle": ("angle_deg", { row, _ in row.sweep.deviceAngleDeg.map { "\($0)" } ?? "" }),
         "device": ("device", { row, _ in row.sweep.device.replacingOccurrences(of: ",", with: " ") }),
+        "sample": ("sample", { row, _ in row.sampleName.replacingOccurrences(of: ",", with: " ") }),
+        "substrate": ("substrate", { row, _ in row.substrate.replacingOccurrences(of: ",", with: " ") }),
+        "by": ("by", { row, _ in (row.parameterName ?? "").replacingOccurrences(of: ",", with: " ") }),
+        "parameter": ("parameter_1", { row, _ in row.parameterValue.map { "\($0)" } ?? "" }),
         "temperature": ("temperature_K", { row, same in "\(same ? row.temperatureK : row.sweep.temperatureK)" }),
         "current": ("current_A", { row, same in "\(same ? row.currentRmsA : abs(row.sweep.currentRmsA))" }),
         "sweep": ("sweep", { row, _ in row.sweep.datasetID }),
@@ -97,16 +162,23 @@ struct AnalysisLibraryTable {
     }
 
     /// The table of these rows with the columns this analysis asks for.
-    static func table(_ rows: [Row], for analysis: Analysis) throws -> AnalysisTable {
+    static func table(_ rows: [Row], for analysis: Analysis, parameterUnit: String = "1", omitTemperatureCondition: Bool = false) throws -> AnalysisTable {
         if let missing = analysis.columns.first(where: { $0.need == .required && columns[$0.name] == nil }) {
             throw AppError.validation("The Library has no column \(missing.header), which \(analysis.name) needs. It has \(columns.values.map(\.header).sorted().joined(separator: ", ")). Give \(analysis.name) a table with --in")
         }
         if let untold = conditions.first(where: { name in !analysis.columns.contains { $0.name == name } }) {
             throw AppError.validation("\(analysis.name) does not say what it does with the column \(untold), so values that differ in it would be mixed. It has to ask for it, as .each when every value is to get its own result")
         }
-        let used = analysis.columns.compactMap { column in columns[column.name].map { (column: column, source: $0) } }
-        let lines = rows.map { row in (used.map { $0.source.cell(row, $0.column.need == .each) } + [row.sweep.datasetID]).joined(separator: ",") }
-        return AnalysisTable(csv: ([(used.map(\.source.header) + [AnalysisTable.source]).joined(separator: ",")] + lines).joined(separator: "\n"))
+        // When comparing across temperature (`--by temperature`), temperature is carried in `parameter_K`
+        // rather than as a held `.each` condition, so omit `temperature_K` instead of emitting empty cells.
+        let used = analysis.columns
+            .filter { !(omitTemperatureCondition && $0.name == "temperature") }
+            .compactMap { column in columns[column.name].map { (column: column, source: $0) } }
+        let headers = used.map { $0.column.name == "parameter" ? "parameter_\(parameterUnit)" : $0.source.header } + [AnalysisTable.source]
+        let lines = rows.map { row in
+            (used.map { $0.source.cell(row, $0.column.need == .each) } + [row.sweep.datasetID]).joined(separator: ",")
+        }
+        return AnalysisTable(csv: ([headers.joined(separator: ",")] + lines).joined(separator: "\n"))
     }
 
     /// The 1ω value comes from the sweep of the lowest harmonic, and only when all used the same rows.

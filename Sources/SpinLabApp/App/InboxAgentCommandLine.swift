@@ -246,14 +246,12 @@ enum InboxAgentCommandLine {
         let action = arguments.indices.contains(index) ? arguments[index] : ""
         if action == "recompute" { return try analyzeRecompute(arguments: arguments, environment: environment) }
         if action == "screen" { return try AnalyzeScreenCommand.run(arguments: arguments, environment: environment) }
-        if action == "compare" { return try AnalyzeCompareCommand.run(arguments: arguments, environment: environment) }
         if action == "list" { return try AnalyzeListCommand.run(arguments: arguments, environment: environment) }
         let usage = "\(AnalyzeListCommand.usage); "
             + "or analyze options | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], each with [--library <folder>] [--out <file>]; "
             + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] [--library <folder>]; "
             + "or analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv> [--only hfe,wa,hc] [--library <folder>]; "
             + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]; "
-            + "or \(AnalyzeCompareCommand.usage); "
             + "or, for every question which Samples have some property, analyze screen --where '<question>' | --run <id>"
         guard ["list", "options", "run", "figures", "extract", "screen"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
