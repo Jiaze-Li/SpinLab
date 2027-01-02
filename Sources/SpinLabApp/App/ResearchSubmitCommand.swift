@@ -108,12 +108,16 @@ enum ResearchSubmitCommand {
     /// again with the same content finishes what is unfinished and adds nothing twice.
     static func run(arguments: [String], index: Int, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
         let words = try StrictArguments.parse(
-            arguments, after: index, values: ["--draft", "--approve", "--topic", "--dataset", "--source", "--sample", "--views", "--with", "--offset", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
+            arguments, after: index, values: ["--draft", "--approve", "--tool-result", "--topic", "--dataset", "--source", "--sample", "--views", "--with", "--offset", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
         )
         func misused(_ why: String) -> AppError { .validation("\(why). Usage: \(InboxAgentCommandLine.topicsUsage)") }
-        guard words["--draft"] != nil || words["--approve"] != nil else { throw misused("topics submit needs --draft <draft.json>, --approve <label> or both") }
+        let resultsAlone = words["--tool-result"] != nil
+        guard words["--draft"] != nil || words["--approve"] != nil || resultsAlone else { throw misused("topics submit needs --draft <draft.json>, --approve <label>, both or --tool-result <id,…>") }
+        guard !resultsAlone || (words["--draft"] == nil && words["--approve"] == nil && words["--topic"] != nil) else {
+            throw misused("--tool-result goes with --topic alone; in a draft the ids stand in `toolResults`")
+        }
         if words["--draft"] == nil, ["--dataset", "--source", "--sample", "--views", "--with", "--offset"].contains(where: { words[$0] != nil }) {
-            throw misused("Without --draft, topics submit takes only --approve and --topic")
+            throw misused("Without --draft, topics submit takes only --approve or --tool-result, and --topic")
         }
         func ids(_ name: String) -> [String] {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -132,6 +136,11 @@ enum ResearchSubmitCommand {
         var figuresFolder: URL?
         let work = FileManager.default.temporaryDirectory.appending(path: "spinlab-research-submit-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: work) }
+        if resultsAlone, let topicID = words["--topic"] {
+            let saved = try appObstacle(libraryRoot: libraryRoot, environment: environment).map { ResearchSaveResult(state: "noAnswer", topicID: topicID, problems: [$0]) }
+                ?? ResearchAddResults.save(ids("--tool-result"), to: topicID, service: service, environment: environment)
+            return try send(saved, keptLocal: false, result: result, service: service, environment: environment, output: output)
+        }
 
         // 0. What can be refused without a calculation is refused now. Then the screening result: it is refused when the data
         // changed since it was shown.

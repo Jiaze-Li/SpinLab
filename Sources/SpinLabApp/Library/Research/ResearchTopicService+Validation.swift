@@ -42,6 +42,8 @@ extension ResearchTopicService {
 
         if let screening = draft.screening {
             out.problems += Self.screeningProblems(screening, draft: draft, set: set)
+        } else if draft.onlyAddsResults {
+            if earlier.isEmpty { problem("Results of analysis tools are added to an existing topic. A new topic starts with a judgement: write a draft.") }
         } else if draft.claims.isEmpty {
             problem("An update needs at least one claim. If nothing can be decided yet, state that as an uncertain claim with its limit in limits.")
         }

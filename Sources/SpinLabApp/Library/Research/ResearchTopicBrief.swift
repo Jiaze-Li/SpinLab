@@ -11,6 +11,8 @@ struct ResearchTopicBrief: Codable, Equatable, Sendable {
         var planRevision: Int?
         /// The label of the screening task whose result this update is.
         var screening: String?
+        /// The ids of the analysis tool results it only adds, without a judgement.
+        var addsResults: [String]?
     }
 
     /// A claim the synthesis names, with its words.
@@ -62,7 +64,8 @@ struct ResearchTopicBrief: Codable, Equatable, Sendable {
         library = shown.library
         (topicID, title, question) = (shown.topic.id, shown.topic.title, shown.topic.question)
         updates = shown.updates.map {
-            .init(id: $0.id, title: $0.title, kind: $0.kind, createdAt: $0.createdAt, planRevision: $0.planRevision, screening: $0.screening?.task)
+            .init(id: $0.id, title: $0.title, kind: $0.kind, createdAt: $0.createdAt, planRevision: $0.planRevision, screening: $0.screening?.task,
+                  addsResults: $0.onlyAddsResults ? $0.toolResults?.map(\.id) : nil)
         }
         func name(_ ref: ResearchClaimRef) -> String { "\(ref.updateID ?? "")/\(ref.claimID)" }
         func claim(_ ref: ResearchClaimRef) -> Claim {
