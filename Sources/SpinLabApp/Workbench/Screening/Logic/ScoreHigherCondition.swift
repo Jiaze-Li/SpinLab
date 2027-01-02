@@ -1,5 +1,4 @@
 import Foundation
-import SpinLabCore
 
 /// `scorehigher(2w, 3w[, strategy[, threshold]])`: 3-way structural partition (`notMultiAngle`, `needsRemeasurement`,
 /// `evaluable`) plus continuous scoring via a replaceable `HigherOrderScoringStrategy` (#1138).
@@ -30,7 +29,7 @@ struct ScoreHigherCondition: ScreeningCondition {
     }
 
     init(name: String, arguments: [String]) throws {
-        let usage = AppError.validation(
+        let usage = ScreeningRefusal(
             "\(name) takes 2w, 3w or both, then optional strategy name (for example bottleneck) and optional threshold in (0, 100]"
         )
         let split = arguments.firstIndex { !"wω".contains($0.last ?? " ") } ?? arguments.count

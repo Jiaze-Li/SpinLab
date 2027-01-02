@@ -1,12 +1,17 @@
 import Foundation
-import SpinLabCore
+
+/// Why a question cannot be asked, in words that say what to do about it.
+struct ScreeningRefusal: LocalizedError, Equatable {
+    let errorDescription: String?
+    init(_ why: String) { errorDescription = why }
+}
 
 /// One kind of condition a screening can ask, such as `varies(3w)`. To add one: a type that conforms to this, in a file of its
 /// own, and its name in `ScreeningConditions.all`. The engine, the command and the report stay as they are.
 protocol ScreeningCondition: Sendable {
     /// The words it answers to in `--where`, each with one line on what it means, as shown to the caller.
     static var forms: [(name: String, usage: String)] { get }
-    /// Refuses (`AppError.validation`) an argument it does not understand.
+    /// Refuses (`ScreeningRefusal`) an argument it does not understand.
     init(name: String, arguments: [String]) throws
     /// The condition with every setting it uses, as it can be written in `--where`.
     var text: String { get }
@@ -31,7 +36,7 @@ enum ScreeningConditions {
     /// `1w`, `2w` or `3w` (also `1ω`).
     static func harmonic(_ word: String?, in condition: String) throws -> Int {
         guard let word, let last = word.last, "wω".contains(last), let n = Int(word.dropLast()), (1...3).contains(n) else {
-            throw AppError.validation("\(condition) needs a harmonic first: 1w, 2w or 3w")
+            throw ScreeningRefusal("\(condition) needs a harmonic first: 1w, 2w or 3w")
         }
         return n
     }
@@ -115,8 +120,8 @@ indirect enum ScreeningQuestion: Sendable {
             return words.filter { !$0.isEmpty }
         }
 
-        func refuse(_ why: String) -> AppError {
-            .validation("--where: \(why). Conditions: \(ScreeningConditions.usage(kinds)). Join them with and, or, not and parentheses")
+        func refuse(_ why: String) -> ScreeningRefusal {
+            ScreeningRefusal("--where: \(why). Conditions: \(ScreeningConditions.usage(kinds)). Join them with and, or, not and parentheses")
         }
 
         /// Takes the next word when it is this one.

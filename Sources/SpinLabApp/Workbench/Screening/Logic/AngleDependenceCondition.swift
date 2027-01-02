@@ -1,5 +1,4 @@
 import Foundation
-import SpinLabCore
 
 /// `flat(1w)` and `varies(3w)`: whether R_AHE of one harmonic is about the same on the devices of every angle.
 ///
@@ -28,11 +27,11 @@ struct AngleDependenceCondition: ScreeningCondition {
         var limit = Self.usualLimitPercent[name] ?? 0
         if arguments.count == 2 {
             guard arguments[1].hasSuffix("%"), let stated = Double(arguments[1].dropLast()), stated > 0, stated <= 200 else {
-                throw AppError.validation("\(name) takes its limit in percent, for example \(name)(\(harmonic)w, 20%)")
+                throw ScreeningRefusal("\(name) takes its limit in percent, for example \(name)(\(harmonic)w, 20%)")
             }
             limit = stated
         } else if arguments.count > 2 {
-            throw AppError.validation("\(name) takes a harmonic and a limit in percent, for example \(name)(\(harmonic)w, 20%)")
+            throw ScreeningRefusal("\(name) takes a harmonic and a limit in percent, for example \(name)(\(harmonic)w, 20%)")
         }
         limitPercent = limit
     }
