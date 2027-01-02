@@ -239,7 +239,8 @@ def test_export_validates_and_versions_the_topics_page(site: Path) -> None:
     assert errors == []
     text = (site / "topics.html").read_text(encoding="utf-8")
     assert "__ASSET_VERSION__" not in text and "?v=" in text
-    assert "./topics.html" in (site / "index.html").read_text(encoding="utf-8")
+    assert "./site-nav.js" in (site / "index.html").read_text(encoding="utf-8")
+    assert "./topics.html" in (site / "site-nav.js").read_text(encoding="utf-8")
 
 
 def test_full_export_never_deletes_or_rewrites_research(tmp_path: Path, rules_book: Path) -> None:
