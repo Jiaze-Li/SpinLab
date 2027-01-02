@@ -78,7 +78,7 @@ struct FrameworkTests {
     }
 
     @Test func numbersInWords() {
-        #expect([0.0021534, 123.4, 1234.6, 12, -0.5].map { significant($0) } == ["0.00215", "123", "1235", "12", "-0.5"] && significant(300, 6) == "300")
+        #expect([0.0021534, 123.4, 1234.6, 999.7, 12, -0.5].map { significant($0) } == ["0.00215", "123", "1235", "1000", "12", "-0.5"] && significant(300, 6) == "300")
         #expect(rounded(0.123456789) == 0.12346 && rounded(.nan) == 0 && rounded(-1234567) == -1234600)
     }
 }

@@ -22,7 +22,8 @@ internal import Foundation
 
 /// A number for a sentence, with so many digits that mean something: `significant(0.0021534)` is `0.00215`.
 public func significant(_ value: Double, _ digits: Int = 3) -> String {
-    abs(value) >= pow(10, Double(digits)) && abs(value) < 1e15 ? String(format: "%.0f", value) : String(format: "%.\(digits)g", value)
+    let text = String(format: "%.\(digits)g", value)
+    return text.contains("e+") && abs(value) < 1e15 ? String(format: "%.0f", value) : text
 }
 
 /// The same number on every machine: cut to so many digits.

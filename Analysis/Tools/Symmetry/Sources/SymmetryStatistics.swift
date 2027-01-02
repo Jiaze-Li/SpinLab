@@ -50,7 +50,11 @@ enum SymmetryStatistics {
         let whole = Double.pi.squareRoot() * exp(logGamma(freedom / 2) - logGamma((freedom + 1) / 2)) / 2
         func below(_ x: Double) -> Double {
             let parts = 200, width = atan(x / freedom.squareRoot()) / Double(parts)
-            let sum = (0...parts).reduce(0.0) { $0 + ($1 == 0 || $1 == parts ? 1 : $1 % 2 == 1 ? 4 : 2) * pow(cos(Double($1) * width), freedom - 1) }
+            var sum = 0.0
+            for part in 0...parts {
+                let weight: Double = part == 0 || part == parts ? 1 : part % 2 == 1 ? 4 : 2
+                sum += weight * pow(cos(Double(part) * width), freedom - 1)
+            }
             return 0.5 + 0.5 * sum * width / 3 / whole
         }
         var low = 0.0, high = 1000.0

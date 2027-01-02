@@ -239,7 +239,7 @@ def test_every_file_that_runs_swift_in_the_checkout_is_listed():
     for harness in mod.TESTS.glob("*.mjs"):
         if "cwd: repoRoot" in harness.read_text() and "'swift'" in harness.read_text():
             used |= {p.name for p in mod.TESTS.glob("test_*.py") if harness.name in p.read_text()}
-    assert used - {"test_delivery_checks.py", "test_run_python_tests.py"} == mod.SWIFTPM
+    assert used - {"test_analysis_shells.py", "test_delivery_checks.py", "test_run_python_tests.py"} == mod.SWIFTPM
 
 
 RENAMED = "def test_mobile_phase1_renamed():\n    pass\n"
