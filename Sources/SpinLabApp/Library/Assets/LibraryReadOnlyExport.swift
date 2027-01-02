@@ -188,8 +188,10 @@ enum LibraryReadOnlyTableExport {
         let metaData = try encoder.encode(report)
 
         try FileManager.default.createDirectory(at: outputFolder, withIntermediateDirectories: true)
-        try csvData.write(to: tableURL, options: .atomic)
-        try metaData.write(to: metadataURL, options: .atomic)
+        try AtomicFileWriter().commit([
+            AtomicWriteEntry(destinationURL: tableURL, data: csvData),
+            AtomicWriteEntry(destinationURL: metadataURL, data: metaData),
+        ])
         return report
     }
 

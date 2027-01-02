@@ -528,7 +528,7 @@ enum LibraryReadOnlyRawFile {
         let verified = try service.readVerifiedSourceCopy(sourceID: sourceID, rootURL: rootURL)
         let parent = outputFile.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        try verified.bytes.write(to: outputFile, options: .atomic)
+        try AtomicFileWriter().write(verified.bytes, to: outputFile)
         let written = try Data(contentsOf: outputFile)
         let writtenSHA = AssetHashing.sha256Hex(written)
         guard writtenSHA == verified.sha256 else {
