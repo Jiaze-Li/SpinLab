@@ -32,7 +32,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 1b | Enforced | `scripts/check_duplicate_implementations.py` (a member written the same way in several workflow stores goes into a shared protocol default instead; the baseline only shrinks) |
 | 1c | Enforced | `scripts/check_sample_edit_entry.py` (sample metadata is written only through LibrarySampleEditService; the creation entry is the named exception; the stored Sample and Batch records are located, decoded and changed only by their owner files; the baseline only shrinks) |
 | 2 | Checkup | The checkup looks for facts stored in more than one place |
-| 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks), `scripts/check_analysis_boundary.py` (each analysis is a target of its own that reaches nothing but its numbers) |
+| 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks), `Analysis/analysis.py` (an analysis reaches nothing but its table and runs without SpinLab) |
 | 3b | Enforced | `scripts/check_architecture.py` (inside an area, UI → State → Logic → Storage with no reversed layer and no skipped layer for types that do work (classes, actors, protocols, and structs or enums named …Service, …Store, …Loader and the like); every folder declares its layer; the in-area baseline only shrinks) |
 | 3c | Enforced | `scripts/check_file_size.py` (Swift files and types — main file plus Type+Xxx extension files — over 800 lines may only shrink; the baseline only shrinks) |
 | 4a | Enforced | `scripts/check_ui_rules.sh` (spacing tokens, text roles, sheet sizing; the baseline only shrinks) |

@@ -1,24 +1,14 @@
 # Analysis Tools
 
-When an AI agent uses a SpinLab analysis tool, which data it feeds it and how it reports the answer. How to call a tool and what its answer means is the tool's own help, which is always up to date: `SpinLab --inbox-agent tool <name> --help` (binary: `/Applications/SpinLab.app/Contents/MacOS/SpinLab`).
+When an AI agent uses a SpinLab analysis, which data it feeds it and how it reports the answer. Which analyses there are and what each answers: `SpinLab --inbox-agent tool list` (binary: `/Applications/SpinLab.app/Contents/MacOS/SpinLab`). How to call one, the table it takes, what its answer means and where its method comes from: `tool <name> --help`. Both come from the analyses themselves and are always up to date. Which samples show something is not an analysis but [the screening engine](SCIENCE_OPERATIONS.md#which-samples).
 
-| The researcher asks | Tool |
-|---|---|
-| How many-fold an angle dependence is, which rotation or mirror symmetry it shows (几重, 对称性, 对折轴, mirror), for AHE of any order, an xy rotation or anything else measured over angle | `symmetry` |
-| Which samples show something | not a tool here: [the screening engine](SCIENCE_OPERATIONS.md#which-samples) |
+**What an analysis answers comes from the analysis and from nothing else.** Look at the list first. Never calculate such an answer by eye, with a script or in your head, also when the researcher does not name the analysis. When it cannot run, say so and stop. What no analysis answers you may look into yourself, marked `【AI 分析】`. Analyses do not call each other: you read the results of several side by side.
 
-**These answers come from the tool and from nothing else.** Never fit, count folds or judge a symmetry by eye, with a script or in your head, also when the researcher does not name the tool. When the tool cannot run, say so and stop. Tools do not call each other: you pass the output of one to the next.
+## Use
 
-## Symmetry
+**For a Sample or a topic, one command does it:** `tool <name> --sample <name, uid or batch>` or `--topic <id>`, where needed with `--harmonic`, `--temperature` or `--method WA`. SpinLab reads the values, keeps apart what was measured differently, and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
 
-**For a Sample or a topic, one command does it:** `tool symmetry --sample <name, uid or batch>` or `--topic <id>`, where needed with `--harmonic`, `--temperature` or `--method WA`. SpinLab reads R_AHE, groups it by Sample, temperature, current, frequency and harmonic, sets the rule for half a turn, and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
-
-**For values that are not in the Library** (a person gave them, or another quantity than R_AHE) use `--points` or `--in`, and say that they were not read from the Library:
-
-1. **Feed one curve at a time:** one sample, one quantity, one method, one temperature, current and frequency. Include every repeat and every value you doubt: the tool finds the ones that do not fit, and choosing beforehand can create a symmetry. Leave a value out only when its measurement is unfinished or has no value, and say so.
-2. **Say what half a turn does** (`--half-turn`, `halfTurn`) whenever you know it: for a Hall resistance whose leads turn with the current, 1ω and 3ω are `same`, 2ω is `opposite`. When you do not know it, leave it out and say that θ and θ+180° were taken as two directions. Never choose it by what the values look like.
-3. **Errors:** give one only when it was measured or the researcher states it. Otherwise leave it out. Never estimate one to get a conclusion.
-4. **Name the device** of each value (`device`) when you know it: a repeat of one device says how well a value repeats, another device of the same direction says how much devices differ.
+**For values that are not in the Library** (a person gave them) write the table that `--help` describes, use `--in`, and say that they were not read from the Library. Give every repeat and every value you doubt; leave one out only when its measurement is unfinished, and say so. Give an error only when it was measured or the researcher states it. Never guess a unit or a condition: ask.
 
 **Report in two parts, always marked:**
 
@@ -27,27 +17,29 @@ When an AI agent uses a SpinLab analysis tool, which data it feeds it and how it
 <the lines of `summary`, unchanged>
 
 【AI 分析】 <your name, date>
-<what it may mean, what you doubt, what to do next>
+<what it may mean, what you doubt>
 ```
 
-The first part is the tool's answer and nothing else. The second is yours: interpret, disagree, suggest. A symmetry without a `sym-` id was not calculated by SpinLab.
+The first part is the answer of the analysis and nothing else. The second is yours: interpret, disagree, suggest. A number without an id was not calculated by SpinLab.
 
-**In a research update** put the id into the draft (`"toolResults": ["sym-1a2b3c4d"]`) and your reading of it into the summary and the claims; a claim cites the result by the same id in `evidence`. SpinLab calculates the result again, checks every point against its Dataset and writes the block marked `SpinLab Computed` itself; your text stands under `AI Analysis`. It refuses a point without `source`, a value that is not the R_AHE of that Dataset, mixed conditions, and another rule for half a turn than the harmonic has. Anything else, such as values a person gave you, belongs in your text, with its id.
+**In a research update** put the id into the draft (`"toolResults": ["sym-1a2b3c4d"]`) and your reading of it into the summary and the claims; a claim cites the result by the same id in `evidence`. SpinLab runs the analysis on the Library again and writes the block marked `SpinLab Computed` itself; your text stands under `AI Analysis`. It refuses a result that does not come out again and one from a table somebody typed: that belongs in your text, with its source.
 
-**Only the result, without a judgement:** `topics submit --topic <id> --tool-result <sym-…,…>` adds it to an existing topic as it is, also when it says that nothing can be judged. Write no draft for it and repeat no conclusion or open point: they stay as they are. Publishing follows the same authorization as every update.
+**Only the result, without a judgement:** `topics submit --topic <id> --tool-result <id,…>` adds it to an existing topic as it is, also when it says that nothing can be judged. Write no draft for it and repeat no conclusion or open point: they stay as they are. Publishing follows the same authorization as every update.
 
-**A result stays on the Mac that calculated it.** On another Mac its id is unknown: run `tool symmetry --sample` there; the same values give the same id in the same version of SpinLab.
+**A result stays on the Mac that calculated it.** On another Mac its id is unknown: run `tool <name> --sample` there; the same values give the same id in the same version of SpinLab.
 
 **Do not claim:**
 
-- a symmetry as found when `state` is `leaning`, `candidate` or `cannotJudge`: say that it cannot be judged yet, what is likeliest and which angles to measure;
-- an exact symmetry: a conclusion leaves small parts open (`mayHide`), and one that rests on the given errors (`restsOnErrors`) is as good as those errors;
+- as found what `state` does not call a conclusion: say what is likeliest, what stays open and which measurement would settle it, as a fact and not as an order;
+- an exact symmetry: a conclusion leaves small parts open, and one that rests on the given errors is as good as those errors;
 - a 2-fold axis of the crystal from a 2-fold curve of 1ω or 3ω: half a turn is the same measurement there, so every such curve is at least 2-fold;
-- an angle dependence of the material while each direction has one device (`devices.single`): devices that differ look the same;
-- a crystal symmetry, point group, space group or inversion from the curve: the curve has the symmetry, the crystal may have another one;
-- a mirror plane because one fold order has mirror axes (`mirror.alwaysThere`);
+- an angle dependence of the material while each direction has one device: devices that differ look the same;
+- a crystal symmetry, point group, space group or inversion from a curve: the curve has the symmetry, the crystal may have another one;
+- a mirror plane because one fold order has mirror axes;
 - that a suspect is a bad measurement: it is suspected until it is repeated or the same device shows it in another temperature or harmonic.
 
 ## Adding a Tool
 
-A tool is a folder of its own under `Sources/Analysis/` with one entry, one input and one report: numbers in, report out, and the same input gives the same answer with the same id. Two locks keep it alone: `Package.swift` builds each folder as a target that sees only `AnalysisCommon`, so the compiler refuses SpinLab's types and another tool's, and `scripts/check_analysis_boundary.py` refuses files, network, settings, clock and shared state in every pull request. Add its name to `analyses` in `Package.swift`. It brings its own help and an exam of made-up data with known answers and traps (`SymmetryExamTests`). `AnalysisToolCommand` runs it and `AnalysisTools/Results/` keeps the answers by id; both are SpinLab's side, not the tool's. To let its results into a research update, write its check there: an `AnalysisToolCheck` that calculates the kept input again and compares every value with the one SpinLab reads today from its Dataset, as strictly as `SymmetryCheck`, and one line in `AnalysisToolPublication.checks`. What it cannot compare it refuses, never lets through with a remark. How the result looks on the topic page goes into `topics-tools.js`. Add one line to the table above; rules whose omission would give a wrong answer belong in the tool, not on this page.
+An analysis is a folder in `Analysis/Tools/`, made by `python3 Analysis/analysis.py new <Name>`; [Analysis/README.md](../Analysis/README.md) says what goes in. `Analysis/` is a package of its own that knows nothing of SpinLab: the compiler keeps SpinLab and every other analysis out of a calculation, and `Analysis/analysis.py` checks the rest in every pull request and runs each analysis without SpinLab and without the others.
+
+Nothing in SpinLab changes for it: `AnalysisToolCommand` runs every analysis, `AnalysisOfSamples` and `AnalysisToolPublication` keep and publish its results, and the topic page shows them, all from what the analysis says about itself. Only when it needs something the Library table does not have yet, `AnalysisLibraryTable` gets that column.
