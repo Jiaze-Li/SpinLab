@@ -104,6 +104,8 @@
       "rank": 5,
       "roots": ["Sources/SpinLabApp/Workbench"],
       "subdirs": [
+        "AnalysisTools/Results",
+        "AnalysisTools/Symmetry",
         "Modules/AngularFit",
         "Modules/IVAngleDependence",
         "Modules/PowerLawFit",
@@ -131,6 +133,8 @@
       ],
       "workflow_subdirs": ["Logic", "Logic/Automation", "Logic/Processing", "State", "UI"],
       "sublayers": {
+        "AnalysisTools/Results": "State",
+        "AnalysisTools/Symmetry": "Logic",
         "Modules/AngularFit": "Logic",
         "Modules/IVAngleDependence": "Logic",
         "Modules/PowerLawFit": "Logic",

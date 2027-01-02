@@ -1,0 +1,111 @@
+import Foundation
+
+/// The report in plain Chinese. The sentences say no more than the report does, so they can be passed on word for word.
+enum SymmetryWording {
+    static func lines(_ report: SymmetryReport, hiddenAmplitude: Double?, mean: Double) -> [String] {
+        var lines = [answer(report, hiddenAmplitude: hiddenAmplitude, mean: mean)]
+        for part in report.components {
+            var line = "\(part.fold) 重成分：幅度\(part.peakDeg == nil ? "至少 " : " ")\(number(part.amplitude))"
+            if let error = part.amplitudeError { line += " ± \(number(error))" }
+            line += part.peakDeg.map { "，第一个峰在 \(number($0))°" + (part.peakErrorDeg.map { " ± \(number($0))°" } ?? "") } ?? "，这些角度定不出峰的位置"
+            lines.append(line)
+        }
+        if let mirror = report.mirror { lines.append("对折轴：" + axes(mirror)) }
+        lines += standing(report)
+        lines += doubts(report)
+        lines += basis(report)
+        let next = report.nextAngles
+        if !next.repeated.isEmpty { lines.append("先复测：\(degrees(next.repeated))") }
+        if !next.new.isEmpty { lines.append("建议补测：\(degrees(next.new))") }
+        return lines
+    }
+
+    private static func answer(_ report: SymmetryReport, hiddenAmplitude: Double?, mean: Double) -> String {
+        let parts = report.components.map { "\($0.fold) 重" }.joined(separator: "和 ")
+        let what: String
+        switch report.kind {
+        case .fold where report.components.count > 1: what = "\(report.fold ?? 0) 重（由 \(parts)成分组成）"
+        case .fold: what = report.fold == 1 ? "1 重（转一整圈才重复）" : "\(report.fold ?? 0) 重"
+        case .mainly:
+            let others = report.components.filter { $0.fold != report.fold }.map { "\($0.fold) 重" }.joined(separator: "、")
+            what = "以 \(report.fold ?? 0) 重为主，另有 \(others)成分，严格说不完全对称"
+        case .mixed: what = "\(parts)混在一起，没有单一的旋转对称"
+        case .flat:
+            let limit = (hiddenAmplitude ?? 0) / max(abs(mean), .leastNormalMagnitude) * 100
+            what = "没有角度依赖（就算有，幅度也不超过平均值的 \(number(limit))%）"
+        case nil: what = ""
+        }
+        let confidence = "可信度 \(number(report.support * 100))%"
+        switch report.state {
+        case .conclusion: return report.kind == .flat ? "结论：\(what)" : "结论：\(what)，\(confidence)"
+        case .leaning: return "判断不了：最像 \(what)，\(confidence)，还不能当结论。\(why(report))"
+        case .candidate: return "候选：\(what)，\(confidence)。要先排除一些测量点才成立，不能当结论"
+        case .cannotJudge: return "判断不了。\(why(report))"
+        }
+    }
+
+    private static func why(_ report: SymmetryReport) -> String {
+        switch report.reason {
+        case .tooFewAngles: "只有 \(report.angles) 个角度，不够用来验证"
+        case .arcTooShort: "测到的角度范围太窄，没有走完一个周期"
+        case .restsOnOneAngle: "去掉其中一个角度，结论就不成立"
+        case .flatButNotVisible: "测到的角度上看不出变化，但有的重数在这些角度本来就看不见"
+        case .notSeparated: "几种可能都说得通，现有的点分不开"
+        case .repeatsDisagree: "同一角度重复测的值不一致，选哪个会改变答案"
+        case nil: ""
+        }
+    }
+
+    private static func axes(_ mirror: SymmetryAxes.Mirror) -> String {
+        switch mirror.state {
+        case .alwaysThere: "\(degrees(mirror.axesDeg))（只有一种重数时必然有，不能说明有 mirror）"
+        case .shared: "\(degrees(mirror.axesDeg))（几种重数共用，是曲线对折对称的证据，还不等于晶体有 mirror）"
+        case .none: "没有（几种重数的轴对不上）"
+        case .cannotJudge: "这些角度定不出来"
+        }
+    }
+
+    private static func standing(_ report: SymmetryReport) -> [String] {
+        func list(_ wanted: SymmetryReport.Fold.Standing) -> String {
+            report.folds.filter { $0.standing == wanted }.map { String($0.fold) }.joined(separator: "、")
+        }
+        var lines: [String] = []
+        let open = report.folds.filter { $0.standing == .open && $0.support >= 0.05 && !($0.fold == report.fold && report.state != .cannotJudge) }
+        if report.state != .conclusion, !open.isEmpty || report.noDependence >= 0.05 {
+            let words = open.map { "\($0.fold) 重（\(number($0.support * 100))%）" } + (report.noDependence >= 0.05 ? ["没有角度依赖（\(number(report.noDependence * 100))%）"] : [])
+            lines.append("还说得通的：" + words.joined(separator: "、"))
+        }
+        if report.kind != .flat, !list(.ruledOut).isEmpty { lines.append("单独说不通的：\(list(.ruledOut)) 重") }
+        if !list(.notVisible).isEmpty { lines.append("这些角度看不见的：\(list(.notVisible)) 重") }
+        if report.kind == .flat {
+            let partly = report.folds.filter(\.partlyVisible).map { String($0.fold) }.joined(separator: "、")
+            if !partly.isEmpty { lines.append("例外：\(partly) 重如果峰正好落在测量角度的正中间，这些角度看不出来") }
+        }
+        return lines
+    }
+
+    private static func doubts(_ report: SymmetryReport) -> [String] {
+        report.suspects.map { point in
+            let value = "\(number(point.angleDeg))° 的 \(number(point.value))"
+            let expected = "其他角度预测 \(number(point.expected ?? 0)) ± \(number(point.tolerance ?? 0))"
+            return switch point.reason {
+            case .otherAnglesExpectAnotherValue: "疑似误测量：\(value)。\(expected)，而同一角度的另一次测量对得上。没有删除，只是没用它"
+            case .notChosen: "这个答案没有用：\(value)。其他角度不够判断谁对谁错，所以只是候选"
+            case .farFromTheOtherAngles: "可疑：\(value)。\(expected)。要复测才能确定"
+            }
+        }
+    }
+
+    private static func basis(_ report: SymmetryReport) -> [String] {
+        var line = "依据：\(report.angles) 个角度，\(report.values) 个值"
+        if let spare = report.spareAngles { line += "，其中 \(max(spare, 0)) 个角度用来验证" }
+        line += report.errorsGiven ? "，用了给出的误差" : "，没有给误差"
+        if report.choices > 1 { line += "；试了 \(report.choices) 种取舍，可信度已经扣掉" }
+        guard let times = report.errorsTooSmallBy else { return [line] }
+        return [line, "给出的误差偏小：点的散布是它的 \(number(times)) 倍，已按实际散布计算"]
+    }
+
+    private static func degrees(_ angles: [Double]) -> String { angles.map { "\(number($0))°" }.joined(separator: "、") }
+
+    private static func number(_ value: Double) -> String { String(format: abs(value) >= 1000 ? "%.0f" : "%.3g", value) }
+}

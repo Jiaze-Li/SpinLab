@@ -20,7 +20,7 @@ This asks for Samples whose 1ω AHE is about the same at every angle while 2ω o
    - `higheronly(2w, 3w)`: R_AHE of 2ω or 3ω depends on the angle while that of 1ω does not. Both HFE and WA have to say so, and only closed loops clear of noise count. What is too poor to show it is a no; cannot be judged is left for a second angle or a 1ω that was not measured. Its matches carry `caveats` (one temperature only, weak evidence): report them.
    - `scorehigher(2w, 3w[, strategy[, threshold]])`: uses a three-way structural partition (`notMultiAngle` for at most one readable angle, `needsRemeasurement` for multiple angles with no aligned 1ω + higher-harmonic group, and `evaluable` for all aligned multi-angle Samples) and scores every `evaluable` Sample continuously on `0...100` using a replaceable `HigherOrderScoringStrategy` (default: `bottleneck`, threshold `50`).
    - Join them with `and`, `or`, `not` and parentheses. Add `WA` to use the window average instead of HFE. A wrong word prints this list.
-2. **If a condition is missing** (an n-fold symmetry, the substrate, another measurement type), say which one and stop. Do not stand in for it: no reading of figures, record files, the database, `raw-plots table` or `analyze extract` to make a list, and no script. A new condition is a change of SpinLab.
+2. **If a condition is missing** (the substrate, samples with an n-fold symmetry, another measurement type), say which one and stop. Do not stand in for it: no reading of figures, record files, the database, `raw-plots table` or `analyze extract` to make a list, and no script. A new condition is a change of SpinLab.
 3. **Report the run.** Give the run id, the conditions with their limits, the matches with their numbers, the Samples that cannot be judged with the reason, and the `page` to open. Never add, drop or reorder a Sample. A Sample the researcher misses in the list is explained by its line in the run, not by a look at its figures. Where the researcher judges a Sample differently from its figures, name it apart from the run's list with the reason.
 4. **`--run <id>`** asks a saved run again: `same`, or `changed` with the Datasets and Samples that differ.
 
@@ -49,6 +49,7 @@ This page says how to work. The science and the data rules live in their own doc
 | What Batch, Sample and Device mean; unknowns; confirmed writes | [specs/03](../specs/03_DATA_MODEL.md) |
 | How names and folders are read; warnings and refusals | [specs/01](../specs/01_PRODUCT_RULES.md) |
 | Labels and display units | [specs/05](../specs/05_PLOT_RULES.md#axis-labels-and-units) |
+| The symmetry of an angle dependence (how many-fold, mirror axes) | [Analysis tools](ANALYSIS_TOOLS.md) |
 | Commands an agent can run inside the app | [Agent command line](architecture/inbox/AGENT_CLI.md) |
 
 ## Boundaries
@@ -60,6 +61,7 @@ This page says how to work. The science and the data rules live in their own doc
 | Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `growths check`, `new-samples check`, `relay status` | nothing | no |
 | Screening | `analyze screen`, `topics screen` | the run (`result.json`, a page and the figures of the matches) and, for a task, the list of rounds in SpinLab's own data folder, never the Library | no |
 | Screening result of a task | `topics submit --approve` | one immutable update under `records/research/` of the Library, written by SpinLab from the result it showed last | as for a research draft |
+| Analysis tools | `tool symmetry` | the result under its id (`tool-results/` of SpinLab's own data folder), and a new `--out` file; reads no Library | no |
 | Temporary analysis | `analyze list`, `analyze options`, `analyze run`, `analyze figures`, `analyze extract`, `analyze recompute` | only a new `--out` file or folder, never the Library; nothing is kept | no |
 | Library write (the researcher confirms each one) | `apply` (can move confirmed discards to the Trash), `plot`, `archive-folders set`, `archive-folders remove`, `growths convert`, `new-samples create` | Library or settings | no |
 | Raw-value plots | `raw-plots draw` | only `_spinlab/raw_plots/` of the Library (pictures, curves and their record, which can be drawn again at any time); no Source, Dataset, Plot or Sample is changed | with the site's normal content, under its access rules |

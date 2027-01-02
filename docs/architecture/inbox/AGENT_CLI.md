@@ -32,6 +32,7 @@ SpinLab --inbox-agent analyze options [--dataset <id,…>] [--source <id,…>] [
 SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <analysis.json>]
 SpinLab --inbox-agent analyze screen --where '<question>' [--sample <uid,…>] | --run <id>, each with [--library <folder>] [--out <summary.json>]
+SpinLab --inbox-agent tool symmetry --points '<angle>:<value>[±<error>], …' [--error <e>] | --in <points.json> | --result <id>, each with [--out <report.json>]
 SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] \
         | submit --draft <draft.json> [--approve <label>] [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] \
         | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | submit --approve <label> --topic <id> \
@@ -402,6 +403,14 @@ For multi-device harmonic reports, select every relevant Dataset in one submissi
 A failure names its step and keeps what is already safe. The same command run again recomputes the figures (they are the same for the same Datasets), stores nothing twice (`save.state: "alreadyStored"`) and finishes the publish. `--out` may not be inside the Library; in an isolated launch it must be inside the isolated folders. The draft never sets or widens the publish authorization: `topics publish-scope set` only leaves a waiting request, and only a person confirming it in SpinLab's Publish page authorizes sending.
 
 `webSampleID` of a figure set's `samples` is the Sample record's `id`, the one the Library page uses, so a topic page opens the right Sample and back. The end-to-end acceptance of this entry is `scripts/research_e2e.py` ([RESEARCH_TOPIC_SYNC.md](../publish/RESEARCH_TOPIC_SYNC.md#end-to-end-acceptance)).
+
+## Analysis tools (`tool <name>`)
+
+`tool symmetry` (`AnalysisToolCommand`, `spinlab.symmetry/v1`) answers how many-fold an angle dependence is. When to use it and how to report it is in [Analysis Tools](../../ANALYSIS_TOOLS.md); its words and its output are described by `tool symmetry --help`, which is part of the tool.
+
+- **The tools stand beside the screening engine and alone** (`Sources/SpinLabApp/Workbench/AnalysisTools/`, one folder each): numbers in, report out. They read no Library, call no other part of SpinLab and each other neither; `AnalysisToolCommandTests` checks it.
+- **How `symmetry` decides.** Least squares on the measured angles, without interpolation, for every combination of 1, 2, 3, 4 and 6-fold; the combinations are compared by their Bayes factor (hyper-g prior), which costs every further parameter and gives nothing to a fit without spare points. `SymmetryJudge` holds the limits of a conclusion, `SymmetryRepeats` the rule for repeats that disagree: the other angles decide first, otherwise every choice is analysed and the best one is a `candidate` with the number of choices taken off its support. `SymmetryExamTests` is its exam; its marks may only be raised.
+- **The id** (`sym-…`) stands for the points and the tool version. The report with its input is kept in `tool-results/` of SpinLab's own data folder; `--result <id>` calculates it again from the kept points. Exit code 0, or 1 when today's answer differs from the kept one. `toolVersion` rises with every change that can change an answer.
 
 ## Recomputing a saved update (`analyze recompute`, `spinlab.research-recompute/v1`)
 
