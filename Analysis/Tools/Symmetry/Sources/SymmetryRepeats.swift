@@ -1,10 +1,10 @@
-import Foundation
+import AnalysisFramework
 
 /// The symmetry of all points, with repeats that disagree and points that do not fit. No point is ever deleted: a suspect is
 /// named with the reason, and an answer that needs a choice between points is a `candidate`, never a conclusion.
 struct SymmetryAnalysis {
     struct Suspect: Equatable, Sendable {
-        enum Reason: String, Codable, Sendable {
+        enum Reason: String, Sendable {
             /// A repeat of the angle fits what the other angles expect, this value does not.
             case otherAnglesExpectAnotherValue
             /// The best answer needs the other value of this angle.

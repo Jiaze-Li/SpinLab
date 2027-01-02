@@ -12,6 +12,10 @@ let package = Package(
             targets: ["SpinLabApp"]
         )
     ],
+    dependencies: [
+        // The analyses, a package of their own that knows nothing of SpinLab.
+        .package(path: "Analysis")
+    ],
     targets: [
         .target(
             name: "SpinLabCore",
@@ -28,7 +32,8 @@ let package = Package(
             name: "SpinLabApp",
             dependencies: [
                 "SpinLabCore",
-                "SpinLabDomain"
+                "SpinLabDomain",
+                .product(name: "AnalysisList", package: "Analysis")
             ],
             path: "Sources/SpinLabApp",
             resources: [
@@ -45,7 +50,8 @@ let package = Package(
                 "TestFilesBoundary",
                 "SpinLabApp",
                 "SpinLabCore",
-                "SpinLabDomain"
+                "SpinLabDomain",
+                .product(name: "AnalysisList", package: "Analysis")
             ],
             path: "Tests/SpinLabAppTests",
             exclude: [

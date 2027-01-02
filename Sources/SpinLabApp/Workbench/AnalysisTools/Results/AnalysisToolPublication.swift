@@ -1,61 +1,62 @@
+import AnalysisFramework
+import AnalysisList
 import Foundation
 
-/// Makes the results of analysis tools part of a research update. The agent gives only the ids. SpinLab calculates each result again
-/// from the kept input and has the check of its tool (`AnalysisToolCheck`) hold every value against its Dataset. What is the same for
-/// every tool is checked here, whatever the tool's own check does.
+/// Makes the results of analyses part of a research update, in the same way for every analysis. The agent gives only the ids. SpinLab runs
+/// the analysis on the Library once more and takes what comes out today: a result that does not come out again, or whose values somebody
+/// typed, is refused.
 struct AnalysisToolPublication {
-    /// Every tool whose results can be published. The one place a new tool is added to.
-    static let checks: [any AnalysisToolCheck] = [SymmetryCheck(), CompareCheck()]
-
     var store = AnalysisToolResults()
-    let library: AnalysisToolLibrary
-    var checks = Self.checks
+    let rootURL: URL
+    let assets: LibraryAssetService
 
     func results(_ ids: [String]) throws -> (results: [ResearchToolResult], problems: [String]) {
         var results: [ResearchToolResult] = [], problems: [String] = []
+        var today: [[String]: [AnalysisToolResult]] = [:]
         if Set(ids).count < ids.count { problems.append("toolResults names an id twice.") }
         for id in ids {
-            do { results.append(try result(id)) } catch let refusal as AnalysisToolRefusal {
-                problems.append("Tool result \(id): \(refusal.localizedDescription)")
+            func refuse(_ why: String) { problems.append("Tool result \(id): \(why)") }
+            // The one calculation that is not in the package yet (#1175).
+            if id.hasPrefix("cmp-") {
+                do { results.append(try CompareCheck(rootURL: rootURL, assets: assets).result(store.kept(id))) } catch { refuse(error.localizedDescription) }
+                continue
             }
+            let kept: AnalysisToolResult
+            do { kept = try store.load(id) } catch {
+                refuse(error.localizedDescription)
+                continue
+            }
+            guard let analysis = analyses.first(where: { $0.name == kept.report.tool }) else { refuse("SpinLab has no analysis called \(kept.report.tool)"); continue }
+            guard let uid = kept.sampleUID, let method = kept.method, let sample = assets.activeSample(uid, rootURL: rootURL) else {
+                refuse("its values do not come from a Sample of this Library, so SpinLab cannot stand for them. Run tool \(analysis.name) --sample <name>, or describe the result in the text")
+                continue
+            }
+            let key = [analysis.name, uid, method]
+            if today[key] == nil { today[key] = try AnalysisOfSamples(analysis: analysis, rootURL: rootURL, assets: assets, method: method).run([.init(uid: uid, name: sample.displayName)]).kept }
+            guard let found = today[key]?.first(where: { $0.id == id }) else {
+                refuse("SpinLab does not get this result from the Library today: a Dataset of the Sample was added or corrected, or the analysis has a new version. Run tool \(analysis.name) --sample \(sample.displayName) and use the new id")
+                continue
+            }
+            results.append(try published(found, of: analysis, sampleUID: uid, sample: sample.displayName, method: method))
         }
         return (results, problems)
     }
 
-    private func result(_ id: String) throws -> ResearchToolResult {
-        guard let check = checks.first(where: { id.hasPrefix("\($0.idPrefix)-") }) else {
-            throw AnalysisToolRefusal("no analysis tool gives an id like this; ids start with \(checks.map { "\($0.idPrefix)-" }.joined(separator: ", "))")
+    private func published(_ result: AnalysisToolResult, of analysis: Analysis, sampleUID: String, sample: String, method: String) throws -> ResearchToolResult {
+        let report = result.report
+        let datasets = try Set(report.table.rows(of: AnalysisTable.source)).sorted().compactMap { id in
+            try assets.listMeasurementCatalog(query: .init(datasetID: id), includeSourceOnly: false, rootURL: rootURL).datasets.first.map { ResearchDatasetRef(id: id, revision: $0.revision) }
         }
-        return try result(id, by: check)
-    }
-
-    private func result<Check: AnalysisToolCheck>(_ id: String, by check: Check) throws -> ResearchToolResult {
-        let kept: Check.Report
-        do { kept = try store.load(id) } catch { throw AnalysisToolRefusal(error.localizedDescription) }
-        let report: Check.Report
-        do { report = try check.calculatedAgain(kept) } catch { throw AnalysisToolRefusal("the tool does not take its kept input any more: \(error.localizedDescription). Run the tool again and use the new id") }
-        guard report == kept else {
-            throw AnalysisToolRefusal("the tool gives another answer for the same points today: its version changed, or the kept file was edited. Run the tool again and use the new id")
-        }
-        let result = try check.checked(report, in: library)
-        // A mistake in the check of a tool may not publish a value without its Dataset, or under another tool's name.
-        guard result.id == id, result.tool == check.tool, !result.points.isEmpty else { throw AnalysisToolRefusal("the check of \(check.tool) gave the result of something else") }
-        let allowedUIDs = result.sampleUIDs.map(Set.init) ?? [result.sampleUID]
-        for point in result.points {
-            let expectedUID = point.sampleUID ?? result.sampleUID
-            guard allowedUIDs.contains(expectedUID),
-                  let entry = try library.entry(point.dataset.id),
-                  entry.sampleUID == expectedUID,
-                  entry.revision == point.dataset.revision else {
-                throw AnalysisToolRefusal("Dataset \(point.dataset.id) is not in this Library under Sample \(expectedUID) at the revision it was read from")
-            }
-        }
-        return result
+        return ResearchToolResult(
+            id: result.id, tool: analysis.name, title: analysis.title, toolVersion: report.toolVersion, sampleUID: sampleUID, sample: sample,
+            quantity: AnalysisLibraryTable.quantity, method: method, conditions: report.conditions, state: report.state, summary: report.summary,
+            sources: report.methods.map { "\($0.formula)（\($0.paper)，doi:\($0.doi)）" }, table: report.table.csv, datasets: datasets
+        )
     }
 }
 
 extension ThreeOmegaResearchEvidence.Filling {
     func toolResults(_ ids: [String], rootURL: URL, assets: LibraryAssetService) throws -> (results: [ResearchToolResult], problems: [String]) {
-        try AnalysisToolPublication(store: toolResultsFolder.map { AnalysisToolResults(folder: $0) } ?? AnalysisToolResults(), library: .init(rootURL: rootURL, assets: assets)).results(ids)
+        try AnalysisToolPublication(store: toolResultsFolder.map { AnalysisToolResults(folder: $0) } ?? AnalysisToolResults(), rootURL: rootURL, assets: assets).results(ids)
     }
 }

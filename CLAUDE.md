@@ -6,7 +6,7 @@
 
 > **问"哪些样品……"（筛选、挑选、找特殊样品）时，只用 `SpinLab --inbox-agent analyze screen`。** 不看图挑，不自己读记录文件或写脚本筛。没有对应的条件，就说缺哪个条件并停下。回答必须带运行编号（`screen-…`），没有编号的名单不是筛选结果。分析一个课题时，先用 `topics show` 看它的 `screeningTasks`：用户写在研究计划里的筛选规则就在那里，用 `topics screen` 照着筛，看过结果后在提交分析时一起批准（`topics submit --draft … --approve <标签>`），SpinLab 把两样一次发布；不自己另定规则。→ [怎么问](docs/SCIENCE_OPERATIONS.md#which-samples)
 
-> **问"几重、对称性、mirror"时，只用 `SpinLab --inbox-agent tool symmetry`。** 用户没提工具也一样。不自己拟合，不看图判断；工具用不了就直说并停下。回答分两块：【SpinLab 计算】带结果编号（`sym-…`），【AI 分析】写自己的看法。→ [分析工具](docs/ANALYSIS_TOOLS.md)
+> **分析测量数据之前，先运行 `SpinLab --inbox-agent tool list`。** 里面有分析能回答的问题，就只用那个分析，用户没提工具也一样。不自己算、拟合或看图判断；用不了就直说并停下。没有分析能回答的，AI 可以自己分析。回答分两块：【SpinLab 计算】带结果编号，【AI 分析】写自己的看法。→ [分析工具](docs/ANALYSIS_TOOLS.md)
 
 ## SpinLab 是什么
 

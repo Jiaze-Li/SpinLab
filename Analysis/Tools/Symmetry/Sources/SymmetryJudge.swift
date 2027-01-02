@@ -1,8 +1,8 @@
-import Foundation
+import AnalysisFramework
 
 /// What one set of points says about the rotation symmetry, before repeats and outliers are considered.
 struct SymmetryVerdict: Equatable, Sendable {
-    enum State: String, Codable, Sendable {
+    enum State: String, Sendable {
         /// The data settle it.
         case conclusion
         /// The likeliest answer, without enough evidence.
@@ -12,7 +12,7 @@ struct SymmetryVerdict: Equatable, Sendable {
         case cannotJudge
     }
 
-    enum Kind: String, Codable, Sendable {
+    enum Kind: String, Sendable {
         /// The values repeat with one rotation.
         case fold
         /// One fold order has the main share, others are there too and break it.
@@ -23,7 +23,7 @@ struct SymmetryVerdict: Equatable, Sendable {
         case flat
     }
 
-    enum Reason: String, Codable, Sendable {
+    enum Reason: String, Sendable {
         case tooFewAngles, arcTooShort, restsOnOneAngle, flatButNotVisible, notSeparated, repeatsDisagree, withinNoise
     }
 

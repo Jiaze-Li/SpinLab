@@ -106,7 +106,6 @@
       "subdirs": [
         "AnalysisTools/Compare",
         "AnalysisTools/Results",
-        "AnalysisTools/Symmetry",
         "Modules/AngularFit",
         "Modules/IVAngleDependence",
         "Modules/PowerLawFit",
@@ -136,7 +135,6 @@
       "sublayers": {
         "AnalysisTools/Compare": "Logic",
         "AnalysisTools/Results": "State",
-        "AnalysisTools/Symmetry": "Logic",
         "Modules/AngularFit": "Logic",
         "Modules/IVAngleDependence": "Logic",
         "Modules/PowerLawFit": "Logic",

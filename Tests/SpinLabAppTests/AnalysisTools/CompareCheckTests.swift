@@ -46,15 +46,15 @@ struct CompareCheckTests {
                 .init(label: "2.5 J/cm2", variableValue: 2.5, entries: [.init(sampleUID: uidB, sample: "Sample B", device: "0deg", value: valB, source: dsB)])
             ]
         ))
-        try lab.tools.keep(report)
+        try lab.tools.keep([report])
 
         let saved = try lab.save([report.id])
         let update = try lab.world.update(saved)
         let stored = try #require(update.toolResults?.first)
         #expect(stored.id == report.id)
         #expect(stored.tool == "compare")
-        #expect(stored.comparisonVariable == "frontEnergy")
-        #expect(stored.substrate == sampleA.substrateDisplay)
+        #expect(stored.conditions?.first == "by frontEnergy" && stored.table?.hasPrefix("frontEnergy_J/cm2,sample,R_AHE_Ω,") == true && stored.datasets?.count == 2)
+        #expect(stored.conditions?.contains(sampleA.substrateDisplay) == true)
         #expect(Set(stored.sampleUIDs ?? []) == Set([uidA, uidB]))
         let updateSampleUIDs = Set(update.samples.map(\.uid))
         #expect(updateSampleUIDs.isSuperset(of: [uidA, uidB]))
@@ -72,7 +72,7 @@ struct CompareCheckTests {
                 .init(label: "2.5 J/cm2", variableValue: 2.5, entries: [.init(sampleUID: uidB, sample: "Sample B", device: "0deg", value: valB, source: dsB)])
             ]
         ))
-        try lab.tools.keep(tampered)
+        try lab.tools.keep([tampered])
         try lab.expectRefused(tampered.id, saying: "differs from SpinLab's current value")
     }
 }

@@ -47,7 +47,9 @@ from pathlib import Path
 
 MAP = "docs/DOCS_MAP.md"
 ENTRY_DOCS = ("CLAUDE.md", "AGENTS.md")
-SOURCE_ROOTS = ("Sources/",)
+# Analysis/analysis.py keeps these in step with the code, so that a new analysis is registered nowhere by hand.
+KEPT_BY_ANALYSES = re.compile(r"Analysis/(?:INPUT|Tools/[^/]+/Method)\.md")
+SOURCE_ROOTS = ("Sources/", "Analysis/")
 DOCS_HEADING = "## Documents"
 UNDESCRIBED_HEADING = "## Undescribed code"
 
@@ -162,7 +164,7 @@ def check_entry(root: Path, e: Entry, files: list[str], workflows: str) -> list[
             problems.append(f"{where}: code path {code} does not exist (a folder ends with /)")
     for check in e.checks:
         if TEST_CLASS.match(check):
-            if not any(f.startswith("Tests/") and f.endswith("/" + check + ".swift") for f in files):
+            if not any(f.startswith(("Tests/", "Analysis/")) and f.endswith("/" + check + ".swift") for f in files):
                 problems.append(f"{where}: test {check} has no file Tests/**/{check}.swift")
         elif check.startswith("scripts/"):
             if not (root / check).is_file():
@@ -193,7 +195,7 @@ def reachable(root: Path, docs: set[str]) -> set[str]:
 def find_problems(root: Path) -> list[str]:
     root = root.resolve()
     files = tracked(root)
-    docs = set(tracked(root, "*.md"))
+    docs = {doc for doc in tracked(root, "*.md") if not KEPT_BY_ANALYSES.fullmatch(doc)}
     entries, undescribed, problems = read_map(root)
     if not entries and problems:
         return problems

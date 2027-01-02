@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import SpinLabApp
+@testable import AnalysisSymmetry
 
 /// The exam of the symmetry tool: made-up measurements whose answer is known, and traps where it has to say that it cannot
 /// judge. The marks below are the ones it has reached. A change that answers wrong more often, or right less often, fails here:
@@ -93,7 +93,7 @@ struct SymmetryExamTests {
     enum Mark { case right, wrong, cannotJudge, leansRight, leansWrong }
 
     static func mark(_ question: Question) throws -> Mark {
-        let report = try SymmetryTool.run(.init(points: question.points(), halfTurn: question.halfTurn))
+        let report = try SymmetryReport(.init(points: question.points(), halfTurn: question.halfTurn))
         guard report.state != .cannotJudge else { return .cannotJudge }
         let found = Set(report.components.map(\.fold)), truth = Set(question.truth)
         let correct: Bool

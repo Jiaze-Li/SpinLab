@@ -154,14 +154,12 @@
       <div class="rs-analysis-filters" id="rs-analysis-filters" role="group" aria-label="Filter analyses">
         <button type="button" class="rs-filter-pill is-active" data-filter="all">All</button>
         <button type="button" class="rs-filter-pill" data-filter="screening">Screening</button>
-        <button type="button" class="rs-filter-pill" data-filter="symmetry">Symmetry</button>
-        <button type="button" class="rs-filter-pill" data-filter="compare">Compare</button>
+        ${R.toolFilters(all.updates)}
         <button type="button" class="rs-filter-pill" data-filter="history">History</button>
       </div>
       <div class="rs-analysis-list">
         ${R.screeningSection(all)}
-        ${R.symmetrySection(ctx, all.updates)}
-        ${R.compareSection(ctx, all.updates)}
+        ${R.toolSections(ctx, all.updates)}
         ${historySection}
       </div>
     </div>`;
@@ -373,7 +371,7 @@
     ${prev ? `<section aria-labelledby="chg-h"><h2 id="chg-h">What changed</h2>
       <a href="${esc(R.updateHref(topicId, prev.id))}">Previous report · ${esc(prev.data?.title || prev.id)}</a>
       ${notNew.length ? `<ul class="rs-changes">${notNew.map((c) => `<li>${chip(c.state, R.CHANGE[c.change] || c.change)} <a href="#claim-${esc(c.id)}">${esc(c.text)}</a></li>`).join("")}</ul>` : ""}</section>` : ""}
-    ${(d.toolResults || []).length ? R.symmetrySection(ctx, [update], { anchor: true }) + R.compareSection(ctx, [update], { anchor: true }) : ""}
+    ${R.toolSections(ctx, [update], { anchor: true })}
     <section aria-labelledby="cl-h"><h2 id="cl-h">Findings</h2>${R.aiMark(update)}
       ${(d.claims || []).length ? d.claims.map((c) => R.renderClaim(ctx, update, c, { openCounter: true })).join("") : `<p class="rs-empty">No findings recorded.</p>`}</section>
     <details class="rs-details rs-source"${skipped.length ? " open" : ""}><summary>Data and authorship</summary>
@@ -413,8 +411,7 @@
     setTitle(update.data.title);
     root.innerHTML = `${header(update.data.title, [["Research", RESEARCH_HREF], [loaded.topic.title, topicHref]], R.resultsMeta(update), "Calculated by SpinLab · no judgement")}
       ${statusNotice(loaded)}<p class="rs-summary">${esc(update.data.summary)}</p>
-      ${R.symmetrySection(ctx, [update], { anchor: true })}
-      ${R.compareSection(ctx, [update], { anchor: true })}
+      ${R.toolSections(ctx, [update], { anchor: true })}
       <div class="rs-jumps"><a href="${esc(topicHref)}">View research →</a></div>`;
     state("ready");
   }

@@ -55,6 +55,9 @@ ALLOWED_LOCATIONS = [
     "docs/architecture/workbench/**/*.md",
     "docs/architecture/spinlab/rules/README.md",
     "scripts/gui_validation/README.md",
+    # The analyses go to people without SpinLab, so what they need to read goes with them.
+    "Analysis/*.md",
+    "Analysis/Tools/*/Method.md",
 ]
 
 # Task-material names are never allowed, wherever they are.
@@ -100,7 +103,7 @@ BASELINE_OWNERS: dict[str, int | None] = {
 }
 BASELINE_FILE = re.compile(r"scripts/[^/]*baseline[^/]*\.json\Z")
 
-CODE_ROOTS = ("Sources/", "Tests/", "scripts/", "specs/", "docs/", "Resources/", ".github/")
+CODE_ROOTS = ("Sources/", "Tests/", "Analysis/", "scripts/", "specs/", "docs/", "Resources/", ".github/")
 SOURCE_FILE = re.compile(r"[\w+./-]*[\w-]\.(swift|py|sh)")
 BACKTICK = re.compile(r"`([^`\n]+)`")
 LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
@@ -260,10 +263,10 @@ def check_rule_rows(root: Path, rel: str, rows: list[list[str]], files: list[str
             if not checks:
                 problems.append(f"{rel}: rule {rule_id}: Enforced names no check in backticks")
             for check in checks:
-                if check.startswith("scripts/"):
+                if check.startswith(("scripts/", "Analysis/")):
                     exists = (root / check).is_file()
                 elif TEST_CLASS.match(check):
-                    exists = any(f.startswith("Tests/") and f.endswith("/" + check + ".swift")
+                    exists = any(f.startswith(("Tests/", "Analysis/")) and f.endswith("/" + check + ".swift")
                                  for f in files)
                 else:
                     problems.append(f"{rel}: rule {rule_id}: {check} is not a script under "

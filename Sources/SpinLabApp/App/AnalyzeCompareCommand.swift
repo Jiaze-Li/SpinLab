@@ -37,7 +37,7 @@ enum AnalyzeCompareCommand {
         let report: CompareReport
         var exitCode: Int32 = 0
         if let id = words["--result"] {
-            let kept: CompareReport = try store.load(id)
+            let kept: CompareReport = try store.kept(id)
             report = try CompareTool.run(kept.input)
             exitCode = report == kept ? 0 : 1
         } else {
@@ -48,8 +48,8 @@ enum AnalyzeCompareCommand {
             let input = try JSONDecoder().decode(CompareInput.self, from: data)
             report = try CompareTool.run(input)
         }
-        try store.keep(report)
-        return try written(AnalysisToolResults.encode(report), exitCode, to: output)
+        try store.keep([report])
+        return try written(ScreeningRun.encode(report), exitCode, to: output)
     }
 
     private static func runLibrary(
@@ -88,8 +88,8 @@ enum AnalyzeCompareCommand {
             runner.quantity = quantity
         }
         if let method = words["--method"] {
-            guard SymmetryValues.Kind.methods.contains(method) else {
-                throw AppError.validation("--method is \(SymmetryValues.Kind.methods.joined(separator: " or "))")
+            guard AnalysisLibraryTable.methods.contains(method) else {
+                throw AppError.validation("--method is \(AnalysisLibraryTable.methods.joined(separator: " or "))")
             }
             runner.method = method
         }

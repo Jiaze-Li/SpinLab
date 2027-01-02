@@ -294,7 +294,7 @@ struct CompareOfSamples {
                     groups: groups
                 )
                 let report = try CompareTool.run(input)
-                try store.keep(report)
+                try store.keep([report])
 
                 var figureImagePath: String?
                 var figureDataPath: String?

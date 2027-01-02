@@ -1,9 +1,9 @@
-import Foundation
+import AnalysisFramework
 
 /// The report in plain Chinese. The sentences say no more than the report does, so they can be passed on word for word.
 enum SymmetryWording {
-    static func lines(_ report: SymmetryReport, hiddenAmplitude: Double?, mean: Double) -> [String] {
-        var lines = [answer(report, hiddenAmplitude: hiddenAmplitude, mean: mean)]
+    static func lines(_ report: SymmetryReport) -> [String] {
+        var lines = [answer(report)]
         for part in report.components {
             var line = "\(part.fold) 重成分：幅度\(part.peakDeg == nil ? "至少 " : " ")\(number(part.amplitude))"
             if let error = part.amplitudeError { line += " ± \(number(error))" }
@@ -19,21 +19,21 @@ enum SymmetryWording {
         lines += doubts(report)
         lines += basis(report)
         let next = report.nextAngles
-        if !next.repeated.isEmpty { lines.append("先复测：\(degrees(next.repeated))") }
+        if !next.repeated.isEmpty { lines.append("重复测量能定下来的：\(degrees(next.repeated))") }
         if !next.new.isEmpty {
-            let side = report.input.halfTurn == nil ? "" : "（转 180° 的位置是同一个方向，不用另外测）"
-            lines.append((next.errorsFirst == true ? "30° 一格的方向都测过了。先把每个方向重复测几次，量出误差；还不够再补：" : "建议补测：") + degrees(next.new) + side)
+            let side = report.input.halfTurn == nil ? "" : "（转 180° 的位置是同一个方向）"
+            lines.append((next.errorsFirst == true ? "30° 一格的方向都测过了。能分清的是每个方向的重复误差，其次是这些角度：" : "能分清的角度：") + degrees(next.new) + side)
         }
         return lines
     }
 
     /// Which rule for half a turn was used, with the condition it stands on.
     private static func rule(_ report: SymmetryReport) -> String {
-        let condition = "这是调用方声明的，前提是霍尔引线跟着电流一起转，磁场和磁化状态不变"
+        let condition = "这条规则来自谐波次数（奇数次相同，偶数次相反）或表里写的 half_turn，不是从数据看出来的；前提是引线跟着电流一起转，磁场和磁化状态不变"
         return switch report.input.halfTurn {
         case .same: "角度规则：θ 和 θ+180° 是同一个测量，数值相同，所以 1、3 重不可能，2 重是必然有的、不说明晶体有 2 重轴。\(condition)"
-        case .opposite: "角度规则：θ 和 θ+180° 是同一个测量，只差一个负号，所以 2、4、6 重不可能。\(condition)，而且电流的正负方向没有接反"
-        case nil: "角度规则：没有声明，θ 和 θ+180° 当作两个方向。如果转 180° 其实是同一个测量，要声明后重算"
+        case .opposite: "角度规则：θ 和 θ+180° 的值大小相同、符号相反，所以 2、4、6 重不可能。\(condition)，而且电流的正负方向没有接反"
+        case nil: "角度规则：没有声明，θ 和 θ+180° 当作两个方向。转 180° 如果有规律，声明后重算，答案会不同"
         }
     }
 
@@ -42,14 +42,14 @@ enum SymmetryWording {
         let wrong = pairs.filter { !$0.agree }
         guard !wrong.isEmpty else { return ["检查：转 180° 的 \(pairs.count) 对都和规则一致"] }
         let found = wrong.map { "\(number($0.angleDeg))° 是 \(number($0.value))，\(number($0.oppositeDeg))° 是 \(number($0.oppositeValue))" }.joined(separator: "；")
-        let expected = report.input.halfTurn == .same ? "相同" : "只差一个负号"
-        return ["检查没通过：\(found)，按规则应该\(expected)。这不是角度依赖，先查接线、样品有没有装歪，或者两个器件本来就不同"]
+        let expected = report.input.halfTurn == .same ? "相同" : "大小相同、符号相反"
+        return ["检查没通过：\(found)，按规则应该\(expected)。这不是角度依赖，可能是接线、样品装歪，或者两个器件本来就不同"]
     }
 
     private static func devices(_ report: SymmetryReport) -> [String] {
         guard let devices = report.devices else { return [] }
         guard let difference = devices.largestDifference, let at = devices.atDeg else {
-            return ["器件：每个方向只有一个器件，分不开这是角度造成的，还是器件本身的差别。要分开，同一方向得再测一个器件" + (report.input.halfTurn == nil ? "" : "（转 180° 的也行）")]
+            return ["器件：每个方向只有一个器件，分不开这是角度造成的，还是器件本身的差别。能分开的是同一方向的第二个器件" + (report.input.halfTurn == nil ? "" : "（转 180° 的也算）")]
         }
         var line = "器件：同一方向的不同器件最多相差 \(number(difference))（\(number(at))°），各方向之间最多相差 \(number(devices.betweenDirections))"
         if difference >= 0.5 * devices.betweenDirections { line += "。器件差别这么大，还说明不了有角度依赖" }
@@ -57,7 +57,7 @@ enum SymmetryWording {
         return [line]
     }
 
-    private static func answer(_ report: SymmetryReport, hiddenAmplitude: Double?, mean: Double) -> String {
+    private static func answer(_ report: SymmetryReport) -> String {
         let parts = report.components.map { "\($0.fold) 重" }.joined(separator: "和 ")
         let what: String
         switch report.kind {
@@ -68,7 +68,7 @@ enum SymmetryWording {
             what = "以 \(report.fold ?? 0) 重为主，" + (others.isEmpty ? "很可能还有别的成分，但还定不下来是几重" : "另有 \(others)成分，严格说不完全对称")
         case .mixed: what = "\(parts)混在一起，没有单一的旋转对称"
         case .flat:
-            let limit = (hiddenAmplitude ?? 0) / max(abs(mean), .leastNormalMagnitude) * 100
+            let limit = (report.hiddenAmplitude ?? 0) / max(abs(report.mean), .leastNormalMagnitude) * 100
             what = "没有角度依赖（就算有，幅度也不超过平均值的 \(number(limit))%）"
         case nil: what = ""
         }
@@ -76,7 +76,7 @@ enum SymmetryWording {
         switch report.state {
         case .conclusion: return report.kind == .flat ? "结论：\(what)" : "结论：\(what)，\(confidence)"
         case .leaning: return "判断不了：最像 \(what)，\(confidence)，还不能当结论。\(why(report))"
-        case .candidate: return "候选：\(what)，\(confidence)。要先排除一些测量点才成立，不能当结论"
+        case .candidate: return "候选：\(what)，\(confidence)。排除一些测量点才成立，不能当结论"
         case .cannotJudge: return "判断不了。\(why(report))"
         }
     }
@@ -142,7 +142,7 @@ enum SymmetryWording {
             return switch point.reason {
             case .otherAnglesExpectAnotherValue: "疑似误测量：\(value)\(whose)。\(expected)，而同一方向的另一个值对得上。没有删除，只是没用它"
             case .notChosen: "这个答案没有用：\(value)\(whose)。其他角度不够判断谁对谁错，所以只是候选"
-            case .farFromTheOtherAngles: "可疑：\(value)\(whose)。\(expected)。要复测才能确定"
+            case .farFromTheOtherAngles: "可疑：\(value)\(whose)。\(expected)。同一器件的重复测量能定下来"
             }
         }
     }
@@ -152,7 +152,7 @@ enum SymmetryWording {
         var line = "依据：\(report.angles) 个\(what)，\(report.values) 个值"
         if let spare = report.spareAngles { line += "，其中 \(max(spare, 0)) 个\(what)用来验证" }
         line += report.errorsGiven ? "，用了给出的误差" : "，没有给误差"
-        if report.restsOnErrors == true { line += "；这个结论靠误差成立，不用误差就还判断不了，所以误差必须是测出来的" }
+        if report.restsOnErrors == true { line += "；这个结论靠误差成立，不用误差就还判断不了，只有误差是测出来的才算数" }
         if report.choices > 1 { line += "；试了 \(report.choices) 种取舍，可信度已经扣掉" }
         guard let times = report.errorsTooSmallBy else { return [line] }
         return [line, "给出的误差偏小：点的散布是它的 \(number(times)) 倍，已按实际散布计算"]
@@ -160,5 +160,5 @@ enum SymmetryWording {
 
     private static func degrees(_ angles: [Double]) -> String { angles.map { "\(number($0))°" }.joined(separator: "、") }
 
-    private static func number(_ value: Double) -> String { String(format: abs(value) >= 1000 ? "%.0f" : "%.3g", value) }
+    private static func number(_ value: Double) -> String { significant(value) }
 }

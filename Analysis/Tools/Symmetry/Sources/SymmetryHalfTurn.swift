@@ -1,4 +1,4 @@
-import Foundation
+import AnalysisFramework
 
 /// What follows from the rule for half a turn: the fold orders it leaves, and one place for every direction. The 180° to 360°
 /// half says nothing new then: its points are further values of the directions below 180°, never further directions.
@@ -31,7 +31,7 @@ extension SymmetryInput.Point {
 /// What the points say about the rule and about the devices, which no fit can: values of one direction that should agree.
 struct SymmetryDirections {
     /// Two measured angles half a turn apart.
-    struct Opposite: Codable, Equatable, Sendable {
+    struct Opposite: Equatable, Sendable {
         var angleDeg: Double
         var value: Double
         var oppositeDeg: Double
@@ -40,7 +40,7 @@ struct SymmetryDirections {
         var agree: Bool
     }
 
-    struct Devices: Codable, Equatable, Sendable {
+    struct Devices: Equatable, Sendable {
         /// Directions that were measured on one device only.
         var single: [Double]
         /// The largest difference between two devices of one direction, and where; nil when no direction has two.
@@ -60,8 +60,8 @@ struct SymmetryDirections {
             let pairs = directions.compactMap { key, values -> Opposite? in
                 guard let here = Self.mean(values.filter { !$0.turned }), let there = Self.mean(values.filter(\.turned)) else { return nil }
                 return Opposite(
-                    angleDeg: Double(key) / 1000, value: SymmetryReport.rounded(here.value),
-                    oppositeDeg: Double(key + 180_000) / 1000, oppositeValue: SymmetryReport.rounded(there.value * halfTurn.sign),
+                    angleDeg: Double(key) / 1000, value: SymmetryStatistics.rounded(here.value),
+                    oppositeDeg: Double(key + 180_000) / 1000, oppositeValue: SymmetryStatistics.rounded(there.value * halfTurn.sign),
                     agree: abs(here.value - there.value) <= SymmetryAnalysis.allowed(here, there, range: range)
                 )
             }
@@ -69,14 +69,14 @@ struct SymmetryDirections {
         }
         guard points.allSatisfy({ $0.device != nil }) else { return }
         let means = directions.compactMap { Self.mean($0.value)?.value }
-        var found = Devices(single: [], betweenDirections: SymmetryReport.rounded((means.max() ?? 0) - (means.min() ?? 0)))
+        var found = Devices(single: [], betweenDirections: SymmetryStatistics.rounded((means.max() ?? 0) - (means.min() ?? 0)))
         for (key, values) in directions {
             let devices = Dictionary(grouping: values, by: \.device).compactMap { Self.mean($0.value)?.value }
             guard devices.count > 1, let lowest = devices.min(), let highest = devices.max() else {
                 found.single.append(Double(key) / 1000)
                 continue
             }
-            let difference = SymmetryReport.rounded(highest - lowest)
+            let difference = SymmetryStatistics.rounded(highest - lowest)
             if difference > found.largestDifference ?? -1 { (found.largestDifference, found.atDeg) = (difference, Double(key) / 1000) }
         }
         devices = found

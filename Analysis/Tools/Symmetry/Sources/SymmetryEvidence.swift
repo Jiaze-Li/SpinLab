@@ -1,4 +1,4 @@
-import Foundation
+import AnalysisFramework
 
 /// How well every combination of fold orders explains a set of points, as probabilities that add up to 1.
 ///
@@ -128,7 +128,6 @@ struct SymmetryEvidence {
         guard repeats.count > 1, var mean = repeats.first else { return repeats[0] }
         let weights = repeats.map { 1 / (($0.error ?? 1) * ($0.error ?? 1)) }, total = weights.reduce(0, +)
         mean.value = zip(repeats, weights).reduce(0) { $0 + $1.0.value * $1.1 } / total
-        mean.source = nil
         if mean.error != nil {
             mean.error = errorsHold ? 1 / total.squareRoot() : (repeats.reduce(0) { $0 + pow($1.error ?? 0, 2) } / Double(repeats.count)).squareRoot()
         }

@@ -1,0 +1,80 @@
+import AnalysisFramework
+import Foundation
+import SpinLabCore
+
+/// SpinLab's one adapter to the analyses: what is in the Library, as the table any analysis takes. R_AHE of every harmonic as `analyze run`
+/// gives it, one row for each Dataset and harmonic. An analysis that needs something else gets a column here and nowhere else.
+struct AnalysisLibraryTable {
+    typealias Sweep = ThreeOmegaReadOnlyAnalysis.Sweep
+
+    static let quantity = "R_AHE", methods = ["HFE", "WA"]
+
+    struct Row {
+        var sweep: Sweep
+        var harmonic: Int
+        var value: Double?
+        /// Why there is no value.
+        var absence = ""
+        /// As the group has them that was measured alike: a few millikelvin do not make two temperatures.
+        var temperatureK: Double, currentRmsA: Double, frequencyHz: Double?
+    }
+
+    /// What an analysis can ask for, by name: the heading and the cell.
+    private static let columns: [String: (header: String, cell: @Sendable (Row, _ same: Bool) -> String)] = [
+        "value": ("value_ohm", { row, _ in row.value.map { "\($0)" } ?? "" }),
+        "R_AHE": ("R_AHE_ohm", { row, _ in row.value.map { "\($0)" } ?? "" }),
+        "harmonic": ("harmonic", { row, _ in "\(row.harmonic)" }),
+        "angle": ("angle_deg", { row, _ in row.sweep.deviceAngleDeg.map { "\($0)" } ?? "" }),
+        "device": ("device", { row, _ in row.sweep.device.replacingOccurrences(of: ",", with: " ") }),
+        "temperature": ("temperature_K", { row, same in "\(same ? row.temperatureK : row.sweep.temperatureK)" }),
+        "current": ("current_A", { row, same in "\(same ? row.currentRmsA : abs(row.sweep.currentRmsA))" }),
+        "frequency": ("frequency_Hz", { row, same in (same ? row.frequencyHz : row.sweep.frequencyHz).map { "\($0)" } ?? "" }),
+    ]
+    /// Rows that differ in one of these may not be mixed without the analysis knowing.
+    private static let conditions = ["harmonic", "device", "temperature", "current", "frequency"]
+
+    /// The rows one Sample has, with a value or the reason why not.
+    static func rows(_ sweeps: [Sweep], method: String) -> [Row] {
+        let datasets = Dictionary(grouping: sweeps, by: \.datasetID).sorted { $0.key < $1.key }.compactMap { _, all in all.min { $0.harmonic < $1.harmonic }.map { (first: $0, all: all) } }
+        let alike = ThreeOmegaSampleComparison.clusterByCondition(datasets, settings: .init()) {
+            .init(temperatureK: $0.first.temperatureK, currentA: abs($0.first.currentRmsA), frequencyHz: $0.first.frequencyHz, tieBreaker: $0.first.datasetID)
+        }
+        func mean(_ values: [Double]) -> Double { rounded(values.reduce(0, +) / Double(max(values.count, 1))) }
+        return alike.flatMap { group in
+            let temperature = mean(group.map(\.first.temperatureK)), current = mean(group.map { abs($0.first.currentRmsA) }), frequencies = group.compactMap(\.first.frequencyHz)
+            return group.flatMap { first, all in
+                Set(all.map(\.harmonic)).union([1]).sorted().map { harmonic in
+                    let (value, absence) = self.value(harmonic, method, in: all)
+                    return Row(sweep: all.first { $0.harmonic == harmonic } ?? first, harmonic: harmonic, value: value, absence: absence,
+                               temperatureK: temperature, currentRmsA: current, frequencyHz: frequencies.isEmpty ? nil : mean(frequencies))
+                }
+            }
+        }
+    }
+
+    /// The table of these rows with the columns this analysis asks for.
+    static func table(_ rows: [Row], for analysis: Analysis) throws -> AnalysisTable {
+        if let missing = analysis.columns.first(where: { $0.need == .required && columns[$0.name] == nil }) {
+            throw AppError.validation("The Library has no column \(missing.header), which \(analysis.name) needs. It has \(columns.values.map(\.header).sorted().joined(separator: ", ")). Give \(analysis.name) a table with --in")
+        }
+        if let untold = conditions.first(where: { name in !analysis.columns.contains { $0.name == name } }) {
+            throw AppError.validation("\(analysis.name) does not say what it does with the column \(untold), so values that differ in it would be mixed. It has to ask for it, as .each when every value is to get its own result")
+        }
+        let used = analysis.columns.compactMap { column in columns[column.name].map { (column: column, source: $0) } }
+        let lines = rows.map { row in (used.map { $0.source.cell(row, $0.column.need == .each) } + [row.sweep.datasetID]).joined(separator: ",") }
+        return AnalysisTable(csv: ([(used.map(\.source.header) + [AnalysisTable.source]).joined(separator: ",")] + lines).joined(separator: "\n"))
+    }
+
+    /// The 1ω value comes from the sweep of the lowest harmonic, and only when all used the same rows.
+    static func value(_ harmonic: Int, _ method: String, in sweeps: [Sweep]) -> (Double?, absence: String) {
+        if harmonic == 1, Set(sweeps.map(\.omittedRows)).count > 1 { return (nil, "the harmonics of this Dataset used different rows, so there is no single 1ω value") }
+        guard let sweep = harmonic == 1 ? sweeps.min(by: { $0.harmonic < $1.harmonic }) : sweeps.first(where: { $0.harmonic == harmonic }) else { return (nil, "no \(harmonic)ω signal") }
+        let value = switch (harmonic == 1, method == "HFE") {
+        case (true, true): sweep.rahe1omegaHFEOhm
+        case (true, false): sweep.rahe1omegaWAOhm
+        case (false, true): sweep.raheHFEOhm
+        case (false, false): sweep.raheWAOhm
+        }
+        return (value, sweep.absences.first { $0.quantity == "\(harmonic)ω \(method)" }?.reason ?? "the Dataset records no \(harmonic)ω signal")
+    }
+}

@@ -49,7 +49,7 @@ struct ResearchTopicService {
         var current: [String: Int?] = [:]
         var rows: [ResearchDatasetStatus] = []
         for update in updates {
-            let used = update.evidence.map { ($0.id, $0.datasets) } + (update.toolResults ?? []).map { ($0.id, $0.points.map(\.dataset)) }
+            let used = update.evidence.map { ($0.id, $0.datasets) } + (update.toolResults ?? []).map { ($0.id, $0.datasets ?? []) }
             for (owner, datasets) in used {
                 for dataset in datasets {
                     if current[dataset.id] == nil {
@@ -160,7 +160,7 @@ struct ResearchTopicService {
         // An update SpinLab filled is not: its numbers are computed again, so a change of data or calculation is noticed.
         if problems.isEmpty, let prepared, let known {
             let asHandedIn = Set(try Self.digestsAsHandedIn(draft: draft, prepared: prepared))
-            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) && $0.evidence.allSatisfy { $0.computed == nil } }) { return try alreadyStored(stored) }
+            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) && $0.evidence.allSatisfy { $0.computed == nil } && $0.toolResults?.isEmpty != false }) { return try alreadyStored(stored) }
         }
         let filled = draft.schema == ResearchContract.draftSchema
             ? try fill(draft, with: filling, skipping: validation.unusableDatasets) : (draft: draft, problems: [])

@@ -1,8 +1,8 @@
-import Foundation
+import AnalysisFramework
 
 /// Size and direction of the fold orders found, and the axes about which the curve reads the same both ways.
 struct SymmetryAxes {
-    struct Component: Codable, Equatable, Sendable {
+    struct Component: Equatable, Sendable {
         var fold: Int
         /// Half the distance from peak to valley. Only a lower limit when `peakDeg` is missing.
         var amplitude: Double
@@ -12,8 +12,8 @@ struct SymmetryAxes {
         var peakErrorDeg: Double?
     }
 
-    struct Mirror: Codable, Equatable, Sendable {
-        enum State: String, Codable, Sendable {
+    struct Mirror: Equatable, Sendable {
+        enum State: String, Sendable {
             /// One fold order alone always has such axes, so they show nothing new.
             case alwaysThere
             /// Several fold orders share an axis, which they need not.

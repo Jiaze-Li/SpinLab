@@ -1,8 +1,8 @@
-import Foundation
+import AnalysisFramework
 
 /// Which angles to measure next: repeats of doubtful ones, and new ones that separate the answers still open. With a rule for half
 /// a turn a new angle is a new direction below 180°, never the other side of a measured one.
-struct SymmetryNextAngles: Codable, Equatable, Sendable {
+struct SymmetryNextAngles: Equatable, Sendable {
     var repeated: [Double]
     var new: [Double]
     /// true when every direction of the usual grid is measured and no error was given: knowing how well each value repeats

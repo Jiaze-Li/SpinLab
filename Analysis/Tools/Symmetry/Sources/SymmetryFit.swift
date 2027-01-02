@@ -1,4 +1,4 @@
-import Foundation
+import AnalysisFramework
 
 /// Weighted linear least squares of y(θ) = c + Σ aₙ·cos nθ + bₙ·sin nθ over a set of fold orders n. It works on the measured
 /// angles as they are, without interpolation. A column the angles cannot tell from the earlier ones is left out, and `rank`
