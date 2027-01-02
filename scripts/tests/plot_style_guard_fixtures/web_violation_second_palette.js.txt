@@ -1,0 +1,2 @@
+// Violation: custom plot palette outside combined-figures.js.
+const palette = ["#2878d0", "#d76623", "#168573"];

@@ -1,6 +1,6 @@
 # Plot (Scientific Figure) Rules
 
-Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF. This file is the single source for what is drawn *inside rendered figures*: text style, axis labels, display units, and how each measurement type is laid out ([Raw-value plots](#raw-value-plots), [Combined figures](#combined-figures)). App chrome is in [04_UI_RULES.md](04_UI_RULES.md), controls in [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md); how the code implements labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
+Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM), CLI batch/raw figures, Web Library, and Web Research — in live preview, PNG, PDF, and SVG. This file is the **single, locked authority** for what is drawn *inside rendered figures*: text style, axis labels, display units, and how each measurement type is laid out ([Raw-value plots](#raw-value-plots), [Combined figures](#combined-figures)). Future rule changes happen here; no second plot specification may be added (enforced by `scripts/check_docs.py`). App chrome is in [04_UI_RULES.md](04_UI_RULES.md), controls in [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md); how the code implements labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
 
 ## Text Style
 
@@ -114,7 +114,8 @@ Rules for code:
 
 ## Enforcement
 
-1. **Plot Style Guard** — `scripts/check_plot_style.sh` scans plot renderer sources for the code rules above. Self-test with a deliberately violating fixture: `scripts/test_plot_style_guard.sh`.
-   There is no inline exemption (a `plot-style:allow` comment is ignored and has its own rejecting fixture); the only exempt files are the two owner files, `PlotTextPolicy` and `MathMarkupRenderer`, fixed inside the script.
-2. **Behavior tests** — `Tests/SpinLabAppTests/PlotStyleRulesTests.swift` renders real XY, DualAxis and Heatmap output and inspects fonts and pixels (PNG and PDF).
-3. **CI** — `.github/workflows/plot-style-guard.yml` runs the guard on every pull request. Making it a *required* status check is a repository-admin setting (Branch protection / ruleset → require check `Plot Style Guard`); the workflow file alone does not enforce merging.
+1. **Plot Style Guard** — `scripts/check_plot_style.sh` scans desktop Swift plot renderer sources for the text rules above and Web JS templates for single-renderer lock (`Resources/WebLibraryTemplate/combined-figures.js`) plus Arial and `#000000`/`#FFFFFF` text with no stroke/shadow. Existing legacy Web drawers (`overview-draw.js`, `topics-harmonics.js`) are tracked in the only-shrinks baseline `scripts/web_plot_style_baseline.json` (#1149). Self-test with deliberately violating Swift and Web fixtures: `scripts/test_plot_style_guard.sh`.
+   There is no inline exemption (a `plot-style:allow` comment is ignored and has its own rejecting fixture); the only Swift exemptions are the two owner files, `PlotTextPolicy` and `MathMarkupRenderer`, fixed inside the script.
+2. **Single Plot Spec Authority** — `scripts/check_docs.py` rejects any second plot/figure/chart rules, standard, spec, style, convention, or guideline Markdown document outside this file (and the implementation/system docs `PLOT_DISPLAY_SPEC.md`, `PLOT_SYSTEM.md`, and `specs/06_WORKBENCH_CONTROLS_UI.md`).
+3. **Behavior tests** — `Tests/SpinLabAppTests/PlotStyleRulesTests.swift` renders real XY, DualAxis and Heatmap output and inspects fonts and pixels (PNG and PDF).
+4. **CI** — `.github/workflows/plot-style-guard.yml` runs the guard on every pull request. Making it a *required* status check is a repository-admin setting (Branch protection / ruleset → require check `Plot Style Guard`); the workflow file alone does not enforce merging.

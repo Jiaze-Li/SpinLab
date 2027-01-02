@@ -239,6 +239,17 @@ class CheckDocsTests(unittest.TestCase):
                              frozenset({listed}), {12: "closed"}, owners)
         self.assertEqual(self.run_guard({}, issues={12: "closed"}, owners=owners), "")
 
+    def test_single_plot_spec_authority(self):
+        for bad in ("specs/07_PLOT_STANDARD.md", "docs/WEB_PLOT_RULES.md", "docs/FIGURE_STYLE.md"):
+            with self.subTest(path=bad):
+                self.assertFailsWith({bad: "# Second plot doc\n"}, "single plot spec authority")
+        self.assertPasses({
+            "specs/05_PLOT_RULES.md": "# Plot Rules\n",
+            "specs/06_WORKBENCH_CONTROLS_UI.md": "# Controls\n",
+            "docs/architecture/workbench/PLOT_DISPLAY_SPEC.md": "# Impl\n",
+            "docs/architecture/workbench/modules/PLOT_SYSTEM.md": "# System\n",
+        })
+
     def test_every_real_baseline_is_listed(self):
         root = SCRIPT.parents[1]
         files = check_docs.tracked(root)

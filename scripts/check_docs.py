@@ -60,6 +60,22 @@ ALLOWED_LOCATIONS = [
 # Task-material names are never allowed, wherever they are.
 TASK_MATERIAL = re.compile(r"(^|[-_/])(brief|design|audit|evidence|plan|handoff)s?([-_./]|$)", re.I)
 
+# Single plot specification authority (#1149): future plot rules belong in specs/05_PLOT_RULES.md.
+SINGLE_PLOT_SPEC = "specs/05_PLOT_RULES.md"
+PLOT_SPEC_DOC_PATTERN = re.compile(
+    r"(^|[-_/])(plot|figure|chart)s?[-_]?(rules?|standard|spec|style|convention|guideline)s?([-_./]|$)",
+    re.I,
+)
+PLOT_SPEC_DOC_ALLOWLIST = {
+    SINGLE_PLOT_SPEC,
+    "docs/architecture/workbench/PLOT_DISPLAY_SPEC.md",
+    "docs/architecture/workbench/modules/PLOT_SYSTEM.md",
+}
+SPECS_PLOT_ALLOWLIST = {
+    SINGLE_PLOT_SPEC,
+    "specs/06_WORKBENCH_CONTROLS_UI.md",
+}
+
 # Existing exceptions. This list only shrinks: never add a file to it.
 GRANDFATHERED: set[str] = set()
 
@@ -77,6 +93,7 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,
     "scripts/unused_code_baseline.json": None,
+    "scripts/web_plot_style_baseline.json": 1149,
     # Only shrinks too (scripts/check_unused_code.py --base-allowlist); not matched by BASELINE_FILE.
     "scripts/unused_code_allowlist.json": None,
     GRANDFATHERED_KEY: None,
@@ -376,6 +393,19 @@ def github_issue_state(number: int, retry_delays: tuple[int, ...] = (5, 20)) -> 
     return data["state"]
 
 
+def plot_spec_authority_problem(path: str) -> str | None:
+    if path in PLOT_SPEC_DOC_ALLOWLIST:
+        return None
+    if PLOT_SPEC_DOC_PATTERN.search(path):
+        return (f"{path}: second plot specification is forbidden; edit {SINGLE_PLOT_SPEC} "
+                f"instead (single plot spec authority, #1149)")
+    if (path.startswith("specs/") and path not in SPECS_PLOT_ALLOWLIST
+            and re.search(r"(plot|figure|chart)", Path(path).name, re.I)):
+        return (f"{path}: second plot specification under specs/ is forbidden; edit "
+                f"{SINGLE_PLOT_SPEC} instead (single plot spec authority, #1149)")
+    return None
+
+
 def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED,
                   issue_state: IssueLookup | None = None,
                   owners: dict[str, int | None] = BASELINE_OWNERS) -> list[str]:
@@ -386,6 +416,9 @@ def find_problems(root: Path, exceptions: set[str] = GRANDFATHERED,
         if not location_allowed(rel, exceptions):
             problems.append(f"{rel}: Markdown not allowed here (task material goes in the PR "
                             f"description or an issue; see AGENTS.md > Documentation)")
+        plot_problem = plot_spec_authority_problem(rel)
+        if plot_problem:
+            problems.append(plot_problem)
         problems.extend(check_file(root, rel, files))
     for path in sorted(exceptions):
         if not (root / path).exists():
