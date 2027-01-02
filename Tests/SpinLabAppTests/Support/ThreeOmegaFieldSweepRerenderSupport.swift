@@ -6,8 +6,9 @@ import Foundation
 
 extension ThreeOmegaWorkspaceStore {
     /// Renders both field-sweep tabs at once from the current ingestion and display state.
-    func rerenderFieldSweepTabs() {
-        guard let ingestion = ingestionResult else { return }
+    @discardableResult
+    func rerenderFieldSweepTabs() -> Task<Void, Never>? {
+        guard let ingestion = ingestionResult else { return nil }
         let capturedGrid       = tabs.showPlotGrid
         let capturedRenderMode = tabs.seriesRenderMode
         let capturedStyleOverrides = tabs.chartStyleOverrides
@@ -32,7 +33,7 @@ extension ThreeOmegaWorkspaceStore {
             titleTokens: capturedTokens
         )
 
-        Task.detached(priority: .userInitiated) { [weak self] in
+        return Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             let tabSnapshot1 = capturedState1.with(seriesOrder: capturedFieldSweepSeriesOrder)
             let tabSnapshot3 = capturedState3.with(seriesOrder: capturedFieldSweepSeriesOrder)

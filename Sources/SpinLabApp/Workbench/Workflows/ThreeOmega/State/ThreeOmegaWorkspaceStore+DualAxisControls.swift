@@ -2,9 +2,7 @@ import Foundation
 
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-    /// Re-render the Temperature Dependence tab from the current 3ω scaling result
-    /// and the DualAxis display-state snapshot. This is the bridge from workflow-owned
-    /// physics payload construction into PlotSystem-owned DualAxis controls.
+    /// Re-render Temperature Dependence from the current 3ω scaling result and DualAxis snapshot.
     func rerenderTemperatureDependenceForDualAxisControlChange() {
         guard let scalingResult else { return }
 
@@ -21,7 +19,8 @@ extension ThreeOmegaWorkspaceStore {
         _temperatureDependenceRevision &+= 1
         let revision = _temperatureDependenceRevision
 
-        Task.detached(priority: .userInitiated) { [weak self] in
+        temperatureDependenceTask?.cancel()
+        temperatureDependenceTask = Task.detached(priority: .userInitiated) { [weak self] in
             var renderer = ThreeOmegaPlotRenderer()
             renderer.workflowID = capturedWorkflowID
             renderer.chartStyleOverrides = capturedStyleOverrides

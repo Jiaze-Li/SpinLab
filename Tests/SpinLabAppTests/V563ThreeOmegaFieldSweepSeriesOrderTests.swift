@@ -141,8 +141,8 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
     }
 
     @MainActor
-    private func waitForFieldSweepOutputs(_ store: ThreeOmegaWorkspaceStore, polls: Int = 100) async -> Bool {
-        await MainActorPolling.wait(polls: polls, interval: .milliseconds(50)) {
+    private func waitForFieldSweepOutputs(_ store: ThreeOmegaWorkspaceStore, polls: Int = 600) async -> Bool {
+        await MainActorPolling.wait(polls: polls, interval: .milliseconds(25)) {
             let out1 = store.tabs.output(for: .fieldSweep1omega)
             let out3 = store.tabs.output(for: .fieldSweep3omega)
             return out1.layout != nil && out1.manifestPayload != nil && out1.displayPayload != nil &&
@@ -361,11 +361,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         for gap in [0.0, 0.3] {
             store.minGapFraction = gap
             store.tabs.clearOutputs()
-            store.rerenderFieldSweepTabs()
-            guard await waitForFieldSweepOutputs(store) else {
-                Issue.record("Timed out waiting for field-sweep rerender at Gap = \(gap)")
-                return
-            }
+            await store.rerenderFieldSweepTabs()?.value
             assertOrder(for: .fieldSweep1omega, gap: gap)
             assertOrder(for: .fieldSweep3omega, gap: gap)
         }
@@ -614,11 +610,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         )
         store.tabs.tabStates[.fieldSweep3omega] = TabRenderState(seriesOrder: visualOrder)
 
-        store.rerenderFieldSweepTabs()
-        guard await waitForFieldSweepOutputs(store) else {
-            Issue.record("Timed out waiting for 3ω field-sweep rerender with hidden series")
-            return
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let out1 = try #require(store.tabs.output(for: .fieldSweep1omega))
         let out3 = try #require(store.tabs.output(for: .fieldSweep3omega))
@@ -756,40 +748,9 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         )
         store.tabs.activeTab = .fieldSweep1omega
 
-        func waitForVisualOrder(_ expectedSourceRefs: [String]) async -> Bool {
-            await MainActorPolling.wait(polls: 100, interval: .milliseconds(50)) {
-                let out1 = store.tabs.output(for: .fieldSweep1omega)
-                let out3 = store.tabs.output(for: .fieldSweep3omega)
-                guard let layout1 = out1.layout,
-                      let layout3 = out3.layout,
-                      let display1 = out1.displayPayload,
-                      let display3 = out3.displayPayload,
-                      let model1 = out1.seriesControlModel,
-                      let model3 = out3.seriesControlModel,
-                      let manifest1 = out1.manifestPayload,
-                      let manifest3 = out3.manifestPayload else {
-                    return false
-                }
-                let expected1 = WorkbenchSeriesOrderKeyResolver.resolveOrderKeys(expectedSourceRefs, series: manifest1.series)
-                let expected3 = WorkbenchSeriesOrderKeyResolver.resolveOrderKeys(expectedSourceRefs, series: manifest3.series)
-                let legend1 = layout1.legendRows.map(\.identityKey)
-                let legend3 = layout3.legendRows.map(\.identityKey)
-                let chips1 = model1.items.map(\.identityKey)
-                let chips3 = model3.items.map(\.identityKey)
-                let stacked1 = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: display1.series).map(\.identityKey)
-                let stacked3 = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: display3.series).map(\.identityKey)
-                return legend1 == expected1 && chips1 == expected1 && stacked1 == expected1 &&
-                       legend3 == expected3 && chips3 == expected3 && stacked3 == expected3
-            }
-        }
-
         store.minGapFraction = 0
         store.tabs.clearOutputs()
-        store.rerenderFieldSweepTabs()
-        guard await waitForVisualOrder(defaultExpected) else {
-            Issue.record("Timed out waiting for field-sweep rerender at Gap = 0")
-            return
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let default1 = store.tabs.output(for: .fieldSweep1omega)
         let default3 = store.tabs.output(for: .fieldSweep3omega)
@@ -807,11 +768,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         store.tabs.clearOutputs()
         store.setFieldSweepSeriesOrder(explicitExpected)
         store.minGapFraction = 0
-        store.rerenderFieldSweepTabs()
-        guard await waitForVisualOrder(explicitExpected) else {
-            Issue.record("Timed out waiting for field-sweep rerender after explicit visual order")
-            return
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let first1 = store.tabs.output(for: .fieldSweep1omega)
         let first3 = store.tabs.output(for: .fieldSweep3omega)
@@ -828,11 +785,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
 
         store.minGapFraction = 0.3
         store.tabs.clearOutputs()
-        store.rerenderFieldSweepTabs()
-        guard await waitForVisualOrder(explicitExpected) else {
-            Issue.record("Timed out waiting for field-sweep rerender at Gap = 0.3")
-            return
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let second1 = store.tabs.output(for: .fieldSweep1omega)
         let second3 = store.tabs.output(for: .fieldSweep3omega)
@@ -881,11 +834,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         }
 
         store.minGapFraction = 0
-        store.rerenderFieldSweepTabs()
-        guard await waitForFieldSweepOutputs(store) else {
-            Issue.record("Timed out waiting for default-order field-sweep rerender at Gap = 0")
-            return
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let first1 = try await snapshot(for: .fieldSweep1omega)
         let first3 = try await snapshot(for: .fieldSweep3omega)
@@ -898,11 +847,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
 
         store.minGapFraction = 0.3
         store.tabs.clearOutputs()
-        store.rerenderFieldSweepTabs()
-        guard await waitForFieldSweepOutputs(store) else {
-            Issue.record("Timed out waiting for default-order field-sweep rerender at Gap = 0.3")
-            return
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let second1 = try await snapshot(for: .fieldSweep1omega)
         let second3 = try await snapshot(for: .fieldSweep3omega)

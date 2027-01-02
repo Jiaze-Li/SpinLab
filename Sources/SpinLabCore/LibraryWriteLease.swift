@@ -42,6 +42,8 @@ package final class LibraryWriteLease: @unchecked Sendable {
     /// How long `acquire` waits while the background collector holds the lease. The collector's runs are
     /// short; a longer hold (a slow photo download) leaves the app read-only as before.
     package var backgroundHolderWait: TimeInterval = 15
+    /// Sleep used between wait retries in `acquire`; injectable so tests step deterministically.
+    package var waitSleep: (useconds_t) -> Void = { _ = usleep($0) }
 
     private let lock = NSLock()
     /// Injectable for tests; nil resolves the per-user data directory.
@@ -109,8 +111,8 @@ package final class LibraryWriteLease: @unchecked Sendable {
         while flock(fd, LOCK_EX | LOCK_NB) != 0 {
             code = errno
             let busy = code == EWOULDBLOCK || code == EAGAIN
-            guard busy, Self.heldByBackground(fd), Date() < waitUntil else { break }
-            usleep(200_000)
+            guard busy, Self.mayRetryForBackground(fd), Date() < waitUntil else { break }
+            waitSleep(200_000)
             code = 0
         }
         guard code == 0 else {
@@ -149,10 +151,13 @@ package final class LibraryWriteLease: @unchecked Sendable {
         _ = text.withCString { pwrite(fd, $0, strlen($0), 0) }
     }
 
-    private static func heldByBackground(_ fd: Int32) -> Bool {
+    /// True when the lock file names the background collector, or is temporarily empty during the
+    /// holder's `ftruncate`-before-`LOCK_UN` (or post-`flock` pre-`recordHolder`) window.
+    private static func mayRetryForBackground(_ fd: Int32) -> Bool {
         var buffer = [UInt8](repeating: 0, count: 64)
         let count = pread(fd, &buffer, buffer.count, 0)
-        guard count > 0 else { return false }
+        guard count >= 0 else { return false }
+        if count == 0 { return true }
         return String(decoding: buffer.prefix(count), as: UTF8.self).hasPrefix(Holder.background.rawValue + " ")
     }
 
