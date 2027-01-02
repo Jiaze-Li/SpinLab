@@ -53,6 +53,24 @@ def tool_result(n: int, temp: int) -> dict:
             "summary": ["结论：3 重，可信度 99%", "3 重成分：幅度 0.0005，第一个峰在 0°"], "points": points, "notes": ["误差是提交时给的，SpinLab 没有核对"]}
 
 
+def compare_tool_result(n1: int, n2: int, temp: int) -> dict:
+    """A result of `analyze compare` as SpinLab stores it, comparing two Samples across frontEnergy."""
+    s1, s2 = sample(n1), sample(n2)
+    points = [
+        {"angleDeg": 0, "value": 0.0020, "error": None, "device": "0deg", "sampleUID": s1["uid"], "sample": s1["name"],
+         "groupLabel": "1.5 mJ", "variableValue": 1.5, "dataset": {"id": f"dst_pn{n1:02d}_h3_{temp}k_0", "revision": 1}},
+        {"angleDeg": 0, "value": 0.0032, "error": None, "device": "0deg", "sampleUID": s2["uid"], "sample": s2["name"],
+         "groupLabel": "2.5 mJ", "variableValue": 2.5, "dataset": {"id": f"dst_pn{n2:02d}_h3_{temp}k_0", "revision": 1}},
+    ]
+    return {"id": "cmp-1a2b3c4d", "tool": "compare", "toolVersion": 1, "sampleUID": s1["uid"], "sample": "2 samples",
+            "sampleUIDs": [s1["uid"], s2["uid"]], "comparisonVariable": "frontEnergy", "comparisonVariableUnit": "mJ",
+            "substrate": "STO(001)", "quantity": "R_AHE", "harmonic": 3, "method": "HFE", "unit": "Ω",
+            "temperatureK": temp, "currentRmsA": 0.002, "frequencyHz": 17.0, "state": "compared",
+            "summary": ["R_AHE(3ω) HFE vs frontEnergy (mJ): increasing across 2 groups (span Δ = 0.0012 Ω, slope = 0.0012 Ω/mJ).",
+                        "Groups: 1.5 mJ: 0.002 Ω (n=1); 2.5 mJ: 0.0032 Ω (n=1)."],
+            "points": points, "notes": ["One or more groups have a single observation; spread cannot be estimated."]}
+
+
 def digest(payload: dict) -> str:
     body = json.dumps({k: v for k, v in payload.items() if k != "contentDigest"}, sort_keys=True)
     return "sha256:" + hashlib.sha256(body.encode()).hexdigest()[:24]
@@ -288,7 +306,7 @@ def build(out: Path, images: bool = True) -> None:
             limits=["Rescaling assumes linear response up to 4 mA, which is untested."], evidence=[e7])
     b.claim("c4", "PN15 may reverse the sign of its third-harmonic loop at 60 K.", "uncertain", "new", "PN15 only.",
             limits=["One Sample, one loop."], evidence=[b.evidence(15, 3, 60, "loop", None, "Ω", figures=["fig_a2_15_60k_h3_processed"])])
-    b.u["toolResults"] = [tool_result(11, 30)]
+    b.u["toolResults"] = [tool_result(11, 30), compare_tool_result(11, 12, 30)]
     b.u["claims"][0]["evidence"].append("sym-1a2b3c4d")
     b.ref("known", UPD_A2, "c1")
     b.ref("known", UPD_A2, "c3")

@@ -29,7 +29,16 @@ enum ResearchAddResults {
             var seen = Set<String>()
             return results.map(of).filter { seen.insert($0).inserted }.joined(separator: ", ")
         }
-        let what = "\(names { $0.tool.capitalized }): \(names { $0.sample ?? $0.sampleUID }), \(names { "\($0.quantity)(\($0.harmonic)ω)" }), \(names { String(format: "%g K", ($0.temperatureK * 10).rounded() / 10) })"
+        let sampleNames: String = {
+            var seen = Set<String>()
+            let all = results.flatMap { result -> [String] in
+                let pointNames = result.points.compactMap(\.sample)
+                if !pointNames.isEmpty { return pointNames }
+                return [result.sample ?? result.sampleUID]
+            }
+            return all.filter { seen.insert($0).inserted }.joined(separator: ", ")
+        }()
+        let what = "\(names { $0.tool.capitalized }): \(sampleNames), \(names { "\($0.quantity)(\($0.harmonic)ω)" }), \(names { String(format: "%g K", ($0.temperatureK * 10).rounded() / 10) })"
         return ResearchDraft(
             topic: .init(id: topic.topic.id, title: nil, question: nil), kind: .recomputation, title: what,
             summary: "\(results.count) result\(results.count == 1 ? "" : "s") calculated by SpinLab and added as \(results.count == 1 ? "it is" : "they are"). No judgement was written and none was changed.",

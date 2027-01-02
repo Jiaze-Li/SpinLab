@@ -84,7 +84,7 @@ struct AnalysisToolCommandTests {
             let imports = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("import ") }
             #expect(Set(imports).isSubset(of: ["import Foundation", "import CryptoKit"]), "\(file.lastPathComponent)")
         }
-        let entry: Set = ["SymmetryTool", "SymmetryInput", "SymmetryReport"]
+        let entry: Set = ["SymmetryTool", "SymmetryInput", "SymmetryReport", "CompareTool", "CompareInput", "CompareReport"]
         #expect(own.isSuperset(of: entry))
         for file in others {
             #expect(try names(file).intersection(own).isSubset(of: entry), "\(file.lastPathComponent) reaches into a tool")

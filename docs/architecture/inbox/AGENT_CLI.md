@@ -35,6 +35,10 @@ SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sa
         [--library <folder>] [--out <analysis.json>]
 SpinLab --inbox-agent analyze screen --where '<question>' [--sample <uid,…>] | --run <id> [--detail <sample,…> [--temperature <K>]], \
         each with [--library <folder>] [--out <summary.json>]
+SpinLab --inbox-agent analyze compare --sample <name, uid or batch,…> | --topic <id> --by <variable> \
+        [--harmonic 1,2,3] [--method HFE|WA] [--quantity R_AHE|Hc] [--temperature <K>] [--device <name>] \
+        [--figures <folder>] [--library <folder>] [--out <answer.json>]
+SpinLab --inbox-agent analyze compare --in <compare.json> | --result <cmp-id>, each with [--out <report.json>]
 SpinLab --inbox-agent tool symmetry --sample <name, uid or batch,…> | --topic <id> [--harmonic 1,2,3] [--method HFE|WA] [--temperature <K>] \
         [--library <folder>] [--out <answer.json>]
 SpinLab --inbox-agent tool symmetry --points '<angle>:<value>[±<error>], …' [--error <e>] [--half-turn same|opposite] | --in <points.json> | --result <id>, \
@@ -255,6 +259,7 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - `omittedRows` gives zero-based row indices in the standardized Dataset left out of this harmonic and its paired 1ω control. A shared control counts once. When orders use different rows, the pooled 1ω comparison omits that Dataset, sets `complete` to false and names it in `notes`. Its individual controls remain in `sweeps`. Run status still describes whether inputs were analysed.
 - Read phase `points` against `totalPoints` (analysed rows). Fewer than two finite orthogonal readings give `notChecked`. Comparison points carry `phasePoints`, `phaseTotalPoints` and any `phaseReason`.
 - `comparisons[]` reports `complete`, `comparableGroups`, `frequencyUnconfirmedGroups` (the same temperature and current, but no recorded frequency: never confirmed as one condition), `notComparableGroups`, `excludedFromAngleView`, `missingFits` (HFE and WA alike) and `noComparisonReason`. Each point carries its Dataset, revision, grouping temperature and its source, current and frequency, field range, `halfLoops`, phase state and warnings. Each group has `largestFieldMinT` / `largestFieldMaxT` (different numbers mean different field ranges), `repeats` (lowest, highest and spread of a device measured more than once) and `differences`: for every two devices `to` − `from` over every pair of their sweeps, absolute and as a fraction of the larger magnitude, and how many pairs have opposite signs. Repeats are never averaged, and no difference is called significant or not.
+- `analyze compare` (`AnalyzeCompareCommand`, `CompareOfSamples`, `CompareTool`) compares aligned samples or conditions across a controlled growth or measurement variable (`--by`), enforcing matching substrate, harmonic, excitation (current and frequency), and (for growth variables) temperature. It outputs group summaries, pairwise differences, trends, a deterministic `cmp-…` result id, `leftOut` reasons, and optional standard PNG/JSON figures (`--figures <folder>`).
 - `scaling` is `notComputed` because α/β require an explicitly chosen RT Dataset and device dimensions.
 
 ## Raw-value plots (`raw-plots`)

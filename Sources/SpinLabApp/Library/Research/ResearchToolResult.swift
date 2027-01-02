@@ -10,6 +10,10 @@ struct ResearchToolResult: Codable, Equatable, Sendable {
         var error: Double?
         var device: String
         var dataset: ResearchDatasetRef
+        var sampleUID: String? = nil
+        var sample: String? = nil
+        var groupLabel: String? = nil
+        var variableValue: Double? = nil
     }
 
     /// The id the tool gave; the same points and tool version always have the same one.
@@ -32,4 +36,9 @@ struct ResearchToolResult: Codable, Equatable, Sendable {
     var points: [Point]
     /// What a reader has to know about the points: values of the same kind that were not used, errors nobody can check.
     var notes: [String]
+    /// Multi-sample tools (such as `compare`): every Sample UID covered, the controlled variable and shared substrate.
+    var sampleUIDs: [String]? = nil
+    var comparisonVariable: String? = nil
+    var comparisonVariableUnit: String? = nil
+    var substrate: String? = nil
 }
