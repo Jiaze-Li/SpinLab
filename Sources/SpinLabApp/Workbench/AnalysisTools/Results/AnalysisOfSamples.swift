@@ -91,8 +91,9 @@ struct AnalysisOfSamples {
             guard !usable.isEmpty else { continue }
             let outcome = try analysis.run(AnalysisLibraryTable.table(usable, for: analysis))
             for refused in outcome.refused {
-                let conditions = Set(refused.conditions), sources = Set(refused.table.rows(of: AnalysisTable.source)), harmonic = refused.table.rows(of: "harmonic").compactMap(Double.init)
-                for row in usable where sources.contains(row.sweep.datasetID) && (harmonic.isEmpty || harmonic.contains(Double(row.harmonic))) { leave(row, "\(refused.reason)\(conditions.isEmpty ? "" : " (\(refused.conditions.joined(separator: ", ")))")") }
+                let conditions = Set(refused.conditions), sources = refused.table.rows(of: AnalysisTable.source), harmonics = refused.table.rows(of: "harmonic").map(Double.init)
+                // The same rows, each by its Dataset and its harmonic.
+                for row in usable where sources.indices.contains(where: { sources[$0] == row.sweep.datasetID && (harmonics.isEmpty || harmonics[$0] == Double(row.harmonic)) }) { leave(row, "\(refused.reason)\(conditions.isEmpty ? "" : " (\(refused.conditions.joined(separator: ", ")))")") }
             }
             for report in outcome.reports {
                 let result = try AnalysisToolResult(report, sampleUID: sample.uid, method: method), sources = Set(report.table.rows(of: AnalysisTable.source))

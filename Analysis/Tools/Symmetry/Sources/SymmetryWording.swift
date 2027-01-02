@@ -29,7 +29,7 @@ enum SymmetryWording {
 
     /// Which rule for half a turn was used, with the condition it stands on.
     private static func rule(_ report: SymmetryReport) -> String {
-        let condition = "前提是引线跟着电流一起转，磁场和磁化状态不变"
+        let condition = "这条规则来自谐波次数或表里写的 half_turn，不是从数据看出来的；前提是引线跟着电流一起转，磁场和磁化状态不变"
         return switch report.input.halfTurn {
         case .same: "角度规则：θ 和 θ+180° 是同一个测量，数值相同，所以 1、3 重不可能，2 重是必然有的、不说明晶体有 2 重轴。\(condition)"
         case .opposite: "角度规则：θ 和 θ+180° 的值大小相同、符号相反，所以 2、4、6 重不可能。\(condition)，而且电流的正负方向没有接反"

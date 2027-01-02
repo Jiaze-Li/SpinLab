@@ -50,10 +50,10 @@ public struct AnalysisTable: Codable, Equatable, Sendable {
 
     public init(csv: String) { self.csv = csv }
 
-    /// The cells of one column, as text; empty when the table has none of this name.
-    public func rows(of name: String) -> [String] {
+    /// The cells under exactly this heading, as text; empty when the table has none.
+    public func rows(of header: String) -> [String] {
         let lines = csv.split(separator: "\n").map { $0.split(separator: ",", omittingEmptySubsequences: false).map(String.init) }
-        guard let place = lines.first?.firstIndex(where: { $0 == name || $0.hasPrefix("\(name)_") }) else { return [] }
+        guard let place = lines.first?.firstIndex(of: header) else { return [] }
         return lines.dropFirst().map { $0[place] }
     }
 
@@ -126,7 +126,8 @@ extension AnalysisTable {
         guard Set(given).count == given.count else { throw refuse("The first line names a column twice: \(first)") }
         var place: [String: Int] = [:], unused: [String] = []
         for (index, header) in given.enumerated() {
-            let column = columns.filter { header == $0.name || header.hasPrefix("\($0.name)_") }.max { $0.name.count < $1.name.count }
+            // `value_error_mohm` is never the value in the unit "error_mohm".
+            let column = columns.filter { header == $0.name || (header.hasPrefix("\($0.name)_") && !header.hasPrefix("\($0.name)_error")) }.max { $0.name.count < $1.name.count }
             // `voltage_error_V` beside `voltage_V` is another quantity, not the voltage in another unit.
             guard let column, header == column.header || !given.contains(column.header) else {
                 if header != Self.source { unused.append(header) }

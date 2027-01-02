@@ -87,6 +87,14 @@ struct FrameworkTests {
         for report in reports + reports.reversed() { #expect(try analysis.run(report.table).reports.first?.summary == report.summary) }
     }
 
+    @Test func anErrorIsNeverTakenForItsValue() throws {
+        let value = Analysis(title: "-", answers: "-", example: "-", columns: [.number("value", unit: "*", .required, "Anything")], help: "-", methods: [], version: 1) { .init(state: "-", summary: ["\($0.unit("value"))"]) }.named("value")
+        #expect(throws: AnalysisRefusal.self) { try value.run(.init(csv: "value_error_mohm\n1\n")) }
+        let outcome = try value.run(.init(csv: "value_error_mohm,value_mohm\n1,2\n"))
+        #expect(outcome.reports.first?.summary == ["mohm"] && outcome.unusedColumns == ["value_error_mohm"])
+        #expect(AnalysisTable(csv: "value_error_mohm,value\n1,2\n").rows(of: "value") == ["2"])
+    }
+
     @Test func numbersInWords() {
         #expect([0.0021534, 123.4, 1234.6, 999.7, 12, -0.5].map { significant($0) } == ["0.00215", "123", "1235", "1000", "12", "-0.5"] && significant(300, 6) == "300")
         #expect(rounded(0.123456789) == 0.12346 && rounded(.nan) == 0 && rounded(-1234567) == -1234600)
