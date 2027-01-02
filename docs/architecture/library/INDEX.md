@@ -21,7 +21,7 @@ Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); 
 
 | ID | Status | How it is kept |
 |---|---|---|
-| L1 | Enforced | `scripts/check_library_failures_reported.py` (silent catch blocks and try? on file or JSON operations in the Library area; the baseline only shrinks, cleared by #375) |
+| L1 | Enforced | `scripts/check_library_failures_reported.py` (silent catch blocks and try? on file or JSON operations in the Library area; the baseline is empty since #375, so any new finding fails) |
 
 ## Reading Order
 

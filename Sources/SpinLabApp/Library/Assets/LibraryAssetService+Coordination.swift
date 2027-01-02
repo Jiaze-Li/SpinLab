@@ -136,13 +136,7 @@ extension LibraryAssetService {
             var copyIssue = SourceIntegrityMemory.knownFailure(rootURL: rootURL, sourceID: id)
             if copyIssue == nil, let rel = row.string("rel"),
                let url = try? storageURL(rootURL: rootURL, relativePath: rel + "/payload.bin") {
-                if let attrs = try? fileManager.attributesOfItem(atPath: url.path) {
-                    if let expected = row.int("size"), let actual = attrs[.size] as? NSNumber, actual.int64Value != expected {
-                        copyIssue = "the stored copy has the wrong size"
-                    }
-                } else {
-                    copyIssue = "the stored copy is missing"
-                }
+                copyIssue = LibraryAssetIOHelpers.checkStoredCopyAttributes(at: url, expectedSize: row.int("size"), fileManager: fileManager, sourceID: id)
             }
             return SourceStatusSummary(
                 sourceID: id, originalFileName: row.string("file_name") ?? "",

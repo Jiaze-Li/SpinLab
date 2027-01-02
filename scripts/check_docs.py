@@ -91,7 +91,7 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/architecture_layer_baseline.json": 371,
     "scripts/duplicate_implementations_baseline.json": None,
     "scripts/file_size_baseline.json": 353,
-    "scripts/library_failures_reported_baseline.json": 375,
+    "scripts/library_failures_reported_baseline.json": None,
     "scripts/rules_failures_reported_baseline.json": None,
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,

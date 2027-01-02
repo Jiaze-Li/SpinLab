@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 // MARK: - PPMSDATLoader
@@ -65,11 +66,17 @@ struct PPMSDATLoader {
         let raw: String
         do {
             raw = try String(contentsOf: fileURL, encoding: .utf8)
-        } catch {
-            guard let latin1 = try? String(contentsOf: fileURL, encoding: .isoLatin1) else {
+        } catch let utf8Error {
+            do {
+                raw = try String(contentsOf: fileURL, encoding: .isoLatin1)
+            } catch let latin1Error {
+                AppLogger.shared.warning(.library, "Failed to read PPMS .dat file as UTF-8 or ISO-Latin-1", metadata: [
+                    "file": fileURL.lastPathComponent,
+                    "utf8Error": utf8Error.localizedDescription,
+                    "latin1Error": latin1Error.localizedDescription
+                ])
                 throw LoadError.unreadableFile(fileURL)
             }
-            raw = latin1
         }
 
         let allLines = raw

@@ -306,7 +306,7 @@ extension LibraryAssetService {
                     """,
                     [
                         .int(Int64(next)), .text(payload.targetRelPath), .text(AssetHashing.digest(of: entries)),
-                        .int(byteSize), .text(AssetFileEntry.encodeList(entries)), .text(now), .text(plotID)
+                        .int(byteSize), .text(try AssetFileEntry.encodeList(entries)), .text(now), .text(plotID)
                     ]
                 )
                 payload.result = PlotCommitResult(plotID: plotID, revision: next)
@@ -413,8 +413,9 @@ extension LibraryAssetService {
             throw LibraryAssetError.datasetCorrupt("plot '\(plotID)' has no file '\(name)'")
         }
         let url = try storageURL(rootURL: rootURL, relativePath: record.storageRelPath + "/" + name)
-        guard let data = try? Data(contentsOf: url), data.count == entry.size, AssetHashing.sha256Hex(data) == entry.sha256 else {
-            throw LibraryAssetError.datasetCorrupt("plot file '\(name)' is missing or failed verification")
+        let data = try LibraryAssetIOHelpers.readVerifiedPlotFile(at: url, name: name)
+        guard data.count == entry.size, AssetHashing.sha256Hex(data) == entry.sha256 else {
+            throw LibraryAssetError.datasetCorrupt("plot file '\(name)' failed verification")
         }
         return data
     }
@@ -450,9 +451,7 @@ extension LibraryAssetService {
             [.text(plotID)]
         ).flatMap { row -> [PlotInputKey] in
             guard let id = row.string("upstream_asset_id") else { return [] }
-            let channels: [String]? = row.string("signal_locator").flatMap {
-                try? JSONDecoder().decode([String].self, from: Data($0.utf8))
-            }
+            let channels: [String]? = LibraryAssetIOHelpers.decodePlotLocatorChannels(row.string("signal_locator"), plotID: plotID, datasetID: id)
             guard let channels, !channels.isEmpty, channels.allSatisfy({ !$0.isEmpty }),
                   Set(channels).count == channels.count else {
                 return [PlotInputKey(datasetID: id, channelID: nil)]
@@ -553,7 +552,7 @@ extension LibraryAssetService {
                 throw LibraryAssetError.ownershipViolation("dataset '\(input.datasetID)' has no source relation")
             }
             try descriptor.validateInputChannel(input.channelID, datasetID: input.datasetID) {
-                let recorded = link.string("signal_locator").flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
+                let recorded = try LibraryAssetIOHelpers.decodeDatasetLocatorChannels(link.string("signal_locator"), datasetID: input.datasetID)
                 return record.format == MeasurementTableCodec.format
                     ? (try datasetChannels(db, sourceID: sourceID, datasetChannelIDs: recorded)?.map(\.id) ?? [])
                     : recorded

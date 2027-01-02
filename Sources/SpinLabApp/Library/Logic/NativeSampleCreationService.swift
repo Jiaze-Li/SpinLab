@@ -278,7 +278,16 @@ struct NativeSampleCreationService {
         // Snapshot index state before any mutation:
         let indexURL = libraryStore.indexFileURL(rootURL)
         let indexExistedBefore = fileManager.fileExists(atPath: indexURL.path)
-        let originalIndexData: Data? = indexExistedBefore ? (try? Data(contentsOf: indexURL)) : nil
+        let originalIndexData: Data?
+        if indexExistedBefore {
+            do {
+                originalIndexData = try Data(contentsOf: indexURL)
+            } catch {
+                return .failure(error: .unreadableLibrary("Failed to read existing library_index.json before sample creation: \(error.localizedDescription)"))
+            }
+        } else {
+            originalIndexData = nil
+        }
 
         // Path Containment Preflight:
         // Validate that all generated paths are strictly contained within library root
@@ -361,7 +370,13 @@ struct NativeSampleCreationService {
             if libraryStore.isPathContained(indexURL, within: rootURL) {
                 if indexExistedBefore {
                     if let originalIndexData {
-                        let currentIndexData = try? Data(contentsOf: indexURL)
+                        let currentIndexData: Data?
+                        do {
+                            currentIndexData = try Data(contentsOf: indexURL)
+                        } catch {
+                            rollbackFailures.append("Failed to inspect current library_index.json during rollback: \(error.localizedDescription)")
+                            currentIndexData = nil
+                        }
                         if currentIndexData != originalIndexData {
                             do {
                                 try AtomicFileWriter.writeInExistingDirectory(originalIndexData, to: indexURL)

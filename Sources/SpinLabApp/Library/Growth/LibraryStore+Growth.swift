@@ -197,13 +197,13 @@ extension LibraryStore {
         }
         guard let rawGrowths = object[Self.growthsKey] else { return GrowthBatchRecord(schemaVersion: schema, growths: []) }
         // Growths without the contract marker, or undecodable Growths, are never overwritten.
-        guard schema != nil, JSONSerialization.isValidJSONObject(rawGrowths),
-              let data = try? JSONSerialization.data(withJSONObject: rawGrowths) else {
+        guard schema != nil, JSONSerialization.isValidJSONObject(rawGrowths) else { throw GrowthCommitError.batchUnreadable(batchID) }
+        do {
+            return GrowthBatchRecord(schemaVersion: schema, growths: try LibraryJSON.decoder().decode([LibraryGrowth].self, from: JSONSerialization.data(withJSONObject: rawGrowths)))
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to decode Batch growths", metadata: ["batchID": batchID, "error": error.localizedDescription])
             throw GrowthCommitError.batchUnreadable(batchID)
         }
-        let decoder = LibraryJSON.decoder()
-        guard let growths = try? decoder.decode([LibraryGrowth].self, from: data) else { throw GrowthCommitError.batchUnreadable(batchID) }
-        return GrowthBatchRecord(schemaVersion: schema, growths: growths)
     }
 
     // MARK: Legacy write protection

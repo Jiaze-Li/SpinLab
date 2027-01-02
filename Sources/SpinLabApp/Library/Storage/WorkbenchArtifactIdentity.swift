@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SpinLabCore
 
 private struct CanonicalChartSourceIdentityPayload: Codable {
     var workflowID: String
@@ -50,7 +51,15 @@ private func normalizePath(_ value: String) -> String {
 private func hashHex<T: Encodable>(for value: T) -> String {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
-    let data = (try? encoder.encode(value)) ?? Data()
+    let data: Data
+    do {
+        data = try encoder.encode(value)
+    } catch {
+        AppLogger.shared.error(.library, "Failed to encode value for artifact identity hash", metadata: [
+            "type": String(describing: T.self), "error": error.localizedDescription
+        ])
+        preconditionFailure("Failed to encode \(T.self) for artifact identity hash: \(error.localizedDescription)")
+    }
     let digest = SHA256.hash(data: data)
     return digest.map { String(format: "%02x", $0) }.joined()
 }

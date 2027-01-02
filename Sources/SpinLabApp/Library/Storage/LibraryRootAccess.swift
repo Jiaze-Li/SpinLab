@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum LibraryRootAccessStatus: Sendable, Equatable {
     case available(rootURL: URL)
@@ -49,6 +50,9 @@ struct LibraryRootAccess: Sendable, LibraryRootAccessCapability {
             }
             return .available(rootURL: resolvedURL)
         } catch {
+            AppLogger.shared.warning(.library, "Failed to resolve Library root bookmark", metadata: [
+                "sandboxed": String(sandboxed), "error": error.localizedDescription
+            ])
             return sandboxed ? .missingBookmark : .fallback(rootURL: rootURL)
         }
     }
@@ -74,5 +78,19 @@ struct LibraryRootAccess: Sendable, LibraryRootAccessCapability {
 
     static func isSandboxed() -> Bool {
         ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
+    }
+}
+
+func isSymbolicLinkReportingErrors(at url: URL, fileManager: FileManager, logger: AppLogger) -> Bool {
+    do {
+        let attrs = try fileManager.attributesOfItem(atPath: url.path)
+        return attrs[.type] as? FileAttributeType == .typeSymbolicLink
+    } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+        return false
+    } catch {
+        logger.warning(.library, "Failed to inspect path attributes during symlink check", metadata: [
+            "path": url.path, "error": error.localizedDescription
+        ])
+        return true
     }
 }
