@@ -19,5 +19,5 @@ SpinLab is a Swift package (`Package.swift`) for macOS.
 | [docs/README.md](docs/README.md) | Overview: what SpinLab is, how data flows, what each screen is for, and where each rule lives |
 | [specs/](specs/) | Product, data and UI rules |
 | [docs/architecture/INDEX.md](docs/architecture/INDEX.md) | How the code is organised |
-| [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) | Entry point and engineering rules for AI agents |
+| [AGENTS.md](AGENTS.md) | Shared project instructions for AI agents. [CLAUDE.md](CLAUDE.md) imports this file for Claude Code. |
 | [Roadmap issue #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Task order and progress (GitHub issues) |

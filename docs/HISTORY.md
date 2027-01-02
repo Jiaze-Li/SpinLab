@@ -1,6 +1,6 @@
 # History
 
-This page lists only old material that has been moved out of the working tree, each with a link to a fixed version of a commit where the file still exists. None of them are current rules, and new work does not need to read them; look at them only to find out why a rule was decided the way it was. Current rules are in [CLAUDE.md](../CLAUDE.md) and `specs/`.
+This page lists only old material that has been moved out of the working tree, each with a link to a fixed version of a commit where the file still exists. None of them are current rules, and new work does not need to read them; look at them only to find out why a rule was decided the way it was. For current rules, start with [AGENTS.md](../AGENTS.md) and `specs/`.
 
 Old material does not go back into the repository: task material (briefs, designs, audits, evidence, handoffs) belongs in PRs and issues, and old versions are in Git history (see [AGENTS.md](../AGENTS.md) › Documentation). A code comment that says "(docs/HISTORY.md)" means one of the documents on this page.
 
@@ -41,4 +41,4 @@ Earlier designs (D6-A/B, G0, G1-01, new database v0.2) are no longer in the work
 
 | Document | Content | Where the current rule is |
 |---|---|---|
-| [Development philosophy](https://github.com/Jiaze-Li/SpinLab/blob/28621f2/docs/PHILOSOPHY.md) | Jack's early development habits, the shell-and-composition rationale and a Claude ↔ Codex cross-review protocol, superseded by the deliver workflow | [docs/README.md](README.md) §5 (product principles), [architecture rules](architecture/INDEX.md), [AGENTS.md](../AGENTS.md) › Default delivery, [CLAUDE.md](../CLAUDE.md) items 12 and 13 |
+| [Development philosophy](https://github.com/Jiaze-Li/SpinLab/blob/28621f2/docs/PHILOSOPHY.md) | Jack's early development habits, the shell-and-composition rationale and a Claude ↔ Codex cross-review protocol, superseded by the deliver workflow | [docs/README.md](README.md) §5 (product principles), [architecture rules](architecture/INDEX.md), [Default delivery](../AGENTS.md#default-delivery), [Scope and permissions](../AGENTS.md#scope-and-permissions) |

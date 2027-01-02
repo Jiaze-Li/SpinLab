@@ -50,7 +50,7 @@ Screen rules: [UI](../specs/04_UI_RULES.md), [plots](../specs/05_PLOT_RULES.md),
 
 ## 5. Product Principles
 
-The key rules are listed once in [CLAUDE.md](../CLAUDE.md), each pointing to the document that owns it. Jack's standing product principles behind them:
+Start with [AGENTS.md](../AGENTS.md) for project instructions and links to the documents that define each rule. Jack's standing product principles behind them:
 
 - SpinLab is a research tool: information density over decoration, and as few clicks as safety allows.
 - What you see is what the app is set to: every rule, including rarely changed ones, is visible and editable in the app; no hidden configuration.
@@ -75,7 +75,7 @@ Intended use: the researcher asks an AI agent started in this repository (Claude
 | Standard table format | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | Dataset format for all table-type measurements |
 | How the code is organised | [architecture/INDEX.md](architecture/INDEX.md) | Then each region: Inbox, Library, Rules, Workbench, Publish |
 | Answering research questions with an AI | [SCIENCE_OPERATIONS.md](SCIENCE_OPERATIONS.md) | Shared by Claude, Codex and AGY |
-| AI entry point and key rules | [CLAUDE.md](../CLAUDE.md) | Read automatically when an AI opens the repository; engineering rules are in [AGENTS.md](../AGENTS.md), loaded with it |
+| AI project instructions | [AGENTS.md](../AGENTS.md) | Edit shared instructions here. [CLAUDE.md](../CLAUDE.md) contains only the import. |
 | Task order and progress | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues), pinned [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Progress is not recorded in repository files |
 | Repositories and web products | [ECOSYSTEM.md](ECOSYSTEM.md) | SpinLab, Web Library, Web Tools |
 | Web Library | [WEB_LIBRARY.md](WEB_LIBRARY.md) | Templates, publishing, design principles |
