@@ -37,6 +37,8 @@ enum AnalyzeScreenCommand {
             return try written(ScreeningRun.encode(detail(of: old, names: names, temperature: words["--temperature"], store: store)), 0)
         }
         let samples = (words["--sample"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // Minutes of work follow: when they end in an error, the answer of an earlier run may not stand there as this one.
+        try InboxAgentCommandLine.removeEarlierResult(at: output)
         let progress = AgentProgress(steps, write: environment.progress)
         progress.begin("calculate")
         let fresh = try ScreeningRun.run(

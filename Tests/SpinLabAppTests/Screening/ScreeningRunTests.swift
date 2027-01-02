@@ -40,6 +40,16 @@ struct ScreeningRunTests {
         try JSONDecoder().decode(type, from: Data(try #require(text).utf8))
     }
 
+    @Test("A screening that ends in an error leaves no answer of an earlier run at --out")
+    func noEarlierAnswer() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        let file = FileManager.default.temporaryDirectory.appending(path: "screen-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("{}".utf8).write(to: file)
+        #expect(throws: (any Error).self) { try cli(["--where", "no such condition", "--out", file.path], e, runs: file.deletingPathExtension()) }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test("1ω the same and 3ω not is found with its numbers and figures; a Sample without 2ω is not called a no; the Library is untouched")
     func realQuestion() throws {
         let e = try R.env(); defer { R.P.cleanup(e) }

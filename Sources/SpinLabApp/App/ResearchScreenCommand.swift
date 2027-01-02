@@ -84,6 +84,8 @@ enum ResearchScreenCommand {
                 ?? "This is round \(rounds.rounds.count + 1) of task \(task.label): say with --reason why the conditions are changed; it is published with the result")
         }
         let (root, service) = (context.service.rootURL, context.service.assets)
+        // When the work ends in an error, the answer of an earlier round may not stand there as this one.
+        try InboxAgentCommandLine.removeEarlierResult(at: context.output)
         progress.begin("calculate")
         let fresh = try ScreeningRun.run(question: conditions, sampleUIDs: [], rootURL: root, service: service, counting: progress.count)
         guard fresh.state != "nothingToScreen" else { throw AppError.validation("This Library has no 3ω measurement to screen") }
