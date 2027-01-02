@@ -283,13 +283,26 @@ enum WorkbenchRenderPipeline {
             }
         }
 
-        // 10. Render PNG
+        // 10. Render PNG and vector PDF (with optional polar companion for >= 3 distinct angles).
         var optsWithHidden = opts
         optsWithHidden.hiddenPointLabelsBySeries = hiddenPointLabelsBySeries
-        let imageData = try renderer.renderPNG(payload: renderPayload, options: optsWithHidden, style: chartStyle, layout: layout)
-        // 10a. Render the vector PDF artifact from the exact same renderPayload/options/style/layout
-        //      used for the PNG above — same display-faithful render state, no second re-render.
-        let pdfData = try renderer.renderPDF(payload: renderPayload, options: optsWithHidden, style: chartStyle, layout: layout)
+        let imageData: Data
+        let pdfData: Data
+        let finalLayout: WorkbenchPlotLayout
+        if renderPayload.styleParams["polarCompanion"] == "true" {
+            let polar = try WorkbenchPolarCompanionRenderer.render(
+                payload: renderPayload, options: optsWithHidden, style: chartStyle, layout: layout
+            )
+            imageData = polar.imageData
+            pdfData = polar.pdfData
+            finalLayout = polar.layout
+        } else {
+            imageData = try renderer.renderPNG(payload: renderPayload, options: optsWithHidden, style: chartStyle, layout: layout)
+            // 10a. Render the vector PDF artifact from the exact same renderPayload/options/style/layout
+            //      used for the PNG above — same display-faithful render state, no second re-render.
+            pdfData = try renderer.renderPDF(payload: renderPayload, options: optsWithHidden, style: chartStyle, layout: layout)
+            finalLayout = layout
+        }
 
         // 11. Attach pipeline warnings to semanticParams for store extraction (v5.3.4).
         var outputManifestPayload = manifestPayload
@@ -300,7 +313,7 @@ enum WorkbenchRenderPipeline {
         return Output(
             imageData: imageData,
             pdfData: pdfData,
-            layout: layout,
+            layout: finalLayout,
             manifestPayload: outputManifestPayload,
             displayPayload: renderPayload,
             warnings: pipelineWarnings

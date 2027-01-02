@@ -100,7 +100,7 @@ final class WorkbenchActiveTabPersistenceTests: XCTestCase {
             let workbench = launchWorkbenchSession(disk).workbench
             XCTAssertEqual(workbench.ivWorkspace.tabs.activeTab, .voltage)
             XCTAssertEqual(workbench.threeOmegaWorkspace.tabs.activeTab, .fieldSweep1omega)
-            XCTAssertEqual(workbench.xyRotationWorkspace.tabs.activeTab, .rxxVsPhi)
+            XCTAssertEqual(workbench.xyRotationWorkspace.tabs.activeTab, .combined)
         }
     }
 

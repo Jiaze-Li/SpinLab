@@ -54,7 +54,7 @@ extension XYRotationWorkspaceStore {
         appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>
     ) -> WorkbenchControlsDescriptor {
-        let yQuantity: WorkbenchPhysicalQuantity = tabs.activeTab == .rxxVsPhi ? .rxx : .rxy
+        let yQuantity: WorkbenchPhysicalQuantity = tabs.activeTab == .rxyVsPhi ? .rxy : .rxx
         return standardControlsDescriptor(
             appState: appState,
             globalPlotDefaults: globalPlotDefaults,

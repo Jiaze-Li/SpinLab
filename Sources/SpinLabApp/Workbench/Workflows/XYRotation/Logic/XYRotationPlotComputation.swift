@@ -32,6 +32,12 @@ enum XYRotationPlotComputation {
         let baseOptions: WorkbenchChartRenderer.Options
     }
 
+    /// Combined vertical dual-panel plot data (`R_xx` above optional `R_xy`).
+    struct CombinedPlotData: Sendable {
+        let rxx: PlotData
+        let rxy: PlotData?
+    }
+
     // MARK: - Science
 
     /// Parses the selected angle-sweep files of one device.
@@ -48,6 +54,24 @@ enum XYRotationPlotComputation {
 
     // MARK: - Plot data
 
+    /// Combined `R_xx` + optional `R_xy` plot data for a redraw. Nil when `R_xx` has nothing to plot.
+    static func combinedPlotData(
+        ingestion: XYRotationIngestionResult,
+        settings: Settings,
+        seriesOrder: [String]? = nil,
+        hiddenSeriesKeys: [String] = []
+    ) -> CombinedPlotData? {
+        guard let rxx = plotData(
+            .rxxVsPhi, ingestion: ingestion, settings: settings,
+            seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys
+        ) else { return nil }
+        let rxy = plotData(
+            .rxyVsPhi, ingestion: ingestion, settings: settings,
+            seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys
+        )
+        return CombinedPlotData(rxx: rxx, rxy: rxy)
+    }
+
     /// Plot data for a redraw. Nil when the tab has nothing to plot.
     static func plotData(
         _ tab: XYRotationWorkbenchTab,
@@ -60,7 +84,7 @@ enum XYRotationPlotComputation {
         let sweeps = ingestion.sweeps
         let device = ingestion.device
         switch tab {
-        case .rxxVsPhi:
+        case .combined, .rxxVsPhi:
             guard let manifest = renderer.makeRxxVsPhiPayload(sweeps: sweeps, device: device, seriesOrder: seriesOrder),
                   let display = renderer.makeRxxVsPhiDisplayPayload(
                       sweeps: sweeps, device: device, seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys
@@ -90,7 +114,7 @@ enum XYRotationPlotComputation {
         seriesOrder: [String]? = nil,
         hiddenSeriesKeys: [String] = []
     ) -> PlotData? {
-        guard tab == .rxxVsPhi else {
+        guard tab == .rxxVsPhi || tab == .combined else {
             return plotData(tab, ingestion: ingestion, settings: settings, seriesOrder: seriesOrder, hiddenSeriesKeys: hiddenSeriesKeys)
         }
         let renderer = renderer(settings)

@@ -92,8 +92,13 @@ enum ThreeOmegaFormalFigure {
             let state = tabs.preparedDisplayState(
                 for: tab, sourceIdentityKey: WorkbenchChartIdentity.makeSourceIdentityKey(from: payload), policy: policy
             )
+            var options = WorkbenchChartRenderer.Options()
+            if methods.comparisonView == .byTemperature {
+                options.fixedXMin = 0
+                options.fixedXMax = 360
+            }
             return .prepared(Prepared(
-                input: pipelineInput(payload, options: .init(), state: state), manifestPayload: payload,
+                input: pipelineInput(payload, options: options, state: state), manifestPayload: payload,
                 displayPayload: payload, warnings: notes, visualOrder: nil, tabSnapshot: state
             ))
         default:

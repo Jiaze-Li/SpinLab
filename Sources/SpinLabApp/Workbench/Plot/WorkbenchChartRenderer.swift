@@ -24,6 +24,8 @@ struct WorkbenchChartRenderer {
         var hiddenPointLabelsBySeries: [Int: Set<Int>] = [:]
         /// Pixel-density multiplier. Logical drawing stays in width×height; output PNG is width·scale × height·scale.
         var pixelScale: CGFloat = 2.0
+        /// When true, suppresses x-axis tick labels and x-axis title while keeping ticks and frame (used by upper panels in vertical stacks).
+        var hideXAxisLabels: Bool = false
     }
 
     enum RendererError: Error, LocalizedError {
@@ -133,7 +135,7 @@ struct WorkbenchChartRenderer {
 
     // MARK: - Canvas layout
 
-    private func drawCanvas(in ctx: CGContext, payload: WorkbenchPlotPayload, options: Options, style: WorkbenchChartStyle, externalLayout: WorkbenchPlotLayout? = nil) {
+    func drawCanvas(in ctx: CGContext, payload: WorkbenchPlotPayload, options: Options, style: WorkbenchChartStyle, externalLayout: WorkbenchPlotLayout? = nil) {
         let opts = resolvedOptions(payload: payload, base: options, style: style)
         let w = CGFloat(opts.width)
         let h = CGFloat(opts.height)
@@ -223,6 +225,18 @@ struct WorkbenchChartRenderer {
             ctx.setLineDash(phase: 0, lengths: [])
         }
 
+        // Auxiliary horizontal y=0 line for unshifted signed plots (specs/05_PLOT_RULES.md#combined-figures)
+        if payload.styleParams["showZeroYLine"] == "true", 0 > yMin, 0 < yMax {
+            let screenY = layout.plotRect.minY + CGFloat((0 - yMin) / ySpan) * layout.plotRect.height
+            ctx.setStrokeColor(CGColor(red: 0.6, green: 0.6, blue: 0.6, alpha: 1))
+            ctx.setLineWidth(1.0)
+            ctx.setLineDash(phase: 0, lengths: [5, 4])
+            ctx.move(to: CGPoint(x: layout.plotRect.minX, y: screenY))
+            ctx.addLine(to: CGPoint(x: layout.plotRect.maxX, y: screenY))
+            ctx.strokePath()
+            ctx.setLineDash(phase: 0, lengths: [])
+        }
+
         // Axis box
         ctx.setStrokeColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
         ctx.setLineWidth(1.2)
@@ -304,8 +318,10 @@ struct WorkbenchChartRenderer {
 
         // Axis field name labels (markup: _X renders X as subscript)
         let axisTitleColor = PlotTextPolicy.black
-        drawCenteredMarkup(ctx, text: payload.axisMapping.xField,
-                           at: layout.xLabelCenter, size: style.axisTitleFontSize, color: axisTitleColor, style: style)
+        if !opts.hideXAxisLabels {
+            drawCenteredMarkup(ctx, text: payload.axisMapping.xField,
+                               at: layout.xLabelCenter, size: style.axisTitleFontSize, color: axisTitleColor, style: style)
+        }
         drawRotated90Markup(ctx, text: payload.axisMapping.yField,
                             at: layout.yLabelCenter, size: style.axisTitleFontSize, color: axisTitleColor, style: style)
 
@@ -474,9 +490,11 @@ struct WorkbenchChartRenderer {
             ctx.move(to: CGPoint(x: cx, y: plotRect.minY))
             ctx.addLine(to: CGPoint(x: cx, y: plotRect.minY + tickLen))
             ctx.strokePath()
-            drawCentered(ctx, text: tick.label,
-                         at: tick.labelPoint,
-                         size: labelSize, bold: false, color: labelColor, style: style)
+            if !options.hideXAxisLabels {
+                drawCentered(ctx, text: tick.label,
+                             at: tick.labelPoint,
+                             size: labelSize, bold: false, color: labelColor, style: style)
+            }
         }
 
         // Y-axis ticks (left, inward)

@@ -217,7 +217,13 @@ color overrides, it assigns `WorkbenchPlotSeries.colorHex` ascending by temperat
 right-end black curve labels (`WorkbenchPlotLayout.curveEndLabels`), suppressing the legend
 box (`legendBoxRect == nil`) while keeping `legendRows` populated in canonical identity order.
 `WorkbenchPlotSeries.hollowMarkers` draws white-filled, color-stroked circle markers (used for
-`1st / I` curves alongside the `#000000` dashed linear-fit overlay).
+`1st / I` curves alongside the `#000000` dashed linear-fit overlay, and for device-angle
+comparisons). `WorkbenchMultiPanelRenderer.renderVertical` composes two panels vertically
+with an aligned shared horizontal axis (`hideXAxisLabels` on the upper panel), and
+`WorkbenchPolarCompanionRenderer.render` pairs a signed angle-dependence plot with a polar
+`|value|` plot (filled red `+`, hollow blue `−`) when `styleParams["polarCompanion"] == "true"`
+and at least 3 distinct angles exist. `styleParams["showZeroYLine"] == "true"` draws a thin
+grey dashed horizontal reference line at `y = 0` when inside the y-axis range.
 
 ## Code
 
@@ -226,7 +232,8 @@ box (`legendBoxRect == nil`) while keeping `legendRows` populated in canonical i
   `WorkbenchPlotRenderScale`), `Pipeline/`, `Preservation/TabRenderManager.swift`, `Legend/`,
   `SeriesOrder/`, `Export/`, `Controls/Common`, `Controls/CartesianXY`, `ControlsSurface/`,
   `DualAxis/`, `Heatmap/`, `WorkbenchChartRenderer.swift`, `WorkbenchPlotLayout.swift`,
-  `WorkbenchChartStyle.swift`, `WorkbenchFigureSet.swift`.
+  `WorkbenchChartStyle.swift`, `WorkbenchFigureSet.swift`, plus `WorkbenchMultiPanelRenderer`
+  and `WorkbenchPolarCompanionRenderer`.
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchControlsRegistry.swift` and the two adapters.
 - `Sources/SpinLabApp/Workbench/Shell/Logic/HeatmapTitleResolution.swift` — saved Heatmap Plot name.
 - `Sources/SpinLabApp/Library/Assets/Plot/HeatmapTabRenderState.swift`.
