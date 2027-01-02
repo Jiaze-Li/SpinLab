@@ -176,6 +176,9 @@ struct AnalysisOfSamplesTests {
         let res = try #require(answer.results.first)
         #expect(res.id.hasPrefix("com-"))
         #expect(res.summary.first?.contains("increasing") == true)
+        let header = try #require(try lab.tools.load(res.id).report.table.csv.split(separator: "\n").first)
+        #expect(header.hasPrefix("parameter_K,"))
+        #expect(!header.contains("temperature_K"))
 
         var environment = InboxAgentCommandLine.Environment()
         environment.isolation = nil

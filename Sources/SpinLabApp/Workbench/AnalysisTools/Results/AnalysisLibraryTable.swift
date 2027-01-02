@@ -158,13 +158,14 @@ struct AnalysisLibraryTable {
         if let untold = conditions.first(where: { name in !analysis.columns.contains { $0.name == name } }) {
             throw AppError.validation("\(analysis.name) does not say what it does with the column \(untold), so values that differ in it would be mixed. It has to ask for it, as .each when every value is to get its own result")
         }
-        let used = analysis.columns.compactMap { column in columns[column.name].map { (column: column, source: $0) } }
+        // When comparing across temperature (`--by temperature`), temperature is carried in `parameter_K`
+        // rather than as a held `.each` condition, so omit `temperature_K` instead of emitting empty cells.
+        let used = analysis.columns
+            .filter { !(omitTemperatureCondition && $0.name == "temperature") }
+            .compactMap { column in columns[column.name].map { (column: column, source: $0) } }
         let headers = used.map { $0.column.name == "parameter" ? "parameter_\(parameterUnit)" : $0.source.header } + [AnalysisTable.source]
         let lines = rows.map { row in
-            (used.map { item in
-                if omitTemperatureCondition && item.column.name == "temperature" { return "" }
-                return item.source.cell(row, item.column.need == .each)
-            } + [row.sweep.datasetID]).joined(separator: ",")
+            (used.map { $0.source.cell(row, $0.column.need == .each) } + [row.sweep.datasetID]).joined(separator: ",")
         }
         return AnalysisTable(csv: ([headers.joined(separator: ",")] + lines).joined(separator: "\n"))
     }

@@ -130,7 +130,7 @@ struct AnalysisOfSamples {
                 row.substrate = substratesByUID[row.sweep.sampleUID] ?? ""
                 if let resolvedParam {
                     row.parameterName = resolvedParam.canonical
-                    row.parameterValue = isTempParam ? row.sweep.temperatureK : growthByUID[row.sweep.sampleUID]?.value
+                    row.parameterValue = isTempParam ? row.temperatureK : growthByUID[row.sweep.sampleUID]?.value
                 }
                 return row
             }
