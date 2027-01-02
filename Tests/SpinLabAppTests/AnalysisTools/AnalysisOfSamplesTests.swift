@@ -81,7 +81,7 @@ struct AnalysisOfSamplesTests {
         /// One device over temperature; 1ω falls with it, as heating needs. A frequency that is no number was not recorded.
         func measure(_ device: String, _ kelvin: [Int], salt: Int, frequency: @escaping (Int) -> Double, current: (Int) -> Double = { _ in 2 }) throws {
             for (index, temperature) in kelvin.enumerated() {
-                let csv = T.csv(salt: salt + index, temperature: "\(temperature)", current: current(index), scale: 1 - Double(temperature) / 200)
+                let csv = T.csv(instruments: ["8", "10"], salt: salt + index, temperature: "\(temperature)", current: current(index), scale: 1 - Double(temperature) / 200)
                 _ = try lab.world.add(device, ThreeOmegaAnalysisFactsTests.edit(csv, set: ["6221_frequency_hz": { _ in frequency(index) }]), temperature: "\(temperature)")
             }
         }
