@@ -47,7 +47,7 @@ class AnalysisShellTests(unittest.TestCase):
             "let a = 1.hashValue": "differ from run to run", "/*\n// */ import Foundation": "comments begin with //", 'let a = """\n// \\(Int.random(in: 0...1))\n"""': "chance",
             "let a = AsyncStream.makeStream(of: Int.self)": "next calculation", "@MainActor var a = 0": "next calculation", "func now<C: Clock>(_ c: C) -> C.Instant { c.now }": "the clock",
             "let a = Unmanaged.passRetained(b)": "next calculation", "final class Box: Error { var n = 0 }": "next calculation", "let a = (b as Any) as! any Sendable": "next calculation",
-            'let a = "\u2028// "; import Foundation': "nothing else", "struct A: @`unchecked` Sendable { }": "round the compiler", "let a = #dsohandle": "round the compiler",
+            'let a = "\u2028// "; import Foundation': "nothing else", "struct A: @`unchecked` Sendable { }": "round the compiler", "let a = #dsohandle": "round the compiler", "func a() -> String? { return`readLine`() }": "past its report", "let a = EncodingError.self": "next calculation",
             "@frozen public struct More { }": "exactly one thing is public", 'let a = fatalError("x")': "throw AnalysisRefusal",
             "public let more = 1": "exactly one thing is public",
         }.items():

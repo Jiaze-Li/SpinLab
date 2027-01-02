@@ -131,7 +131,7 @@ FORBIDDEN = {
     r"\bCommandLine\b": "reads the command line",
     r"\b(?:random|randomElement|shuffled?|SystemRandomNumberGenerator)\b": "uses chance: the same table has to give the same report",
     r"\b(?:Task|TaskGroup|TaskLocal|async|await|[aA]ctor|MainActor|globalActor|Async\w*|\w*Clock)\b|\.(?:continuous|suspending)\b": "uses threads or the clock, or keeps something for the next calculation",
-    r"\b(?:Unmanaged|OpaquePointer|ManagedBuffer\w*|class|any\s+Sendable|withContiguous\w*|baseAddress|bitPattern|utf8Start)\b|\bas!": "can keep something for the next calculation. Use struct, enum and functions",
+    r"\b(?:Unmanaged|OpaquePointer|ManagedBuffer\w*|class|any\s+Sendable|(?:En|De)codingError|with(?:Contiguous|CString|Memory|UTF8)\w*|baseAddress|bitPattern|pointee|utf8Start|_\w*ByName)\b|\bas!": "can keep something for the next calculation. Use struct, enum and functions",
     r"\b(?:fatalError|preconditionFailure|assertionFailure)\b": "stops the whole program: `throw AnalysisRefusal(…)` says what is wrong and goes on with the next rows",
     r"\b(?:hashValue|Hasher|ObjectIdentifier)\b": "uses numbers that differ from run to run",
     r"\b\w*[uU]nsafe\w*|\bnonisolated\b|\bunowned\b": "goes round the compiler",
@@ -167,7 +167,7 @@ def code_of(text):
 
 def source_problems(where, text):
     """One file of a calculation. Everything but comment lines counts, also inside a text, so nothing can hide there."""
-    code, problems = code_of(text).replace("`", ""), []
+    code, problems = code_of(text).replace("`", " "), []
     if re.search(r"/\*|\*/", text):
         problems.append(f"{where}: comments begin with //, not with /*: code can hide behind those.")
     for line in re.findall(r"^.*\bimport\b.*$", code, re.M):

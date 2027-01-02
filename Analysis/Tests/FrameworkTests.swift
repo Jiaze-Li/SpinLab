@@ -77,6 +77,16 @@ struct FrameworkTests {
         }
     }
 
+    /// The report belongs to its rows alone: not to what was calculated before, nor to what else is in the table.
+    @Test(arguments: analyses.map(\.name))
+    func nothingStaysFromOneCalculationToTheNext(name: String) throws {
+        let analysis = try #require(analyses.first { $0.name == name })
+        let example = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../Tools/\(name.capitalized)/example.csv")
+        let reports = try analysis.run(.init(csv: String(contentsOf: example, encoding: .utf8))).reports
+        #expect(!reports.isEmpty)
+        for report in reports + reports.reversed() { #expect(try analysis.run(report.table).reports.first?.summary == report.summary) }
+    }
+
     @Test func numbersInWords() {
         #expect([0.0021534, 123.4, 1234.6, 999.7, 12, -0.5].map { significant($0) } == ["0.00215", "123", "1235", "1000", "12", "-0.5"] && significant(300, 6) == "300")
         #expect(rounded(0.123456789) == 0.12346 && rounded(.nan) == 0 && rounded(-1234567) == -1234600)
