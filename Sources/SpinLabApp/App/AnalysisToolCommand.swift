@@ -5,7 +5,7 @@ import SpinLabCore
 /// and output; this command reads the words, runs the tool and keeps its result under the result's id.
 /// Without a tool name it lists the tools; `tool <name> --help` prints the tool's own help.
 enum AnalysisToolCommand {
-    static let usage = "--inbox-agent tool symmetry --sample <name or uid,…> | --topic <id>, each with [--harmonic 1,2,3] [--method HFE|WA] [--temperature <K>] [--library <folder>]; or tool symmetry --points '<angle>:<value>[±<error>], …' [--error <e>] [--half-turn same|opposite] | --in <points.json> | --result <id>; each with [--out <file>]; or tool symmetry --help"
+    static let usage = "--inbox-agent tool symmetry --sample <name, uid or batch,…> | --topic <id>, each with [--harmonic 1,2,3] [--method HFE|WA] [--temperature <K>] [--library <folder>]; or tool symmetry --points '<angle>:<value>[±<error>], …' [--error <e>] [--half-turn same|opposite] | --in <points.json> | --result <id>; each with [--out <file>]; or tool symmetry --help"
 
     private static let libraryWords = ["--harmonic", "--method", "--temperature", "--library"]
 

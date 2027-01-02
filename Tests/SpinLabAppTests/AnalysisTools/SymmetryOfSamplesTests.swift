@@ -65,7 +65,7 @@ struct SymmetryOfSamplesTests {
         let question = SymmetryOfSamples(store: lab.tools, rootURL: lab.world.e.root, assets: lab.world.e.service)
         let named = try #require(try question.samples(named: lab.world.e.s.uidA).first)
         #expect(try question.samples(named: named.name.lowercased()).contains(named))
-        for wrong in ["nobody", "", String(named.name.prefix(1))] where wrong != named.name { #expect(throws: AppError.self, "\(wrong)") { try question.samples(named: wrong) } }
+        for wrong in ["nobody", ""] { #expect(throws: AppError.self, "\(wrong)") { try question.samples(named: wrong) } }
         let (answer, exitCode) = try ask(lab, ["--sample", named.uid, "--harmonic", "3"])
         #expect(exitCode == 3 && answer.results.isEmpty && answer.leftOut.map(\.harmonic) == [3])
         #expect(throws: AppError.self) { try ask(lab, ["--sample", named.uid, "--harmonic", "4"]) }

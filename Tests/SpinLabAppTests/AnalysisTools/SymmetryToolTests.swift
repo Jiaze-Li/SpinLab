@@ -299,7 +299,7 @@ struct SymmetryToolTests {
         #expect(try SymmetryTool.run(.init(points: round)).devices?.single.count == 12)
         #expect(try SymmetryTool.run(.init(points: curve([(1, 2, 20)]))).devices == nil)
         // Devices that differ as much as the directions do.
-        let apart = half + half.map { .init(angleDeg: $0.angleDeg + 180, value: $0.value + 1.5, device: "other \($0.angleDeg)") }
+        let apart = half + half.map { SymmetryInput.Point(angleDeg: $0.angleDeg + 180, value: $0.value + 1.5, device: "other \($0.angleDeg)") }
         let differing = try SymmetryTool.run(.init(points: apart, halfTurn: .same))
         #expect(differing.state != .conclusion && differing.reason == .repeatsDisagree && differing.summary.contains { $0.contains("还说明不了有角度依赖") }, "\(differing.summary)")
     }

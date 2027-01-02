@@ -66,7 +66,10 @@ struct SymmetryAnalysis {
         } else {
             disputed = open.map { Double($0.key) / 1000 }
             // When most angles disagree, choosing among their values would only pick the nicest curve.
-            guard open.count * 2 <= keys.count else { return giveUp() }
+            guard open.count * 2 <= keys.count else {
+                giveUp()
+                return
+            }
             settle(open, rest: points.filter { point in !open.contains { $0.key == point.key } }, all: points)
         }
     }

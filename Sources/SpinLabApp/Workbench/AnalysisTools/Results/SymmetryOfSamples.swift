@@ -58,25 +58,16 @@ struct SymmetryOfSamples {
     var harmonics: [Int] = []
     var temperatureK: Double?
 
-    /// The Sample with this uid, or every one of this name: `PN1` is also `PN1 - STO(110)` and `PN1 - STO(111)`, each with results of
-    /// its own, and never `PN10`.
+    /// The Samples with this name, uid or Batch, as `analyze list --sample` finds them. A Batch can hold several, on different
+    /// substrates; each gets results of its own.
     func samples(named name: String) throws -> [Sample] {
         let catalog = try assets.listMeasurementCatalog(rootURL: rootURL)
+        let filter = ThreeOmegaListedRows.Filter(samples: [name])
         var names: [String: String] = [:]
-        for entry in catalog.sourceOnly { names[entry.sampleUID] = entry.sampleDisplayName }
-        for entry in catalog.datasets { names[entry.sampleUID] = entry.sampleDisplayName }
-        if let exact = names[name] { return [Sample(uid: name, name: exact)] }
-        func plain(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace } }
-        let wanted = plain(name)
-        func fits(_ sample: Sample) -> Bool {
-            let whole = plain(sample.name)
-            guard !wanted.isEmpty, whole.hasPrefix(wanted) else { return false }
-            return whole.dropFirst(wanted.count).first.map { !$0.isNumber && !$0.isLetter } ?? true
-        }
-        let all = names.map { Sample(uid: $0.key, name: $0.value) }.sorted { ($0.name, $0.uid) < ($1.name, $1.uid) }
-        let same = all.filter { plain($0.name) == wanted }, found = same.isEmpty ? all.filter(fits) : same
-        guard !found.isEmpty else { throw AppError.validation("No Sample with a measurement is called \(name). samples --query <part of the name> gives the names") }
-        return found
+        for entry in catalog.sourceOnly where filter.names(entry.sampleDisplayName, entry.sampleUID, entry.batchID) { names[entry.sampleUID] = entry.sampleDisplayName }
+        for entry in catalog.datasets where filter.names(entry.sampleDisplayName, entry.sampleUID, entry.batchID) { names[entry.sampleUID] = entry.sampleDisplayName }
+        guard !names.isEmpty else { throw AppError.validation("No Sample or Batch with a measurement is called \(name). samples --query <part of the name> gives the names") }
+        return names.map { Sample(uid: $0.key, name: $0.value) }.sorted { ($0.name, $0.uid) < ($1.name, $1.uid) }
     }
 
     func run(_ samples: [Sample], counting: ((Int, Int) -> Void)? = nil) throws -> Answer {
