@@ -6,6 +6,10 @@ import Foundation
 struct SymmetryFit {
     let folds: [Int]
     let rank: Int
+    /// Values left to check the fit with.
+    let freedom: Int
+    /// false for a quantity that changes its sign with half a turn: it has no constant part, and c stays 0.
+    let constant: Bool
     /// c, then a and b of each fold order; 0 for a column that was left out.
     let coefficients: [Double]
     /// Inverse of the normal matrix, in the order of `coefficients`.
@@ -15,14 +19,14 @@ struct SymmetryFit {
 
     private static let tolerance = 1e-6
 
-    static func row(_ angleDeg: Double, folds: [Int]) -> [Double] {
+    static func row(_ angleDeg: Double, folds: [Int], constant: Bool = true) -> [Double] {
         let theta = angleDeg * .pi / 180
-        return [1] + folds.flatMap { [cos(Double($0) * theta), sin(Double($0) * theta)] }
+        return [constant ? 1 : 0] + folds.flatMap { [cos(Double($0) * theta), sin(Double($0) * theta)] }
     }
 
-    init(_ points: [SymmetryInput.Point], folds: [Int]) {
+    init(_ points: [SymmetryInput.Point], folds: [Int], constant: Bool = true) {
         let weights = points.map { 1 / ($0.error ?? 1) }
-        let rows = points.map { Self.row($0.angleDeg, folds: folds) }
+        let rows = points.map { Self.row($0.angleDeg, folds: folds, constant: constant) }
         let width = 1 + 2 * folds.count
         var basis: [[Double]] = [], upper: [[Double]] = [], used: [Int] = []
         let columns = (0..<width).map { column in zip(rows, weights).map { $0[column] * $1 } }
@@ -56,7 +60,9 @@ struct SymmetryFit {
         self.folds = folds
         self.coefficients = coefficients
         self.covariance = covariance
-        rank = used.count - 1
+        self.constant = constant
+        rank = used.filter { $0 > 0 }.count
+        freedom = points.count - used.count
         remaining = zip(rows, zip(values, weights)).reduce(0) { sum, item in
             let miss = item.1.0 - item.1.1 * Self.dot(item.0, coefficients)
             return sum + miss * miss
@@ -64,8 +70,8 @@ struct SymmetryFit {
     }
 
     /// How many parameters beside the mean these angles determine for these fold orders.
-    static func rank(_ folds: [Int], angles: [Double]) -> Int {
-        SymmetryFit(angles.map { .init(angleDeg: $0, value: 0) }, folds: folds).rank
+    static func rank(_ folds: [Int], angles: [Double], constant: Bool) -> Int {
+        SymmetryFit(angles.map { .init(angleDeg: $0, value: 0) }, folds: folds, constant: constant).rank
     }
 
     /// Amplitude squared of each fold order.
@@ -75,7 +81,7 @@ struct SymmetryFit {
 
     /// The value the model expects at an angle, and the variance of that expectation in units of the noise variance.
     func expected(at angleDeg: Double) -> (value: Double, variance: Double) {
-        let row = Self.row(angleDeg, folds: folds)
+        let row = Self.row(angleDeg, folds: folds, constant: constant)
         return (Self.dot(row, coefficients), zip(row, covariance).reduce(0) { $0 + $1.0 * Self.dot($1.1, row) })
     }
 

@@ -24,7 +24,7 @@ struct AnalysisToolResults {
     /// An id nobody kept is an error, not an empty answer.
     func load(_ id: String) throws -> SymmetryReport {
         guard id.hasPrefix("sym-"), id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }), FileManager.default.fileExists(atPath: file(id).path) else {
-            throw AppError.validation("There is no tool result \(id) on this Mac. A symmetry without a result id was not calculated by SpinLab")
+            throw AppError.validation("There is no tool result \(id) on this Mac: a result is kept only where it was calculated. Calculate it again, the same values give the same id in the same version of SpinLab: tool symmetry --sample <name> for a Sample of the Library, or --points for other values. A symmetry without a result id was not calculated by SpinLab")
         }
         let report = try JSONDecoder().decode(SymmetryReport.self, from: Data(contentsOf: file(id)))
         guard report.id == id else { throw AppError.validation("The file of tool result \(id) holds another one, \(report.id)") }

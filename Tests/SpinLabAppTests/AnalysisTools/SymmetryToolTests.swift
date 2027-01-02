@@ -206,4 +206,101 @@ struct SymmetryToolTests {
         let scan = try SymmetryTool.run(.init(points: curve([(1, 2, 20)], every: 5)))
         #expect(scan.state == .conclusion && scan.fold == 2)
     }
+
+    // MARK: Half a turn
+
+    /// The values of a made-up response of order `order` in the current, for every component of its tensor, read across the current.
+    func hallResponse(order: Int, at degrees: Double) -> Double {
+        let angle = degrees * .pi / 180, current = [cos(angle), sin(angle)], leads = [-sin(angle), cos(angle)]
+        // Component 0…2^(order+1)−1: one bit for the lead, one for each factor of the current.
+        return (0..<(1 << (order + 1))).reduce(0) { sum, component in
+            let factors = (1...order).reduce(1.0) { $0 * current[(component >> $1) & 1] }
+            return sum + sin(Double(component * component) + 1) * leads[component & 1] * factors
+        }
+    }
+
+    @Test("The rule SpinLab sets for a harmonic holds for any response tensor, whatever the crystal is", arguments: 1...3)
+    func ruleOfHarmonic(order: Int) {
+        let sign = SymmetryValues.Kind(harmonic: order, method: "HFE").halfTurn.sign
+        for degrees in stride(from: 0.0, to: 180, by: 7) {
+            #expect(abs(hallResponse(order: order, at: degrees + 180) - sign * hallResponse(order: order, at: degrees)) < 1e-12)
+        }
+        #expect(abs(hallResponse(order: order, at: 20)) > 0.1)
+    }
+
+    @Test("With the same value after half a turn, the other side is no new direction: 1 and 3-fold go, and no angle beyond 180° is suggested")
+    func sameAfterHalfATurn() throws {
+        let data = [(30.0, 6.0), (60, 4.0), (90, 9.5), (120, 10.0), (330, 15.0)].map { SymmetryInput.Point(angleDeg: $0.0, value: $0.1) }
+        let free = try SymmetryTool.run(.init(points: data)), ruled = try SymmetryTool.run(.init(points: data, halfTurn: .same))
+        #expect(free.id != ruled.id && free.folds.allSatisfy { $0.standing != .notPossible })
+        #expect(ruled.folds.filter { $0.standing == .notPossible }.map(\.fold) == [1, 3])
+        // 330° is 150°, so only 0° is missing on the usual grid.
+        #expect(ruled.nextAngles.new == [0] && ruled.nextAngles.errorsFirst == nil && ruled.angles == 5)
+        #expect(free.summary.contains { $0.hasPrefix("角度规则：没有声明") } && ruled.summary.contains { $0.contains("数值相同") && $0.contains("前提是霍尔引线跟着电流一起转") })
+        // Three directions from both sides stay three, and the next ones are new.
+        let both = curve([(1, 2, 20)]).filter { [0, 30, 60, 180, 210, 240].contains($0.angleDeg) }
+        let report = try SymmetryTool.run(.init(points: both, halfTurn: .same))
+        #expect(report.state != .conclusion && report.angles == 3 && report.values == 6 && report.nextAngles.new == [90, 120, 150])
+        #expect(report.opposites?.count == 3 && report.opposites?.allSatisfy(\.agree) == true)
+    }
+
+    @Test("Every 30° from 0° to 150° is all there is: 2-fold is read there, as what the rule brings, and then errors come before finer angles")
+    func wholeHalfTurn() throws {
+        let half = curve([(1, 2, 20)]).filter { $0.angleDeg < 180 }
+        let report = try SymmetryTool.run(.init(points: half, halfTurn: .same))
+        #expect(report.state == .conclusion && report.fold == 2 && abs((report.components.first?.peakDeg ?? 0) - 20) < 2, "\(report.summary)")
+        #expect(report.summary.contains { $0.contains("不说明晶体有 2 重轴") })
+        let noise = [3.0, 9, 4, 2, 8, 9].enumerated().map { SymmetryInput.Point(angleDeg: Double($0) * 30, value: $1) }
+        let open = try SymmetryTool.run(.init(points: noise, halfTurn: .same))
+        #expect(open.state == .cannotJudge && open.nextAngles.errorsFirst == true, "\(open.summary)")
+        #expect(open.nextAngles.new.allSatisfy { $0 < 180 } && open.summary.contains { $0.contains("先把每个方向重复测几次") })
+    }
+
+    @Test("With the sign changing, only odd fold orders and no constant part: the other side is the same value with the other sign")
+    func oppositeAfterHalfATurn() throws {
+        func second(_ angle: Double) -> Double { 2 * cos((angle - 40) * .pi / 180) + 0.03 * sin(angle * 9.1) }
+        let half = (0..<6).map { SymmetryInput.Point(angleDeg: Double($0) * 30, value: second(Double($0) * 30)) }
+        let report = try SymmetryTool.run(.init(points: half, halfTurn: .opposite))
+        #expect(report.state == .conclusion && report.fold == 1 && report.offset == nil, "\(report.summary)")
+        #expect(abs((report.components.first?.peakDeg ?? 0) - 40) < 2)
+        #expect(report.folds.filter { $0.standing == .notPossible }.map(\.fold) == [2, 4, 6])
+        // The same device turned: half of the values from the other side with their own sign give the same curve.
+        let turned = half.enumerated().map { $0.offset % 2 == 0 ? $0.element : SymmetryInput.Point(angleDeg: $0.element.angleDeg + 180, value: -$0.element.value) }
+        let other = try SymmetryTool.run(.init(points: turned, halfTurn: .opposite))
+        #expect(other.fold == 1 && other.components == report.components && other.id != report.id)
+        // With the wrong rule nothing is concluded from them.
+        #expect(try SymmetryTool.run(.init(points: turned, halfTurn: .same)).state != .conclusion)
+        let zero = [0.1, -0.2, 0.15, -0.1, 0.05, -0.12].enumerated().map { SymmetryInput.Point(angleDeg: Double($0) * 30, value: $1, error: 0.2) }
+        #expect(try SymmetryTool.run(.init(points: zero, halfTurn: .opposite)).reason == .withinNoise)
+    }
+
+    @Test("Values half a turn apart that the rule calls equal and that differ are a check that failed, never an angle dependence")
+    func failedCheck() throws {
+        var data = curve([(1, 2, 20)], error: 0.05)
+        data[7].value += 1
+        let report = try SymmetryTool.run(.init(points: data, halfTurn: .same))
+        let wrong = try #require(report.opposites?.filter { !$0.agree })
+        #expect(wrong.map(\.angleDeg) == [30] && wrong.first?.oppositeDeg == 210 && wrong.first?.oppositeValue == SymmetryReport.rounded(data[7].value))
+        #expect(report.summary.contains { $0.hasPrefix("检查没通过：30° 是") && $0.contains("按规则应该相同") })
+        // The other directions tell which side is off, and it is named as it was measured.
+        #expect(report.suspects.map(\.angleDeg) == [210] && report.input.points == data)
+    }
+
+    @Test("One device for each direction cannot tell the angle from the device; a repeat of it is no second device")
+    func devices() throws {
+        func named(_ point: SymmetryInput.Point) -> SymmetryInput.Point { var point = point; point.device = "\(Int(point.angleDeg))deg"; return point }
+        let round = curve([(1, 2, 20)]).map(named), half = round.filter { $0.angleDeg < 180 }
+        let one = try SymmetryTool.run(.init(points: half + half, halfTurn: .same))
+        #expect(one.devices?.single == [0, 30, 60, 90, 120, 150] && one.devices?.largestDifference == nil)
+        #expect(one.summary.contains { $0.contains("每个方向只有一个器件") })
+        let two = try SymmetryTool.run(.init(points: round, halfTurn: .same))
+        #expect(two.devices?.single == [] && (two.devices?.largestDifference ?? 1) < 0.1 && (two.devices?.betweenDirections ?? 0) > 1)
+        // Without a rule 0° and 180° are two directions, each with one device.
+        #expect(try SymmetryTool.run(.init(points: round)).devices?.single.count == 12)
+        #expect(try SymmetryTool.run(.init(points: curve([(1, 2, 20)]))).devices == nil)
+        // Devices that differ as much as the directions do.
+        let apart = half + half.map { .init(angleDeg: $0.angleDeg + 180, value: $0.value + 1.5, device: "other \($0.angleDeg)") }
+        let differing = try SymmetryTool.run(.init(points: apart, halfTurn: .same))
+        #expect(differing.state != .conclusion && differing.reason == .repeatsDisagree && differing.summary.contains { $0.contains("还说明不了有角度依赖") }, "\(differing.summary)")
+    }
 }
