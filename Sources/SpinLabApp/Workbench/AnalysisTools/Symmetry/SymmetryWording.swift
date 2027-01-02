@@ -12,6 +12,7 @@ enum SymmetryWording {
         }
         if let mirror = report.mirror { lines.append("对折轴：" + axes(mirror)) }
         lines += standing(report)
+        lines += besides(report)
         lines += doubts(report)
         lines += basis(report)
         let next = report.nextAngles
@@ -28,7 +29,7 @@ enum SymmetryWording {
         case .fold: what = report.fold == 1 ? "1 重（转一整圈才重复）" : "\(report.fold ?? 0) 重"
         case .mainly:
             let others = report.components.filter { $0.fold != report.fold }.map { "\($0.fold) 重" }.joined(separator: "、")
-            what = "以 \(report.fold ?? 0) 重为主，另有 \(others)成分，严格说不完全对称"
+            what = "以 \(report.fold ?? 0) 重为主，" + (others.isEmpty ? "很可能还有别的成分，但还定不下来是几重" : "另有 \(others)成分，严格说不完全对称")
         case .mixed: what = "\(parts)混在一起，没有单一的旋转对称"
         case .flat:
             let limit = (hiddenAmplitude ?? 0) / max(abs(mean), .leastNormalMagnitude) * 100
@@ -84,6 +85,18 @@ enum SymmetryWording {
         return lines
     }
 
+    /// What a conclusion leaves open beside the parts it names: another one that breaks the rotation, and how large it may be.
+    private static func besides(_ report: SymmetryReport) -> [String] {
+        func share(_ part: SymmetryReport.Hidden) -> String { "最大可到主成分的 \(number((part.atMost * 100).rounded(.up)))%" }
+        let hidden = report.mayHide ?? []
+        let likely = hidden.filter { $0.probability >= 0.2 }
+        if !likely.isEmpty {
+            return ["可能还有的成分：" + likely.map { "\($0.fold) 重（\(number($0.probability * 100))%，\(share($0))）" }.joined(separator: "、")]
+        }
+        guard let largest = hidden.max(by: { $0.atMost < $1.atMost }) else { return [] }
+        return ["没有看到更多的成分，但还不能排除：\(largest.fold) 重，\(share(largest))"]
+    }
+
     private static func doubts(_ report: SymmetryReport) -> [String] {
         report.suspects.map { point in
             let value = "\(number(point.angleDeg))° 的 \(number(point.value))"
@@ -100,6 +113,7 @@ enum SymmetryWording {
         var line = "依据：\(report.angles) 个角度，\(report.values) 个值"
         if let spare = report.spareAngles { line += "，其中 \(max(spare, 0)) 个角度用来验证" }
         line += report.errorsGiven ? "，用了给出的误差" : "，没有给误差"
+        if report.restsOnErrors == true { line += "；这个结论靠误差成立，不用误差就还判断不了，所以误差必须是测出来的" }
         if report.choices > 1 { line += "；试了 \(report.choices) 种取舍，可信度已经扣掉" }
         guard let times = report.errorsTooSmallBy else { return [line] }
         return [line, "给出的误差偏小：点的散布是它的 \(number(times)) 倍，已按实际散布计算"]

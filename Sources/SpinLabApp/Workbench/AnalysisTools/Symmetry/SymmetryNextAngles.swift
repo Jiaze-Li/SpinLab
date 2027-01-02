@@ -17,9 +17,9 @@ struct SymmetryNextAngles: Codable, Equatable, Sendable {
 
         let evidence = analysis.evidence
         let open = SymmetryEvidence.candidates.filter { evidence.visible[$0] == 0 || evidence.support($0) >= 0.05 || evidence.present($0) >= 0.05 }
-        let answers = evidence.likeliest(6).map { ($0.probability, SymmetryFit(evidence.points, folds: $0.folds)) }
-        let weight = evidence.points.reduce(0) { $0 + pow(1 / ($1.error ?? 1), 2) } / Double(evidence.points.count)
-        let unit = evidence.scatter / Double(max(evidence.points.count - 1, 1)) / weight
+        let answers = evidence.likeliest(6).map { ($0.probability, SymmetryFit(evidence.used, folds: $0.folds)) }
+        let weight = evidence.used.reduce(0) { $0 + pow(1 / ($1.error ?? 1), 2) } / Double(evidence.used.count)
+        let unit = evidence.scatter / Double(max(evidence.used.count - 1, 1)) / weight
         var taken = Set(points.map(\.key))
         var angles = Set(points.map(\.key)).sorted().map { Double($0) / 1000 }
         for _ in 0..<min(3, max(2, 6 - evidence.angles.count)) {

@@ -23,7 +23,11 @@ struct SymmetryExamTests {
         }
     }
 
-    enum Trouble { case none, wrongRepeat, badPoint, flat, onlyNoise }
+    enum Trouble {
+        case none, wrongRepeat, badPoint, flat, onlyNoise
+        /// Nothing depends on the angle, but every device has its own value, and each was measured three times.
+        case devicesDiffer
+    }
 
     struct Question: Sendable {
         var group: String
@@ -52,6 +56,10 @@ struct SymmetryExamTests {
             }
             if trouble == .flat { return degrees.map { point($0, 10 * (1 + noise * dice.bell()), 10 * noise) } }
             if trouble == .onlyNoise { return degrees.map { point($0, dice.bell(), 1) } }
+            if trouble == .devicesDiffer {
+                let devices = degrees.map { ($0, dice.bell()) }
+                return devices.flatMap { angle, value in (0..<3).map { _ in point(angle, value + noise * dice.bell(), noise) } }
+            }
             let peaks = truth.map { dice.even() * 360 / Double($0) }
             let sizes = truth.indices.map { $0 == 0 ? 1 : 0.6 + 0.4 * dice.even() }
             let offset = -3 + 6 * dice.even()
@@ -83,12 +91,12 @@ struct SymmetryExamTests {
         let correct: Bool
         switch question.trouble {
         case .flat: correct = report.kind == .flat
-        case .onlyNoise: correct = false
+        case .onlyNoise, .devicesDiffer: correct = false
         default: correct = report.kind != .flat && found == truth
         }
         // A part of the signal these angles cannot show, when the answer itself says so, is not a wrong answer.
         let hidden = Set(report.folds.filter { $0.partlyVisible || $0.standing == .notVisible }.map(\.fold))
-        if !correct, question.trouble != .onlyNoise, !truth.isEmpty, found.isSubset(of: truth), truth.subtracting(found).isSubset(of: hidden) { return .cannotJudge }
+        if !correct, !truth.isEmpty, found.isSubset(of: truth), truth.subtracting(found).isSubset(of: hidden) { return .cannotJudge }
         if report.state == .conclusion { return correct ? .right : .wrong }
         return correct || report.fold.map(truth.contains) == true ? .leansRight : .leansWrong
     }
@@ -130,6 +138,8 @@ struct SymmetryExamTests {
             add("trap: two mixed", pair, .eightOfTwelve, 0.1)
             add("trap: two mixed", pair, .these([0, 30, 60, 90, 120, 150, 180]), 0.1)
         }
+        for step in [30, 15] { add("trap: devices differ, 3 repeats each", trouble: .devicesDiffer, [], .every(step), 0.03) }
+        add("trap: devices differ, 3 repeats each", trouble: .devicesDiffer, [], .eightOfTwelve, 0.03)
         return all
     }
 
@@ -145,6 +155,7 @@ struct SymmetryExamTests {
         "trap: no angle dependence": (14, 0),
         "trap: only noise": (0, 0),
         "trap: two mixed": (41, 0),
+        "trap: devices differ, 3 repeats each": (0, 0),
     ]
 
     @Test("The tool reaches its marks and claims nothing in the traps")
