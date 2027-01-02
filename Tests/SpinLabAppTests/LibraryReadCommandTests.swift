@@ -439,4 +439,39 @@ struct LibraryReadCommandTests {
         }
         #expect(!FileManager.default.fileExists(atPath: badOut.path))
     }
+
+    @Test("conflict detection reports missing SHA-256 digests instead of treating them as identical")
+    func missingSHA256Conflicts() {
+        let sameTimeMissing: [SourceReadMetadata] = [
+            SourceReadMetadata(
+                sourceID: "src_1", sampleUID: "u1", originalFileName: "a.dat",
+                sha256: nil, workflowID: nil, workflowOrigin: .unknown,
+                measuredAt: "2026-05-01T10:00:00Z", measuredAtOrigin: .manual, standardization: .pending
+            ),
+            SourceReadMetadata(
+                sourceID: "src_2", sampleUID: "u1", originalFileName: "a.dat",
+                sha256: nil, workflowID: nil, workflowOrigin: .unknown,
+                measuredAt: "2026-05-01T10:00:00Z", measuredAtOrigin: .manual, standardization: .pending
+            ),
+        ]
+        let detected = LibrarySourceConflictDetector.detect(in: sameTimeMissing)
+        #expect(detected.count == 1)
+        #expect(detected[0].kind == "conflict")
+
+        let unknownTimeMissing: [SourceReadMetadata] = [
+            SourceReadMetadata(
+                sourceID: "src_3", sampleUID: "u1", originalFileName: "b.dat",
+                sha256: nil, workflowID: nil, workflowOrigin: .unknown,
+                measuredAt: nil, measuredAtOrigin: .unknown, standardization: .pending
+            ),
+            SourceReadMetadata(
+                sourceID: "src_4", sampleUID: "u1", originalFileName: "b.dat",
+                sha256: nil, workflowID: nil, workflowOrigin: .unknown,
+                measuredAt: "2026-05-01T10:00:00Z", measuredAtOrigin: .manual, standardization: .pending
+            ),
+        ]
+        let detectedUnknown = LibrarySourceConflictDetector.detect(in: unknownTimeMissing)
+        #expect(detectedUnknown.count == 1)
+        #expect(detectedUnknown[0].kind == "possibleConflictUnknownTime")
+    }
 }

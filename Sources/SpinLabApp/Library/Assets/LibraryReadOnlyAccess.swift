@@ -162,7 +162,7 @@ enum LibrarySourceConflictDetector {
             let displayName = sorted.first?.originalFileName ?? key.fileName
             var emitted = Set<String>()
 
-            // 1. Same non-empty measuredAt with distinct SHA-256 values
+            // 1. Same non-empty measuredAt with distinct SHA-256 values (or missing SHA-256)
             let withTime = sorted.compactMap { src -> (SourceReadMetadata, String)? in
                 guard let t = src.measuredAt?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
                 return (src, t)
@@ -170,16 +170,23 @@ enum LibrarySourceConflictDetector {
             let byTime = Dictionary(grouping: withTime, by: { $0.1 })
             for (time, pairs) in byTime.sorted(by: { $0.key < $1.key }) where pairs.count > 1 {
                 let members = pairs.map(\.0)
-                let hashes = Set(members.map { $0.sha256 ?? "" })
-                if hashes.count > 1 {
+                let nonEmptyHashes = Set(members.compactMap {
+                    let h = $0.sha256?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    return h.isEmpty ? nil : h
+                })
+                let hasMissingHash = members.contains { ($0.sha256?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty }
+                if nonEmptyHashes.count > 1 || hasMissingHash {
                     let sig = "conflict|\(key.sampleUID)|\(key.fileName)|\(time)"
                     if emitted.insert(sig).inserted {
+                        let message = hasMissingHash
+                            ? "同一样品、同名、同一测量时间但至少一份内容缺少 SHA-256，无法确认是否一致；程序不替调用者选择"
+                            : "同一样品、同名、同一测量时间但内容 SHA-256 不同；程序不替调用者选择"
                         conflicts.append(SourceConflict(
                             kind: "conflict",
                             sampleUID: key.sampleUID,
                             originalFileName: displayName,
                             measuredAt: time,
-                            message: "同一样品、同名、同一测量时间但内容 SHA-256 不同；程序不替调用者选择",
+                            message: message,
                             sources: members.map {
                                 ConflictSourceRef(
                                     sourceID: $0.sourceID, sha256: $0.sha256,
@@ -191,14 +198,18 @@ enum LibrarySourceConflictDetector {
                 }
             }
 
-            // 2. Missing measuredAt paired with another source of different SHA-256
+            // 2. Missing measuredAt paired with another source of different (or missing) SHA-256
             let missingTime = sorted.filter {
                 guard let t = $0.measuredAt?.trimmingCharacters(in: .whitespacesAndNewlines) else { return true }
                 return t.isEmpty
             }
             if !missingTime.isEmpty {
-                let hashes = Set(sorted.map { $0.sha256 ?? "" })
-                if hashes.count > 1 {
+                let nonEmptyHashes = Set(sorted.compactMap {
+                    let h = $0.sha256?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    return h.isEmpty ? nil : h
+                })
+                let hasMissingHash = sorted.contains { ($0.sha256?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty }
+                if nonEmptyHashes.count > 1 || hasMissingHash {
                     conflicts.append(SourceConflict(
                         kind: "possibleConflictUnknownTime",
                         sampleUID: key.sampleUID,
@@ -287,6 +298,7 @@ extension LibraryAssetService {
         guard record.status == "ready" else { throw LibraryAssetError.assetNotReady(sourceID) }
         let content = try readSource(db, sourceID: sourceID, rootURL: rootURL)
         let actualSHA = AssetHashing.sha256Hex(content.bytes)
+        // `readSource` already verifies `payload.bin` against `files_json` size/SHA-256; also cross-check `assets.sha256` when present.
         if let expected = record.sha256, actualSHA != expected {
             throw LibraryAssetError.sourceUnavailable("the stored copy SHA-256 does not match the database record")
         }
@@ -405,8 +417,11 @@ enum LibraryReadOnlyQuery {
 
         var batchTagsCache: [String: [String: Double]] = [:]
         var growthCache: [String: GrowthBatchRecord?] = [:]
-        let sampleSummaries: [LibraryQueryReport.SampleSummary] = matchedSamples.compactMap { sample in
-            guard let uid = sample.sampleUID else { return nil }
+        let sampleSummaries: [LibraryQueryReport.SampleSummary] = matchedSamples.map { sample in
+            let uid = sample.sampleUID ?? ""
+            if sample.sampleUID == nil {
+                decodeIssues.append("sample '\(sample.id)' has no recorded sampleUID")
+            }
             let batchTags: [String: Double]
             if let cached = batchTagsCache[sample.batchId] { batchTags = cached } else {
                 let folder = store.v2BatchDirectoryURL(rootURL, batchID: sample.batchId)
@@ -426,7 +441,7 @@ enum LibraryReadOnlyQuery {
                 growthCache[sample.batchId] = loaded
                 growth = loaded
             }
-            let layers = growth.flatMap { $0.growths.isEmpty ? nil : $0.layerNumbers(forSampleUID: uid) }
+            let layers = uid.isEmpty ? nil : growth.flatMap { $0.growths.isEmpty ? nil : $0.layerNumbers(forSampleUID: uid) }
             let metaValues = sample.metadata.mapValues { val -> ProvenancedValue in
                 let trimmed = val.trimmingCharacters(in: .whitespacesAndNewlines)
                 return trimmed.isEmpty
@@ -445,9 +460,9 @@ enum LibraryReadOnlyQuery {
                 metadata: metaValues,
                 numericTags: sample.numericTags.merging(batchTags) { _, batch in batch },
                 growthLayers: layers,
-                sourceCount: sourceCountsBySample[uid] ?? 0,
-                datasetCount: datasetCountsBySample[uid] ?? 0,
-                sourceOnlyCount: sourceOnlyCountsBySample[uid] ?? 0
+                sourceCount: uid.isEmpty ? 0 : (sourceCountsBySample[uid] ?? 0),
+                datasetCount: uid.isEmpty ? 0 : (datasetCountsBySample[uid] ?? 0),
+                sourceOnlyCount: uid.isEmpty ? 0 : (sourceOnlyCountsBySample[uid] ?? 0)
             )
         }
 
