@@ -59,6 +59,6 @@ extension SpinLabAppState: RulesAppContext, PublishAppContext, WorkbenchAppConte
     }
 
     func pickUpPhoneSamples(manual: Bool) {
-        pickUpPhoneSamples(manual: manual, tokenProvider: nil, makeTransport: nil, makeOpsTransport: nil)
+        pickUpPhoneSamples(manual: manual, tokenProvider: nil, makeOpsTransport: nil)
     }
 }

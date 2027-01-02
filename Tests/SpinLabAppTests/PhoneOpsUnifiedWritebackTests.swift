@@ -89,9 +89,7 @@ struct PhoneOpsUnifiedWritebackTests {
         let replay = try plan.append("# Film\nCompare 1ω and 3ω.", basedOn: 0, lease: fixture.lease)
         #expect(replay == .saved)
         #expect(try plan.read().revision == 1)
-        var sample = PhonePickupSummary()
-        sample.applied = 1
-        summary.merge(sample)
+        summary.applied += 1
         #expect(summary.needsLibraryPublish)
     }
 
@@ -340,10 +338,6 @@ struct PhoneOpsUnifiedWritebackTests {
                 throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
             }
         }
-        struct EmptyLegacyTransport: PendingSampleTransport {
-            func fetchPending() async throws -> [PendingPhoneSample] { [] }
-            func markReceived(submissionId: String) async throws {}
-        }
         struct StaticTokenProvider: PhoneAccessTokenProviding {
             func token() -> PhoneAccessToken? { PhoneAccessToken(clientId: "id", clientSecret: "sec") }
         }
@@ -356,7 +350,6 @@ struct PhoneOpsUnifiedWritebackTests {
         appState.pickUpPhoneSamples(
             manual: true,
             tokenProvider: StaticTokenProvider(),
-            makeTransport: { _ in EmptyLegacyTransport() },
             makeOpsTransport: { _ in switchingTransport }
         )
         for _ in 0..<250 where appState.phonePickupInFlight {
@@ -421,44 +414,5 @@ struct PhoneOpsUnifiedWritebackTests {
         #expect(index.samples.count == 1)
         let journal = try PhoneOpsJournal.load(rootURL: rootURL)
         #expect(journal.entries.values.contains(where: { $0.status == "applied" && $0.cloudAckedAt != nil }))
-    }
-
-    @Test("Legacy pickup failure after ops pickup still preserves ops index and held submissions")
-    @MainActor
-    func legacyFailurePreservesOpsResults() async throws {
-        let (rootURL, store, settings) = try makeTempLibrary(v2: false)
-        defer { try? FileManager.default.removeItem(at: rootURL) }
-        let libId = try LibraryIdentityService.ensureLibraryId(rootURL: rootURL, libraryStore: store)
-
-        let appState = SpinLabAppState()
-        appState.libraryFeatureStore.librarySettings = settings
-        appState.libraryFeatureStore.refreshLibraryWriteLease()
-
-        let wrongLibOp = makeNewSampleOp(id: "66666666-6666-4666-8666-666666666666", libraryId: "other-lib-\(libId)")
-        let opsTransport = MockOpsTransport(ops: [wrongLibOp])
-
-        struct FailingLegacyTransport: PendingSampleTransport {
-            func fetchPending() async throws -> [PendingPhoneSample] {
-                throw PhonePickupTransportError.network("legacy endpoint down")
-            }
-            func markReceived(submissionId: String) async throws {}
-        }
-        struct StaticTokenProvider: PhoneAccessTokenProviding {
-            func token() -> PhoneAccessToken? { PhoneAccessToken(clientId: "id", clientSecret: "sec") }
-        }
-
-        appState.pickUpPhoneSamples(
-            manual: true,
-            tokenProvider: StaticTokenProvider(),
-            makeTransport: { _ in FailingLegacyTransport() },
-            makeOpsTransport: { _ in opsTransport }
-        )
-        for _ in 0..<250 where appState.phonePickupInFlight {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-
-        #expect(!appState.phonePickupInFlight)
-        #expect(appState.heldPhoneSubmissions.count == 1)
-        #expect(appState.heldPhoneSubmissions.first?.submissionId == wrongLibOp.operationId)
     }
 }

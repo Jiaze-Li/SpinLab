@@ -66,13 +66,13 @@ follow the next Synced time.
 | `scripts/export_static_library.py` (`build_new_sample_form`) | `SpinLab` | Combines `new_sample_form_schema.json` with Rules Book option lists (`labs`, `growthMaterials`, `batchPrefixes`, `substrate.{treatments,defaultTreatment,materials,orientations}`) into `<web_repo>/public/data/new_sample_form.json`. |
 | `Resources/WebLibraryTemplate/new-sample.js`, `growth.js` | `SpinLab` | Render the phone forms from `data/new_sample_form.json`, collect raw user entries (no unit conversions) and submit `newSample`, `addLayer` and `editGrowth` operations. |
 | `Resources/WebLibraryTemplate/app-notes-report.js` | `SpinLab` | Edits a Sample's note and submits it as a `noteSet` operation. |
-| `Resources/WebLibraryBackend/functions/api/ops.js` and `Resources/WebLibraryBackend/functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab` | The operation queue above; the legacy `functions/api/samples.js` queue (§6). `wrangler.toml` stays in private `SpinLab-Web-Library`. |
+| `Resources/WebLibraryBackend/functions/api/ops.js` and `Resources/WebLibraryBackend/functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab` | The operation queue above. `wrangler.toml` stays in private `SpinLab-Web-Library`. |
 | `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes New Sample fields, validates required fields and substrate choices, attaches units via `NumericFieldText`, and produces `CreateNativeSampleDraft`s. |
-| `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`, read only through the `security` tool: a direct Keychain read asks for the login password after every rebuild), applies them, creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and drains the legacy queue. |
+| `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`, read only through the `security` tool: a direct Keychain read asks for the login password after every rebuild), applies them, and creates native samples atomically with deterministic `smp_<submission_id>` UIDs. |
 
 ## 3. New Sample Fields
 
-The `payload` of a contract-1 `newSample` operation (and the `fields` of a legacy `/api/samples` submission) is the object below. All three SpinLab layers (`new_sample_form_schema.json`, `new-sample.js`, `NewSampleFields.swift`) must agree on the exact field names and types:
+The `payload` of a contract-1 `newSample` operation is the object below. All three SpinLab layers (`new_sample_form_schema.json`, `new-sample.js`, `NewSampleFields.swift`) must agree on the exact field names and types:
 
 ### Required Text Fields (`schema.required`)
 | Key | Type | Description |
@@ -142,13 +142,9 @@ then submits the operation; the cloud accepts it only when the upload is there. 
 the bytes only after an `applied`, `rejected` or `discarded` ACK. Payload: `target.sample_uid`;
 `payload.sha256`, `payload.byte_size`, `payload.original_filename`, optional `caption`, `taken_at`.
 
-## 6. Legacy New Sample Queue (`/api/samples`)
+## 6. Legacy New Sample Queue (`/api/samples`) — Retired
 
-The older path, kept so nothing sent by an old cached phone page is lost; it is retired once its queue is empty. Desktop drains it on every pickup through `GET /api/desktop/samples` (falling back to `GET /api/samples`) and marks a submission received with `PUT` on the same path only after it has durably created every substrate draft of that submission. The pending-samples list on the web reads `GET /api/ops/pending-samples`, falling back to `GET /api/samples`.
-
-- **`POST /api/samples`**: `{ "submission_id": "<uuid-or-32-hex>", "fields": { ... } }` (fields as in §3). The server checks that `submission_id` is non-empty, `fields` is an object and every key in `REQUIRED_TEXT_FIELDS` (`batch`, `growthMaterial`, `substrateMaterial`, `substrateOrientation`) is a non-empty string. `submission_id` is the primary key of `pending_samples`, so resending it never duplicates samples.
-- **`GET /api/samples`**: `{ "submissions": [ { "submission_id": "...", "fields": { ... } }, ... ] }` for all rows with `received_at IS NULL`.
-- **`PUT /api/samples`**: `{ "submission_id": "<id>" }` sets `received_at`.
+The legacy `/api/samples` and `/api/desktop/samples` endpoints, desktop pickup fallback, and web template 404 fallback have been retired now that all phone submissions go through `/api/ops` and `/api/desktop/ops`. The pending-samples list on the web reads `GET /api/ops/pending-samples` directly. Historical D1 migration `0002_pending_samples.sql` is kept untouched so existing database migration history and table data are preserved.
 
 ## 7. Backend Deploy and Rollback Order
 
@@ -160,7 +156,7 @@ node --test Resources/WebLibraryBackend/tests/*.test.mjs
 
 `wrangler.toml` contains deployment resource identifiers and stays in the private `SpinLab-Web-Library` repository. When deploying backend updates to Cloudflare Pages:
 
-1. **Desktop authentication (fail-closed, required before deploy).** `/api/desktop/*` and `PUT /api/samples` return `503` without configuration. Configure at least one of:
+1. **Desktop authentication (fail-closed, required before deploy).** `/api/desktop/*` returns `503` without configuration. Configure at least one of:
    - Cloudflare Access JWT verification: `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` (optionally `DESKTOP_SERVICE_CLIENT_IDS`).
    - Service Token verification: `DESKTOP_SERVICE_CLIENT_IDS` and `DESKTOP_SERVICE_CLIENT_SECRETS`.
 2. **Database migrations before template/desktop updates.** Apply D1 migrations (`0003_pending_operations.sql`, `0004_note_write_freeze.sql`, `0005_attachment_uploads.sql`) via `wrangler d1 migrations apply` and deploy the functions **before** publishing matching `WebLibraryTemplate` or desktop updates.

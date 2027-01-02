@@ -67,7 +67,9 @@ protocol PhoneOperationTransport: Sendable {
 }
 
 struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
-    var siteURL: URL = URLSessionPendingSampleTransport.defaultSiteURL
+    static let defaultSiteURL = URL(string: "https://spinlab-web-library.pages.dev")!
+
+    var siteURL: URL = Self.defaultSiteURL
     var token: PhoneAccessToken
     var session: URLSession = .shared
     var isIsolated: @Sendable () -> Bool = { IsolatedLaunch.active != nil }

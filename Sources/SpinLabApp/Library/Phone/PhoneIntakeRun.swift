@@ -1,9 +1,9 @@
 import Foundation
 import SpinLabCore
 
-/// One collection of everything the phone page sent into one Library: the unified operations queue and the
-/// legacy New Sample queue, through the same appliers as the desktop's own entry. The app window and the
-/// background helper both call `run`, so a phone submission is written the same way whichever of them runs.
+/// One collection of everything the phone page sent into one Library through the unified operations queue,
+/// using the same appliers as the desktop's own entry. The app window and the background helper both call
+/// `run`, so a phone submission is written the same way whichever of them runs.
 ///
 /// The caller holds the Library's write lease. Every write first checks that this process may still write
 /// to the Library it started with (`stopReason`), so a run that lost its Library stops instead of writing
@@ -17,7 +17,6 @@ struct PhoneIntakeRun {
     /// configuration is invalid); they then keep waiting.
     var growthApplier: PhoneGrowthApplier?
     var opsTransport: any PhoneOperationTransport
-    var legacyTransport: any PendingSampleTransport
     var lease: LibraryWriteLease = .shared
     /// The caller's own reason to stop (the app window: another Library was chosen). nil while it may go on.
     var callerStopReason: () -> String? = { nil }
@@ -68,39 +67,10 @@ struct PhoneIntakeRun {
             return NativeSampleCreationService().createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
         }
 
-        var summary = PhonePickupSummary()
-        do {
-            summary = try await PhoneSamplePickup.pickUpOperations(
-                transport: opsTransport, rootURL: rootURL, libraryStore: libraryStore, libraryId: libraryId,
-                lease: lease, stopReason: stopReason, choices: choices, knownSampleIDs: knownIDs, applyGrowth: applyGrowth, create: create
-            )
-        } catch PhonePickupTransportError.unexpectedResponse(let message) where message == "status 404" {
-            // A server without /api/desktop/ops: only the legacy queue below exists.
-        }
-
-        if stopReason() == nil {
-            do {
-                let legacy = try await PhoneSamplePickup.pickUp(
-                    transport: legacyTransport, choices: choices, knownSampleIDs: knownIDs, applyGrowth: applyGrowth, create: create
-                )
-                summary.merge(legacy)
-            } catch {
-                summary.failed.append("Legacy queue: \(error.localizedDescription)")
-            }
-        }
+        let summary = try await PhoneSamplePickup.pickUpOperations(
+            transport: opsTransport, rootURL: rootURL, libraryStore: libraryStore, libraryId: libraryId,
+            lease: lease, stopReason: stopReason, choices: choices, knownSampleIDs: knownIDs, applyGrowth: applyGrowth, create: create
+        )
         return Outcome(summary: summary, stopReason: stopReason())
-    }
-}
-
-extension PhonePickupSummary {
-    mutating func merge(_ other: PhonePickupSummary) {
-        created += other.created
-        applied += other.applied
-        appliedPlans += other.appliedPlans
-        rejected.append(contentsOf: other.rejected)
-        failed.append(contentsOf: other.failed)
-        markFailures += other.markFailures
-        held.append(contentsOf: other.held)
-        if let index = other.lastIndex { lastIndex = index }
     }
 }

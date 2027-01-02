@@ -158,7 +158,7 @@ struct ResearchTopicPublisher {
 
     /// The pickup credential is bound to one built-in origin, never a user-supplied hostname.
     static func accessInput(site: String, confirmed: Bool, store: PhoneAccessTokenProviding) throws -> Data? {
-        let origin = URLSessionPendingSampleTransport.defaultSiteURL.absoluteString
+        let origin = URLSessionPhoneOperationTransport.defaultSiteURL.absoluteString
         guard confirmed, site == origin || site == origin + "/", let token = store.token() else { return nil }
         return try JSONEncoder().encode(["site": origin, "id": token.clientId, "secret": token.clientSecret])
     }

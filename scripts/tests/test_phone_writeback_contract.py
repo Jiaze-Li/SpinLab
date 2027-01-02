@@ -97,9 +97,8 @@ def parse_js_new_sample_fields(js_source: str) -> dict[str, Any]:
     uses_schema_required = "state.form.required" in collect_body
     uses_schema_numbers = "state.form.numberFields" in collect_body and "fields[field.key]" in collect_body
     uses_schema_rheed = "state.form.rheedFields" in collect_body and "fields.rheed[field.key]" in collect_body
-    posts_to_api_samples = (
-        ("./api/samples" in js_source and "submission_id" in js_source)
-        or ("confirmToOutbox" in js_source and "operation_id" in js_source and '"newSample"' in js_source)
+    posts_to_api_ops = (
+        "confirmToOutbox" in js_source and "operation_id" in js_source and '"newSample"' in js_source
     )
 
     return {
@@ -107,7 +106,7 @@ def parse_js_new_sample_fields(js_source: str) -> dict[str, Any]:
         "usesSchemaRequired": uses_schema_required,
         "usesSchemaNumbers": uses_schema_numbers,
         "usesSchemaRheed": uses_schema_rheed,
-        "postsToApiSamples": posts_to_api_samples,
+        "postsToApiOps": posts_to_api_ops,
     }
 
 
@@ -162,8 +161,8 @@ def check_phone_writeback_consistency(
         problems.append("new-sample.js collectFields() does not populate state.form.numberFields")
     if not js["usesSchemaRheed"]:
         problems.append("new-sample.js collectFields() does not populate state.form.rheedFields")
-    if not js["postsToApiSamples"]:
-        problems.append("new-sample.js does not submit newSample via ./api/ops outbox or ./api/samples")
+    if not js["postsToApiOps"]:
+        problems.append("new-sample.js does not submit newSample via ./api/ops outbox")
 
     all_keys = FIXED_BASE_FIELDS | s["numberFields"] | s["rheedFields"]
     for key in sorted(all_keys):

@@ -5,13 +5,25 @@ import Testing
 /// Phase B step 3: phone New Sample / Add Layer / Edit through the pending queue (AC4/AC5).
 @Suite("Phone Growth submissions (phase B)", .serialized)
 struct PhoneGrowthSubmissionTests {
-    final class Transport: PendingSampleTransport, @unchecked Sendable {
+    final class Transport: PhoneOperationTransport, @unchecked Sendable {
         var rows: [(id: String, envelope: PhoneGrowthEnvelope, received: Bool)] = []
-        func fetchPending() async throws -> [PendingPhoneSample] {
-            rows.filter { !$0.received }.map { PendingPhoneSample(submissionId: $0.id, fields: nil, envelope: $0.envelope) }
+        var libraryId: String = "lib-test"
+
+        func fetchOperations(statuses: [String]) async throws -> [PhonePendingOperation] {
+            rows.filter { !$0.received }.map {
+                PhonePendingOperation(
+                    operationId: $0.id, kind: $0.envelope.kind.rawValue, schemaVersion: 1,
+                    targetLibraryId: libraryId, operationHash: "sha256:\($0.id)", status: "accepted",
+                    envelope: nil, growthEnvelope: $0.envelope, newSampleFields: nil, receipt: nil
+                )
+            }
         }
-        func markReceived(submissionId: String) async throws {
-            if let i = rows.firstIndex(where: { $0.id == submissionId }) { rows[i].received = true }
+        func ackOperation(operationId: String, status: PhoneOperationAckStatus, receipt: PhoneOperationReceipt?) async throws {
+            guard status == .applied || status == .rejected || status == .discarded else { return }
+            if let i = rows.firstIndex(where: { $0.id == operationId }) { rows[i].received = true }
+        }
+        func fetchAttachmentData(operationId: String) async throws -> Data {
+            throw PhonePickupTransportError.unexpectedResponse("no photos in this test")
         }
         var waiting: [String] { rows.filter { !$0.received }.map(\.id) }
     }
@@ -32,9 +44,14 @@ struct PhoneGrowthSubmissionTests {
     }
 
     private func pickUp(_ t: Transport, _ root: URL, _ store: LibraryStore) async throws -> PhonePickupSummary {
+        let libraryId = try LibraryIdentityService.ensureLibraryId(rootURL: root, libraryStore: store)
+        t.libraryId = libraryId
         let a = applier(root, store)
-        return try await PhoneSamplePickup.pickUp(transport: t, choices: choices, applyGrowth: { id, env in a.apply(submissionId: id, envelope: env) },
-                                                  create: { _ in .failure(error: .missingLibraryRoot) })
+        return try await PhoneSamplePickup.pickUpOperations(
+            transport: t, rootURL: root, libraryStore: store, libraryId: libraryId, choices: choices,
+            applyGrowth: { id, env in a.apply(submissionId: id, envelope: env) },
+            create: { _ in .failure(error: .missingLibraryRoot) }
+        )
     }
 
     private func newSample(_ batch: String, extra: Int = 0) -> PhoneGrowthEnvelope {
@@ -138,10 +155,21 @@ struct PhoneGrowthSubmissionTests {
         #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.isEmpty)
     }
 
-    @Test("A Growth submission against a V1 Library is left waiting, not guessed")
+    @Test("A Growth submission against a V1 Library is held waiting, not guessed")
     func v1LibraryWaits() async throws {
-        let t = Transport(); t.rows = [("aaaaaaaa-1111", newSample("PN305"), false)]
-        let summary = try await PhoneSamplePickup.pickUp(transport: t, choices: choices, create: { _ in .failure(error: .missingLibraryRoot) })
-        #expect(summary.failed.count == 1 && t.waiting == ["aaaaaaaa-1111"])
+        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_PhoneGrowthV1_\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = LibraryStore()
+        store.ensureRoot(at: root)
+        let libraryId = try LibraryIdentityService.ensureLibraryId(rootURL: root, libraryStore: store)
+        let t = Transport()
+        t.libraryId = libraryId
+        t.rows = [("aaaaaaaa-1111", newSample("PN305"), false)]
+        let summary = try await PhoneSamplePickup.pickUpOperations(
+            transport: t, rootURL: root, libraryStore: store, libraryId: libraryId, choices: choices,
+            create: { _ in .failure(error: .missingLibraryRoot) }
+        )
+        #expect(summary.held.count == 1 && t.waiting == ["aaaaaaaa-1111"])
     }
 }

@@ -30,11 +30,6 @@ struct BackgroundPhoneIntakeTests {
         }
     }
 
-    private struct EmptyLegacyQueue: PendingSampleTransport {
-        func fetchPending() async throws -> [PendingPhoneSample] { [] }
-        func markReceived(submissionId: String) async throws {}
-    }
-
     private struct Token: PhoneAccessTokenProviding {
         func token() -> PhoneAccessToken? { PhoneAccessToken(clientId: "id", clientSecret: "secret") }
     }
@@ -112,7 +107,6 @@ struct BackgroundPhoneIntakeTests {
         env.settingsStore = fixture.settingsStore
         env.tokenProvider = Token()
         env.makeOpsTransport = { _ in ops }
-        env.makeLegacyTransport = { _ in EmptyLegacyQueue() }
         env.choices = { NativeSampleSubstrateChoices(treatments: ["o"], materials: ["STO"], orientations: ["001"], defaultTreatment: "o") }
         env.growthRules = { .failure(AppError.validation("no Growth rules in this test")) }
         env.publisher = publisher
