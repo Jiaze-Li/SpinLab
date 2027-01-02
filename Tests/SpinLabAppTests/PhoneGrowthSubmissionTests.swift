@@ -60,7 +60,7 @@ struct PhoneGrowthSubmissionTests {
                             extraSubstrates: (0..<extra).map { _ in .init(treatment: "", material: "STO", orientation: "001") })
     }
 
-    private func record(_ root: URL, _ batch: String) throws -> GrowthBatchRecord { try LibraryStore().loadGrowthRecord(batchID: batch, rootURL: root) }
+    private func record(_ root: URL, _ batch: String) throws -> GrowthBatchRecord { try LibraryStore().growth.loadGrowthRecord(batchID: batch, rootURL: root) }
 
     @Test("A phone New Sample makes the samples and one Growth; a second pickup or a resend duplicates nothing")
     func newSampleOnce() async throws {
@@ -87,7 +87,7 @@ struct PhoneGrowthSubmissionTests {
         let uids = try #require(record(root, "PN301").growths.first?.sampleUIDs)
         let firstGrowth = try record(root, "PN301").growths[0].id
         // A later growth (desktop) already involves sample 1.
-        _ = try store.commitGrowthAppend(GrowthAppendSubmission(operationID: "desktop-late", batchID: "PN301", growthTypeID: "sputtering",
+        _ = try store.growth.commitGrowthAppend(GrowthAppendSubmission(operationID: "desktop-late", batchID: "PN301", growthTypeID: "sputtering",
             fields: [GrowthRawField("material", "Co")], sampleUIDs: [uids[0]], origin: .interactive, orderCheck: .observedTail(firstGrowth)), rootURL: root)
         let layer = PhoneGrowthEnvelope(kind: .addLayer, batch: "PN301", growthType: "sputtering", growth: ["material": "Au"],
                                         sampleUIDs: uids, observedTail: firstGrowth)
@@ -111,7 +111,7 @@ struct PhoneGrowthSubmissionTests {
         _ = try await pickUp(t, root, store)
         let g = try record(root, "PN302").growths[0]
         // Desktop edits first.
-        _ = try store.commitGrowthEdit(GrowthEditSubmission(operationID: "desk", batchID: "PN302", growthID: g.id, basedOnFingerprint: g.fingerprint, growthTypeID: "pld",
+        _ = try store.growth.commitGrowthEdit(GrowthEditSubmission(operationID: "desk", batchID: "PN302", growthID: g.id, basedOnFingerprint: g.fingerprint, growthTypeID: "pld",
             fields: [GrowthRawField("material", "SRO"), GrowthRawField("growthTemperature", "750")], sampleUIDs: g.sampleUIDs, confirmedParticipantChange: false, origin: .interactive), rootURL: root)
         let edit = PhoneGrowthEnvelope(kind: .editGrowth, batch: "PN302", growthType: "pld", growth: ["material": "SRO", "growthTemperature": "720"],
                                        sampleUIDs: g.sampleUIDs, growthId: g.id, basedOnFingerprint: g.fingerprint)

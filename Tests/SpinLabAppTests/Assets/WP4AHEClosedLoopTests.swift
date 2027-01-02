@@ -104,7 +104,7 @@ struct WP4AHEClosedLoopTests {
     }
 
     static func resolver(_ e: Env) -> IngestAHESelectionsUseCase.StandardInputResolver {
-        AHEWorkspaceStore.defaultStandardInputResolver(rootPath: e.s.root.path)
+        AHESelectionBuilder.defaultStandardInputResolver(rootPath: e.s.root.path)
     }
 
     static func bits(_ values: [Double]) -> [UInt64] { values.map(\.bitPattern) }

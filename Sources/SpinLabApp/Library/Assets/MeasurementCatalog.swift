@@ -170,7 +170,7 @@ extension LibraryAssetService {
             let record: GrowthBatchRecord?
             if let cached = growthRecordCache[batchID] { record = cached } else {
                 do {
-                    record = try libraryStore.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
+                    record = try libraryStore.growth.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
                 } catch {
                     let message = "growth record decode failed for batch '\(batchID)': \(error.localizedDescription)"
                     libraryStore.logger.error(.library, "MeasurementCatalog growth record decode failed",

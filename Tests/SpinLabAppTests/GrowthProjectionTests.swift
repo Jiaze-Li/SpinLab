@@ -17,8 +17,8 @@ struct GrowthProjectionTests {
         guard case .success = service.createSamplesWithFirstGrowth(
             drafts: ids.map { CreateNativeSampleDraft(batchId: "PN400", substrateDescription: "STO(001)", sampleUID: $0) },
             growth: FirstGrowthRequest(operationID: "op1", growthTypeID: "pld", fields: sro), rootURL: root, libraryStore: store, settings: .default) else { Issue.record("create"); return }
-        let tail = try store.loadGrowthRecord(batchID: "PN400", rootURL: root).growths[0].id
-        _ = try store.commitGrowthAppend(GrowthAppendSubmission(operationID: "op2", batchID: "PN400", growthTypeID: "sputtering",
+        let tail = try store.growth.loadGrowthRecord(batchID: "PN400", rootURL: root).growths[0].id
+        _ = try store.growth.commitGrowthAppend(GrowthAppendSubmission(operationID: "op2", batchID: "PN400", growthTypeID: "sputtering",
             fields: [GrowthRawField("material", "Co"), GrowthRawField("filmThickness", "7")], sampleUIDs: [ids[0], ids[1]], origin: .interactive, orderCheck: .observedTail(tail)), rootURL: root)
 
         let url = try #require(try GrowthProjection.write(rootURL: root, store: store, rules: .builtin, labOptions: ["Lab A"], materialOptions: ["SRO"]))

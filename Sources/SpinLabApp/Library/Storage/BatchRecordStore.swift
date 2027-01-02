@@ -80,7 +80,7 @@ struct BatchRecordStore {
             payload["sampleKeys"] = nil
             guard let bytes else { return try Self.encode(payload) }
             let current = try fields(bytes, in: batchURL)
-            try LibraryStore.refuseBatchLevelGrowth(payload, over: current, batchID: batch.id)
+            try Self.refuseBatchLevelGrowth(payload, over: current, batchID: batch.id)
             var merged = current.merging(payload) { _, new in new }
             merged["sampleKeys"] = nil
             if NSDictionary(dictionary: merged).isEqual(to: current) { return nil }
@@ -180,6 +180,18 @@ struct BatchRecordStore {
 
     private static func encode(_ fields: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
+
+    /// Once a Batch has adopted the Growth contract, the old Batch-level growth numbers can no longer be written.
+    private static func refuseBatchLevelGrowth(_ payload: [String: Any], over existing: [String: Any], batchID: String) throws {
+        guard existing["growthSchemaVersion"] != nil else { return }
+        for key in ["numericTags", "numericDisplay"] {
+            let old = existing[key] as? [String: Any] ?? [:]
+            let new = payload[key] as? [String: Any] ?? [:]
+            if !NSDictionary(dictionary: old).isEqual(to: new) {
+                throw LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: batchID)
+            }
+        }
     }
 }
 

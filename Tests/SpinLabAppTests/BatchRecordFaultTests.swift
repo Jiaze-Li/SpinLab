@@ -50,7 +50,7 @@ struct BatchRecordFaultTests {
     }
 
     private func appendGrowth(_ operation: String, batch: String, sample: String, in root: URL) throws {
-        _ = try LibraryStore().commitGrowthAppend(
+        _ = try LibraryStore().growth.commitGrowthAppend(
             GrowthAppendSubmission(operationID: operation, batchID: batch, growthTypeID: "pld", fields: sro, sampleUIDs: [sample],
                                    origin: .interactive, orderCheck: .acknowledged), rootURL: root)
     }
@@ -66,7 +66,7 @@ struct BatchRecordFaultTests {
         let batchURL = root.appending(path: "records/batches/PN1"), index = LibraryStore().indexDirectoryURL(root)
         let files = InterleavingFileManager()
         // Once this creation's own Growth is on disk: another writer adds one, then the index cannot be written.
-        files.when = { _ in ((try? LibraryStore().loadGrowthRecord(batchID: "PN1", rootURL: root))?.growths.count ?? 0) == 1 }
+        files.when = { _ in ((try? LibraryStore().growth.loadGrowthRecord(batchID: "PN1", rootURL: root))?.growths.count ?? 0) == 1 }
         files.action = { try! appendGrowth("theirs", batch: "PN1", sample: seed, in: root); lock(index) }
         defer { unlock(index) }
 
@@ -76,7 +76,7 @@ struct BatchRecordFaultTests {
 
         guard case .failure = outcome else { Issue.record("expected a failure: \(outcome)"); return }
         #expect(files.action == nil, "the second writer never ran")
-        let kept = try LibraryStore().loadGrowthRecord(batchID: "PN1", rootURL: root).growths.map(\.creation.id)
+        let kept = try LibraryStore().growth.loadGrowthRecord(batchID: "PN1", rootURL: root).growths.map(\.creation.id)
         #expect(kept == ["theirs"])
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "records/samples/\(mine)").path))
         #expect(FileManager.default.fileExists(atPath: batchURL.path))
@@ -103,7 +103,7 @@ struct BatchRecordFaultTests {
 
         guard case .failure = outcome else { Issue.record("expected a failure: \(outcome)"); return }
         #expect(breaking.action == nil, "the second writer never ran")
-        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN2", rootURL: root).growths.map(\.creation.id) == ["theirs"])
+        #expect(try LibraryStore().growth.loadGrowthRecord(batchID: "PN2", rootURL: root).growths.map(\.creation.id) == ["theirs"])
         #expect(try Data(contentsOf: batchJSON) != before)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
@@ -114,7 +114,7 @@ struct BatchRecordFaultTests {
         let mine = SampleIdentityRule.makeRandomUID(), theirs = SampleIdentityRule.makeRandomUID()
         let index = LibraryStore().indexDirectoryURL(root)
         let files = InterleavingFileManager()
-        files.when = { _ in ((try? LibraryStore().loadGrowthRecord(batchID: "PN3", rootURL: root))?.growths.count ?? 0) == 1 }
+        files.when = { _ in ((try? LibraryStore().growth.loadGrowthRecord(batchID: "PN3", rootURL: root))?.growths.count ?? 0) == 1 }
         files.action = {
             try! create("PN3", uid: theirs, in: root)
             try! appendGrowth("theirs", batch: "PN3", sample: theirs, in: root)
@@ -128,7 +128,7 @@ struct BatchRecordFaultTests {
 
         guard case .failure = outcome else { Issue.record("expected a failure: \(outcome)"); return }
         #expect(files.action == nil, "the second writer never ran")
-        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN3", rootURL: root).growths.map(\.creation.id) == ["theirs"])
+        #expect(try LibraryStore().growth.loadGrowthRecord(batchID: "PN3", rootURL: root).growths.map(\.creation.id) == ["theirs"])
         #expect(FileManager.default.fileExists(atPath: root.appending(path: "records/samples/\(theirs)/sample.json").path))
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "records/samples/\(mine)").path))
     }
@@ -140,7 +140,7 @@ struct BatchRecordFaultTests {
         if existed { try create("PN4", uid: SampleIdentityRule.makeRandomUID(), in: root) }
         let before = try? Data(contentsOf: batchURL.appending(path: "batch.json"))
         let files = InterleavingFileManager()
-        files.when = { _ in ((try? LibraryStore().loadGrowthRecord(batchID: "PN4", rootURL: root))?.growths.count ?? 0) == 1 }
+        files.when = { _ in ((try? LibraryStore().growth.loadGrowthRecord(batchID: "PN4", rootURL: root))?.growths.count ?? 0) == 1 }
         files.action = { lock(index) }
         defer { unlock(index) }
         let outcome = service.createSamplesWithFirstGrowth(

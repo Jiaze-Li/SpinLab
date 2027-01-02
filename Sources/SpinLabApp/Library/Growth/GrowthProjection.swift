@@ -96,11 +96,11 @@ struct GrowthProjection: Codable, Equatable, Sendable {
         var growths: [Growth] = []
         let index = try store.readOnlyCompleteIndex(rootURL: rootURL)
         for batchID in index.batches.map(\.id).sorted() {
-            let record = try store.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
+            let record = try store.growth.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
             guard record.usesGrowthContract else { continue }
             tails.append(BatchTail(batchId: batchID, tailGrowthId: record.growths.last?.id))
             for (position, growth) in record.growths.enumerated() {
-                let states = store.growthParticipantStates(of: growth, batchID: batchID, rootURL: rootURL)
+                let states = store.growth.growthParticipantStates(of: growth, batchID: batchID, rootURL: rootURL)
                 let config = rules.config(for: growth.growthTypeId)
                 var ordered = config?.tagIDs.filter { growth.parameters[$0] != nil } ?? []
                 ordered += growth.parameters.keys.filter { !ordered.contains($0) }.sorted()

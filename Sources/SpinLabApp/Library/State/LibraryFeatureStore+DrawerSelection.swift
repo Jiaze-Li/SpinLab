@@ -133,7 +133,7 @@ import Foundation
     /// The Sample's history, or why it cannot be read.
     func sampleChangeLog(for sample: LibrarySample) -> (entries: [LibrarySampleChangeLogEntry], error: String?) {
         guard let rootPath = librarySettings.rootPath else { return ([], nil) }
-        do { return (try libraryStore.sampleChangeLog(for: sample, rootURL: URL(fileURLWithPath: rootPath)), nil) } catch {
+        do { return (try libraryStore.changeLogs.sampleChangeLog(for: sample, rootURL: URL(fileURLWithPath: rootPath)), nil) } catch {
             return ([], error.localizedDescription)
         }
     }

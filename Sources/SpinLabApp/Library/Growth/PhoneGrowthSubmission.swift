@@ -193,7 +193,7 @@ struct PhoneGrowthApplier {
             operationID: submissionId, batchID: e.batch, growthTypeID: e.growthType, fields: e.rawFields, sampleUIDs: e.sampleUIDs ?? [],
             origin: .interactive, orderCheck: decision == .confirmed ? .acknowledged : .observedTail(e.observedTail))
         do {
-            _ = try store.commitGrowthAppend(submission, rootURL: rootURL, rules: rules)
+            _ = try store.growth.commitGrowthAppend(submission, rootURL: rootURL, rules: rules)
             return .applied(created: 0, index: nil)
         } catch let error as GrowthCommitError { return map(error) }
         catch { return .failed(error.localizedDescription) }
@@ -202,14 +202,14 @@ struct PhoneGrowthApplier {
     private func applyEdit(_ submissionId: String, _ e: PhoneGrowthEnvelope, _ decision: PhoneGrowthDecision) -> PhoneGrowthOutcome {
         guard let growthID = e.growthId else { return .held(.targetInvalid("The edit does not name a growth.")) }
         var based = e.basedOnFingerprint ?? ""
-        if decision == .confirmed, let current = (try? store.loadGrowthRecord(batchID: e.batch, rootURL: rootURL))?.growths.first(where: { $0.id == growthID }) {
+        if decision == .confirmed, let current = (try? store.growth.loadGrowthRecord(batchID: e.batch, rootURL: rootURL))?.growths.first(where: { $0.id == growthID }) {
             based = current.fingerprint
         }
         let submission = GrowthEditSubmission(
             operationID: submissionId, batchID: e.batch, growthID: growthID, basedOnFingerprint: based, growthTypeID: e.growthType,
             fields: e.rawFields, sampleUIDs: e.sampleUIDs ?? [], confirmedParticipantChange: decision == .confirmed, origin: .interactive)
         do {
-            _ = try store.commitGrowthEdit(submission, rootURL: rootURL, rules: rules)
+            _ = try store.growth.commitGrowthEdit(submission, rootURL: rootURL, rules: rules)
             return .applied(created: 0, index: nil)
         } catch let error as GrowthCommitError { return map(error) }
         catch { return .failed(error.localizedDescription) }

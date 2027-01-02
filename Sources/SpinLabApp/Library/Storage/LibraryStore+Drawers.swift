@@ -57,7 +57,7 @@ extension LibraryStore {
             disk.takeMetadata(from: sample.strippingBatchGrowthParameters())
         }
         let warning = previous.flatMap {
-            recordSampleChange(from: $0, to: sampleToWrite, source: changeSource, sampleURL: sampleURL, rootURL: rootURL)
+            changeLogs.recordSampleChange(from: $0, to: sampleToWrite, source: changeSource, sampleURL: sampleURL, rootURL: rootURL)
         }
         invalidateNodeCache(at: sampleURL)
         invalidateNodeCache(at: sampleURL.deletingLastPathComponent())

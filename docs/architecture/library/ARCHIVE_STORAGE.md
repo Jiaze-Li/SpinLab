@@ -85,7 +85,7 @@ Start with `StorageV2LayoutRoutingTests.swift`, `P0ReadOnlyStartupTests.swift` a
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift` — maintains root verification and index rebuild persistence
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Drawers.swift` — writes and removes batch and sample drawer files
 - `Sources/SpinLabApp/Library/Backup/LibraryV2BackupService.swift` — takes, verifies and lists backup snapshots; restore is in its `+Restore` file
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
+- `Sources/SpinLabApp/Library/Storage/LibraryChangeLogStore.swift` — records append-only sample and batch edit logs
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
 - `Sources/SpinLabApp/Library/Storage/LibraryLayoutRouter.swift` — validates the V2 layout from the version marker and refuses mixed or corrupt layouts
 - `Sources/SpinLabCore/LibraryWriteLease.swift` — single-process write lease for the open Library
@@ -101,4 +101,4 @@ Start with `StorageV2LayoutRoutingTests.swift`, `P0ReadOnlyStartupTests.swift` a
 - `Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift` — managed `measurements/` directory and managed-path detection
 - `Sources/SpinLabCore/ContentFingerprintService.swift` — SHA-256 content fingerprint computation for duplicate detection
 - `Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift` — scoped access to the selected Library Root
-- `Sources/SpinLabApp/Library/Growth/LibraryStore+Growth.swift` — reads and writes V2 `batch.json` growths
+- `Sources/SpinLabApp/Library/Growth/LibraryGrowthStore.swift` — reads and writes V2 `batch.json` growths

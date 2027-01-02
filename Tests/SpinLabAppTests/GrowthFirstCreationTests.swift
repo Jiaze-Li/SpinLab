@@ -39,7 +39,7 @@ struct GrowthFirstCreationTests {
             rootURL: root, libraryStore: store, settings: .default)
         guard case let .success(result) = outcome else { Issue.record("\(outcome)"); return }
         #expect(result.samples.count == 3 && !result.replayed)
-        let reread = try LibraryStore().loadGrowthRecord(batchID: "PN150", rootURL: root)
+        let reread = try LibraryStore().growth.loadGrowthRecord(batchID: "PN150", rootURL: root)
         #expect(reread.growths.count == 1)
         #expect(Set(reread.growths[0].sampleUIDs) == Set(ids))
         #expect(reread.growths[0].parameters["oxygenPressure"] == .double(100))
@@ -72,7 +72,7 @@ struct GrowthFirstCreationTests {
         }
         let batchJSON = root.appending(path: "records/batches/PN152/batch.json")
         var object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: batchJSON)) as? [String: Any])
-        object[LibraryStore.growthSchemaKey] = 99
+        object[LibraryGrowthStore.growthSchemaKey] = 99
         try JSONSerialization.data(withJSONObject: object).write(to: batchJSON)
         let before = try Data(contentsOf: batchJSON)
         let dirsBefore = sampleDirs(root)
@@ -99,13 +99,13 @@ struct GrowthFirstCreationTests {
             Issue.record("retry failed"); return
         }
         #expect(!first.replayed)
-        let afterFirst = try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id)
+        let afterFirst = try LibraryStore().growth.loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id)
         #expect(afterFirst.count == 1)
         guard case let .success(again) = service.createSamplesWithFirstGrowth(drafts: drafts("PN153", ids), growth: request, rootURL: root, libraryStore: store, settings: .default) else {
             Issue.record("replay failed"); return
         }
         #expect(again.replayed)
-        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id) == afterFirst)
+        #expect(try LibraryStore().growth.loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id) == afterFirst)
         #expect(sampleDirs(root).count == 2)
     }
 
@@ -119,7 +119,7 @@ struct GrowthFirstCreationTests {
         let cobalt = [GrowthRawField("material", "Co"), GrowthRawField("sputterPower", "40 W"), GrowthRawField("filmThickness", "7")]
         guard case .success = service.createSamplesWithFirstGrowth(drafts: drafts("PN154", late), growth: FirstGrowthRequest(operationID: "op-late", growthTypeID: "sputtering", fields: cobalt),
                                                                    rootURL: root, libraryStore: store, settings: .default) else { Issue.record("late"); return }
-        let record = try LibraryStore().loadGrowthRecord(batchID: "PN154", rootURL: root)
+        let record = try LibraryStore().growth.loadGrowthRecord(batchID: "PN154", rootURL: root)
         #expect(record.growths.count == 2)
         #expect(record.layers(forSampleUID: late[0]).map(\.growthTypeId) == ["sputtering"])
         #expect(record.growths[0].sampleUIDs == a)

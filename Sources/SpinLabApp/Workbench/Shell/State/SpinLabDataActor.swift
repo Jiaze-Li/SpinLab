@@ -31,7 +31,7 @@ actor SpinLabDataActor: SpinLabDataActing {
         for batch in index.batches where batchByID[batch.id] == nil { batchByID[batch.id] = batch }
         var growthRecords: [String: GrowthBatchRecord] = [:]
         for batchID in Set(matched.values.map(\.batchId)) {
-            do { growthRecords[batchID] = try store.loadGrowthRecord(batchID: batchID, rootURL: rootURL) } catch {
+            do { growthRecords[batchID] = try store.growth.loadGrowthRecord(batchID: batchID, rootURL: rootURL) } catch {
                 AppLogger.shared.error(.library, "Growth records of a Batch could not be read", metadata: ["batch": batchID, "reason": error.localizedDescription])
             }
         }

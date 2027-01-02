@@ -1,21 +1,21 @@
 import Foundation
 import SpinLabCore
 
-// MARK: - Store
+/// Reads, validates, appends, edits and protects Growth records stored in V2 Batch records.
+struct LibraryGrowthStore {
+    let store: LibraryStore
 
-extension LibraryStore {
     static let growthSchemaKey = "growthSchemaVersion"
     static let growthsKey = "growths"
-    private static let legacyGrowthKeys = ["numericTags", "numericDisplay"]
 
     /// Reads the Growth section of a Batch. A Batch that has not adopted the contract
     /// reads as empty.
     func loadGrowthRecord(batchID: String, rootURL: URL) throws -> GrowthBatchRecord {
-        let layout = resolveLayout(at: rootURL)
+        let layout = store.resolveLayout(at: rootURL)
         if case let .invalid(error) = layout { throw error }
         guard layout == .v2 else { return GrowthBatchRecord(schemaVersion: nil, growths: []) }
         return try readingBatch(batchID) {
-            try parseGrowthRecord(from: try batchRecords.fields(in: v2BatchDirectoryURL(rootURL, batchID: batchID)), batchID: batchID)
+            try parseGrowthRecord(from: try store.batchRecords.fields(in: store.v2BatchDirectoryURL(rootURL, batchID: batchID)), batchID: batchID)
         }
     }
 
@@ -23,9 +23,9 @@ extension LibraryStore {
     func growthParticipantStates(of growth: LibraryGrowth, batchID: String, rootURL: URL) -> [String: GrowthParticipantState] {
         var states: [String: GrowthParticipantState] = [:]
         for uid in growth.sampleUIDs {
-            let folder = v2SampleDirectoryURL(rootURL, sampleUID: uid)
-            guard sampleRecords.exists(in: folder) else { states[uid] = .deleted; continue }
-            if let sample = sampleRecords.listed(in: folder) {
+            let folder = store.v2SampleDirectoryURL(rootURL, sampleUID: uid)
+            guard store.sampleRecords.exists(in: folder) else { states[uid] = .deleted; continue }
+            if let sample = store.sampleRecords.listed(in: folder) {
                 states[uid] = sample.deletedAt == nil ? .live : .trashed
             } else {
                 states[uid] = .trashed   // unreadable: never presented as operable
@@ -107,7 +107,7 @@ extension LibraryStore {
             try validateParticipants(edit.sampleUIDs, batchID: edit.batchID, rootURL: rootURL, requireOperable: added)
             if participantsChanged {
                 let anyLive = edit.sampleUIDs.contains { uid in
-                    let sample = try? sampleRecords.read(in: v2SampleDirectoryURL(rootURL, sampleUID: uid))
+                    let sample = try? store.sampleRecords.read(in: store.v2SampleDirectoryURL(rootURL, sampleUID: uid))
                     return sample.map { $0.deletedAt == nil && $0.batchId == edit.batchID } ?? false
                 }
                 guard anyLive else { throw GrowthCommitError.noLiveParticipantRemains }
@@ -144,9 +144,9 @@ extension LibraryStore {
         for uid in uids where !seen.insert(uid).inserted { duplicates.append(uid) }
         guard duplicates.isEmpty else { throw GrowthCommitError.duplicateSampleUIDs(Array(Set(duplicates)).sorted()) }
         for uid in requireOperable {
-            let folder = v2SampleDirectoryURL(rootURL, sampleUID: uid)
-            guard sampleRecords.exists(in: folder) else { throw GrowthCommitError.sampleNotFound(uid) }
-            guard let sample = try? sampleRecords.read(in: folder) else { throw GrowthCommitError.sampleUnreadable(uid) }
+            let folder = store.v2SampleDirectoryURL(rootURL, sampleUID: uid)
+            guard store.sampleRecords.exists(in: folder) else { throw GrowthCommitError.sampleNotFound(uid) }
+            guard let sample = try? store.sampleRecords.read(in: folder) else { throw GrowthCommitError.sampleUnreadable(uid) }
             guard sample.batchId == batchID else { throw GrowthCommitError.sampleNotInBatch(sampleUID: uid, batchID: batchID) }
             guard sample.deletedAt == nil else { throw GrowthCommitError.sampleTrashed(uid) }
         }
@@ -160,11 +160,11 @@ extension LibraryStore {
 
     /// The only way to change Growths: `change` edits them as they are on disk now.
     private func changeGrowths<T>(batchID: String, rootURL: URL, _ change: (inout GrowthBatchRecord) throws -> T) throws -> (result: T, change: BatchRecordChange) {
-        let layout = resolveLayout(at: rootURL)
+        let layout = store.resolveLayout(at: rootURL)
         if case let .invalid(error) = layout { throw error }
         guard layout == .v2 else { throw GrowthCommitError.requiresV2Library }
         return try readingBatch(batchID) {
-            try batchRecords.changeFields(in: v2BatchDirectoryURL(rootURL, batchID: batchID)) { fields in
+            try store.batchRecords.changeFields(in: store.v2BatchDirectoryURL(rootURL, batchID: batchID)) { fields in
                 var record = try parseGrowthRecord(from: fields, batchID: batchID)
                 let before = record.growths
                 let result = try change(&record)
@@ -205,18 +205,8 @@ extension LibraryStore {
         guard let growths = try? decoder.decode([LibraryGrowth].self, from: data) else { throw GrowthCommitError.batchUnreadable(batchID) }
         return GrowthBatchRecord(schemaVersion: schema, growths: growths)
     }
+}
 
-    // MARK: Legacy write protection
-
-    /// Once a Batch has adopted the Growth contract, the old Batch-level growth numbers can no longer be written.
-    static func refuseBatchLevelGrowth(_ payload: [String: Any], over existing: [String: Any], batchID: String) throws {
-        guard existing[growthSchemaKey] != nil else { return }
-        for key in legacyGrowthKeys {
-            let old = existing[key] as? [String: Any] ?? [:]
-            let new = payload[key] as? [String: Any] ?? [:]
-            if !NSDictionary(dictionary: old).isEqual(to: new) {
-                throw LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: batchID)
-            }
-        }
-    }
+extension LibraryStore {
+    var growth: LibraryGrowthStore { LibraryGrowthStore(store: self) }
 }

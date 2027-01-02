@@ -83,7 +83,7 @@ struct GrowthConversion {
 
         for (position, planned) in plan.batches.enumerated() where results[position].state == "ready" {
             do {
-                try store.commitGrowthAppend(submission(planned), rootURL: rootURL, rules: rules)
+                try store.growth.commitGrowthAppend(submission(planned), rootURL: rootURL, rules: rules)
                 results[position].state = "converted"
             } catch {
                 // failure-handled: reported per Batch; the Batches after it are not touched
@@ -103,7 +103,7 @@ struct GrowthConversion {
             return refused("'\(field.key)' is a reading of other text and needs a Tag ID.")
         }
         do {
-            let receipt = try store.checkGrowthAppend(submission(planned), rootURL: rootURL, rules: rules)
+            let receipt = try store.growth.checkGrowthAppend(submission(planned), rootURL: rootURL, rules: rules)
             if !receipt.replayed {
                 guard receipt.index == 0 else { return refused("This Batch already has Growth records.") }
                 guard let batch, planned.reviewedBatch == .init(metadata: batch.metadata, numericDisplay: batch.numericDisplay) else {

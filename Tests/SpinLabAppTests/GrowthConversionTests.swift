@@ -47,7 +47,7 @@ struct GrowthConversionTests {
         }
 
         func bytes(_ batch: String) throws -> Data { try Data(contentsOf: store.v2BatchDirectoryURL(root, batchID: batch).appending(path: "batch.json")) }
-        func record(_ batch: String) throws -> GrowthBatchRecord { try LibraryStore().loadGrowthRecord(batchID: batch, rootURL: root) }
+        func record(_ batch: String) throws -> GrowthBatchRecord { try LibraryStore().growth.loadGrowthRecord(batchID: batch, rootURL: root) }
         func remove() { try? FileManager.default.removeItem(at: root) }
     }
 
@@ -103,7 +103,7 @@ struct GrowthConversionTests {
     @Test("Growths a person recorded are never converted over")
     func existingGrowth() throws {
         let w = try World(); defer { w.remove() }
-        try w.store.commitGrowthAppend(GrowthAppendSubmission(
+        try w.store.growth.commitGrowthAppend(GrowthAppendSubmission(
             operationID: "by-hand", batchID: "ZZ1", growthTypeID: "pld", fields: [GrowthRawField("material", "SRO")],
             sampleUIDs: [w.samples["ZZ1"]![0].sampleUID!], origin: .historical(pldConventions: true), orderCheck: .observedTail(nil)
         ), rootURL: w.root)
@@ -141,7 +141,7 @@ struct GrowthConversionTests {
         _ = try w.run(w.plan(["ZZ1"]), write: true)
         let sample = try #require(w.samples["ZZ1"]?.first)
         let first = try #require(try w.record("ZZ1").growths.first)
-        try w.store.commitGrowthAppend(GrowthAppendSubmission(
+        try w.store.growth.commitGrowthAppend(GrowthAppendSubmission(
             operationID: "second", batchID: "ZZ1", growthTypeID: "pld", fields: [GrowthRawField("growthTemperature", "650"), GrowthRawField("oxygenPressure", "55")],
             sampleUIDs: [sample.sampleUID!], origin: .historical(pldConventions: true), orderCheck: .observedTail(first.id)
         ), rootURL: w.root)
