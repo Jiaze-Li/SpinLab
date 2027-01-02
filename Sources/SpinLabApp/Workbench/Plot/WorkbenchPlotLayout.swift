@@ -112,7 +112,6 @@ struct WorkbenchPlotLayout: Sendable {
     }
 
     struct CurveEndLabel: Sendable, Equatable {
-        let seriesIndex: Int
         let text: String
         /// Right-aligned anchor in CG renderer pixel space (origin bottom-left).
         let rightAnchor: CGPoint
@@ -472,7 +471,6 @@ struct WorkbenchPlotLayout: Sendable {
             let clampedY = max(minY, min(maxY, item.desiredY))
             let placedY = min(maxY, max(clampedY, lastY + minSpacing))
             result.append(CurveEndLabel(
-                seriesIndex: item.index,
                 text: item.text,
                 rightAnchor: CGPoint(x: anchorX, y: placedY)
             ))
