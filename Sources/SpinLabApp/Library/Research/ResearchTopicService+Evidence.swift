@@ -65,6 +65,7 @@ extension ResearchTopicService {
     /// when the data or the calculation moved on it may not be stored again under the new ones without a second look.
     static func repeated(_ draft: ResearchDraft, set: ResearchFigureSet, of stored: ResearchUpdate) -> Repetition {
         guard draft.title == stored.title, draft.summary == stored.summary, draft.screening == stored.screening,
+              (draft.toolResults ?? []) == (stored.toolResults ?? []).map(\.id),
               draft.claims.map({ resolving($0, to: stored.id) }) == stored.claims,
               ResearchCarryOver.unmarked(resolving(draft.synthesis, to: stored.id)) == ResearchCarryOver.unmarked(stored.synthesis),
               draft.evidence.count == stored.evidence.count else { return .no }
@@ -86,7 +87,8 @@ extension ResearchTopicService {
         let known = try draft.topic.id.map { try store.load($0) } ?? topic(withQuestion: draft.topic.question ?? "")
         func chosen(_ evidence: [ResearchEvidence]) -> [String] { evidence.map { "\($0.id) \($0.sampleUID)" } }
         return known?.updates.contains { stored in
-            stored.figures.isEmpty && draft.title == stored.title && draft.summary == stored.summary && chosen(draft.evidence) == chosen(stored.evidence)
+            stored.figures.isEmpty && draft.title == stored.title && draft.summary == stored.summary
+                && (draft.toolResults ?? []) == (stored.toolResults ?? []).map(\.id) && chosen(draft.evidence) == chosen(stored.evidence)
                 && draft.claims.map { Self.resolving($0, to: stored.id) } == stored.claims
                 && ResearchCarryOver.unmarked(Self.resolving(draft.synthesis, to: stored.id)) == ResearchCarryOver.unmarked(stored.synthesis)
         } ?? false

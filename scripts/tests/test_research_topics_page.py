@@ -40,6 +40,9 @@ from test_web_library_publish_guards import _export, _make_library  # noqa: E402
 
 NEW_FILES = ["research-plan.js", "op-crypto.js", "topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-screening.js", "topics-figures.js", "combined-figures.js", "topics-harmonics.js", "topics-harmonics.css", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
 
+# The marks of what SpinLab calculated and what an AI wrote.
+NEW_FILES.append("topics-tools.js")
+
 
 @pytest.fixture(scope="module")
 def rules_book(tmp_path_factory: pytest.TempPathFactory) -> Path:
@@ -227,6 +230,7 @@ def test_new_pages_are_template_files_and_in_the_service_worker_shell() -> None:
             assert f"./{name}" in shell, name
     for name in ("topics-core.js", "topics-claims.js", "topics-screening.js", "topics-figures.js", "combined-figures.js", "topics-harmonics.js", "topics-harmonics.css", "topics.js", "topics.css"):
         assert f"./{name}?v=__ASSET_VERSION__" in shell
+    assert "./topics-tools.js?v=__ASSET_VERSION__" in shell
 
 
 def test_export_validates_and_versions_the_topics_page(site: Path) -> None:

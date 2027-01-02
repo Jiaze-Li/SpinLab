@@ -50,7 +50,7 @@ extension ResearchTopicService {
             problem("synthesis is empty although the update has claims; place each claim in synthesis.known, synthesis.uncertain or synthesis.conflicts.")
         }
         let claimIDs = Set(draft.claims.map(\.id))
-        let evidenceIDs = Set(draft.evidence.map(\.id))
+        let evidenceIDs = Set(draft.evidence.map(\.id) + (draft.toolResults ?? []))
         let figureIDs = Set((set?.figures ?? []).map(\.id))
         for id in duplicates(draft.claims.map(\.id)) { problem("Claim id \(id) is used more than once.") }
         for id in duplicates(draft.evidence.map(\.id)) { problem("Evidence id \(id) is used more than once.") }
@@ -144,9 +144,7 @@ extension ResearchTopicService {
                 problem("Sample \(uid) does not exist in this Library (or it is in the Trash).")
                 continue
             }
-            out.samples.append(.init(
-                uid: uid, name: sample.displayName, batch: sample.batchId, substrate: sample.substrateDisplay, webSampleID: sample.id
-            ))
+            out.samples.append(ResearchSample(sample, uid: uid))
         }
         return out
     }

@@ -118,6 +118,7 @@ extension ResearchTopicShow {
         var ids: Set<String> = []
         for update in updates {
             ids.formUnion(update.evidence.flatMap(\.datasets).map(\.id))
+            ids.formUnion((update.toolResults ?? []).flatMap(\.points).map(\.dataset.id))
             ids.formUnion(update.figures.flatMap(\.datasets).map(\.id))
             ids.formUnion(update.inputs.items.compactMap(\.datasetID))
             ids.formUnion((update.screening?.measured ?? []).map(\.id))

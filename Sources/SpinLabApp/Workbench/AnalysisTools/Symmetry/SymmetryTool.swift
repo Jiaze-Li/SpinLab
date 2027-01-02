@@ -23,6 +23,7 @@ enum SymmetryTool {
       cannotJudge  the points do not decide it; `nextAngles` says what to measure
     `kind`: fold (repeats every 360/fold degrees), mainly (one main fold order, broken by others), mixed, flat (no angle dependence).
     `support` is the probability of the answer among 1, 2, 3, 4, 6-fold, their combinations and no angle dependence.
+    For `flat` it may be low: what counts there is how large an angle dependence could still hide, which `summary` states.
     `mirror.alwaysThere`: one fold order alone always has mirror axes, so they show nothing about the crystal.
 
     What the tool guarantees: no interpolation; a conclusion needs \(SymmetryJudge.spareAngles) angles beyond its own parameters and may not rest on one angle;

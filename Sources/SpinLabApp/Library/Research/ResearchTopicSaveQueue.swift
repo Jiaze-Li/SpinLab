@@ -7,7 +7,8 @@ struct ResearchSaveRequest: Codable, Equatable, Sendable {
     /// agent typed, so it must not pick the request up: it skips every other version and the command gets no answer.
     /// v3: the draft can carry a screening result, which an older app would drop.
     /// v4: a screening result can come with the draft, which an older app would leave out.
-    static let schemaVersion = "spinlab.research-save-request/v4"
+    /// v5: the draft can name analysis tool results, which an older app would drop.
+    static let schemaVersion = "spinlab.research-save-request/v5"
     var schema = schemaVersion
     var requestID: String
     var libraryRoot: String

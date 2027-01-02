@@ -118,6 +118,9 @@ enum ThreeOmegaResearchEvidence {
 
     /// What a save asks (`ResearchEvidenceFilling`): each item filled, refused with every reason, or left as not computed here.
     struct Filling: ResearchEvidenceFilling {
+        /// Where the results of the analysis tools are kept (nil: SpinLab's own data folder).
+        var toolResultsFolder: URL?
+
         func outcomes(for evidence: [ResearchEvidence], rootURL: URL, assets: LibraryAssetService) throws -> [ResearchEvidenceOutcome] {
             // Only the Datasets of items that name one of the quantities are read, all of them once.
             let asked = Set(evidence.filter { Self.named($0) != nil }.compactMap(Self.oneDataset))

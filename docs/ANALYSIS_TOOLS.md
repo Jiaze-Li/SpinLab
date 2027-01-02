@@ -28,6 +28,8 @@ When an AI agent uses a SpinLab analysis tool, which data it feeds it and how it
 
 The first part is the tool's answer and nothing else. The second is yours: interpret, disagree, suggest. A symmetry without a `sym-` id was not calculated by SpinLab.
 
+**In a research update** put the id into the draft (`"toolResults": ["sym-1a2b3c4d"]`) and your reading of it into the summary and the claims; a claim cites the result by the same id in `evidence`. SpinLab calculates the result again, checks every point against its Dataset and writes the block marked `SpinLab Computed` itself; your text stands under `AI Analysis`. It refuses a point without `source`, a value that is not the R_AHE of that Dataset, and mixed conditions. Anything else, such as values a person gave you, belongs in your text, with its id.
+
 **Do not claim:**
 
 - a symmetry as found when `state` is `leaning`, `candidate` or `cannotJudge`: say that it cannot be judged yet, what is likeliest and which angles to measure;

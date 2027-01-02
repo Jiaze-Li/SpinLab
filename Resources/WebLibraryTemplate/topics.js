@@ -159,10 +159,7 @@
       </div>
       <div class="rs-analysis-list">
         ${R.screeningSection(all)}
-        <section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry" data-empty="true" hidden>
-          <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="sym-h">Symmetry</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Symmetry Analysis</span></div>
-          <p class="rs-empty">No symmetry analyses published for this topic yet.</p>
-        </section>
+        ${R.symmetrySection(ctx, readable)}
         <section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare" data-empty="true" hidden>
           <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="cmp-h">Compare</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Comparison Tool</span></div>
           <p class="rs-empty">No comparison analyses published for this topic yet.</p>
@@ -211,6 +208,7 @@
             <div class="rs-summary-title-row"><h2 id="now-h">Current judgement</h2>${statusChip}</div>
             <p class="rs-asof"><a href="${esc(R.updateHref(ctx.topicId, latest.id))}">Read report · ${esc(R.date(latest.data.createdAt))} →</a>${flagged ? ` · ${chip("warn", `${flagged} evidence item${flagged === 1 ? "" : "s"} on changed Datasets`)}` : ""}</p>
           </div>
+          ${R.aiMark(latest)}
           ${heroHtml}
           <div class="rs-summary-bullets">${refList(ctx, syn.known, latest.id, "Nothing is established yet.")}</div>
           ${latest.data.summary ? `<p class="rs-latest-note"><span class="rs-label">Latest update</span> ${esc(latest.data.summary)}</p>` : ""}
@@ -362,6 +360,7 @@
       <div class="rs-copy">
         ${header(copy.headline, [["Research", RESEARCH_HREF], crumbTopic], meta)}
         ${statusNotice(loaded)}
+        ${R.aiMark(update)}
         <p class="rs-summary">${esc(copy.body)}</p>
         ${copy.original ? `<p class="rs-card-meta rs-original">${esc(copy.original)}</p>` : ""}
         ${flagged ? `<p class="rs-note rs-note-warn">${flagged} evidence item${flagged === 1 ? " rests" : "s rest"} on Datasets that were revised or are missing since this update was written. They are marked below.</p>` : ""}
@@ -374,7 +373,8 @@
     ${prev ? `<section aria-labelledby="chg-h"><h2 id="chg-h">What changed</h2>
       <a href="${esc(R.updateHref(topicId, prev.id))}">Previous report · ${esc(prev.data?.title || prev.id)}</a>
       ${notNew.length ? `<ul class="rs-changes">${notNew.map((c) => `<li>${chip(c.state, R.CHANGE[c.change] || c.change)} <a href="#claim-${esc(c.id)}">${esc(c.text)}</a></li>`).join("")}</ul>` : ""}</section>` : ""}
-    <section aria-labelledby="cl-h"><h2 id="cl-h">Findings</h2>
+    ${(d.toolResults || []).length ? R.symmetrySection(ctx, [update], { anchor: true }) : ""}
+    <section aria-labelledby="cl-h"><h2 id="cl-h">Findings</h2>${R.aiMark(update)}
       ${(d.claims || []).length ? d.claims.map((c) => R.renderClaim(ctx, update, c, { openCounter: true })).join("") : `<p class="rs-empty">No findings recorded.</p>`}</section>
     <details class="rs-details rs-source"${skipped.length ? " open" : ""}><summary>Data and authorship</summary>
       <p>${esc(d.author?.name || "Unknown author")} · Update ${position + 1} of ${loaded.updates.length}</p>
