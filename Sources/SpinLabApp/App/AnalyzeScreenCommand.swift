@@ -46,7 +46,7 @@ enum AnalyzeScreenCommand {
             counting: progress.count
         )
         progress.begin("figures")
-        let report = try store.save(fresh, rootURL: libraryRoot, service: service, counting: progress.count)
+        let report = try store.save(fresh, draw: { try ScreeningRun.draw(&$0, into: $1, rootURL: libraryRoot, service: service, counting: progress.count) })
         let page = store.runFolder(report.id).appending(path: "index.html")
         if let old {
             let answer = ScreeningRepeat(old: old, new: report, page: page)
@@ -58,7 +58,7 @@ enum AnalyzeScreenCommand {
     }
 
     /// The numbers of the Samples named in `names` (separated by commas) as the run has them.
-    static func detail(of report: ScreeningRun.Report, names: String, temperature: String?, store: ScreeningStore) throws -> ScreeningDetail {
+    static func detail(of report: ScreeningReport, names: String, temperature: String?, store: ScreeningStore) throws -> ScreeningDetail {
         let kelvin = try temperature.map { text -> Double in
             guard let value = Double(text), value.isFinite else { throw AppError.validation("--temperature takes a number in K, for example 70") }
             return value

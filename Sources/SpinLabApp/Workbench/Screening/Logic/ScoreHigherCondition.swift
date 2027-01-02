@@ -168,6 +168,29 @@ struct ScoreHigherCondition: ScreeningCondition {
         return positive.count == negative.count ? [] : positive.count < negative.count ? positive : negative
     }
 
+    // MARK: Score of a Sample
+
+    /// Scores of several `scorehigher` of one question count together.
+    func score(_ groups: [ScreeningSampleResult.Group], tested: [ScreeningSampleResult.Group]) -> ScreeningScore? {
+        let findings = groups.flatMap(\.findings)
+        guard findings.contains(where: { $0.strategy != nil }) else { return nil }
+        let scored = tested.flatMap { group in
+            group.findings.compactMap { finding -> HigherOrderGroupScore? in
+                guard let score = finding.score, let breakdown = finding.scoreBreakdown else { return nil }
+                let strong = (finding.differenceInErrors ?? 0) >= 1.0
+                    && breakdown.effect >= 0.5
+                    && breakdown.controlFlatness >= 0.37
+                    && breakdown.quality >= 0.25
+                return HigherOrderGroupScore(score: score, breakdown: breakdown, temperatureK: group.temperatureK, isStrongSupport: strong)
+            }
+        }
+        guard !scored.isEmpty else {
+            return ScreeningScore(bucket: findings.compactMap(\.bucket).first ?? .needsRemeasurement, strategy: strategyName)
+        }
+        let whole = strategy.aggregateSample(scored)
+        return ScreeningScore(score: whole.score, breakdown: whole.breakdown, bucket: .evaluable, strategy: strategyName)
+    }
+
     private static func metrics(
         harmonic: Int,
         temperatureK: Double,

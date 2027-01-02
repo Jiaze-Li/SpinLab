@@ -15,12 +15,23 @@ struct ScreeningGroup: Sendable {
 
 /// One sweep of one harmonic with its two values and its quality, all in ohm.
 struct ScreeningLoop: Codable, Equatable, Sendable {
+    /// What tells a usable loop from an unusable one; nil where the source cannot say it.
+    struct Quality: Codable, Equatable, Sendable {
+        /// The HFE value, also where only noise keeps the loop from counting as saturated.
+        var hfe: Double?
+        /// The standard error of `hfe`.
+        var hfeError: Double?
+        /// The noise of a single point.
+        var noise: Double?
+        /// The change from zero to the largest field that has the same sign on both sides.
+        var even: Double?
+    }
+
     var harmonic: Int
     var device: String
     var angleDeg: Double?
     var waOhm: Double
-    /// `quality.hfe` is the HFE value, also where only noise keeps the loop from counting as saturated.
-    var quality: ThreeOmegaLoopExtraction.Quality
+    var quality: Quality
     var datasetID: String
     var datasetRevision: Int
 }
@@ -43,6 +54,15 @@ struct ScreeningValue: Codable, Equatable, Sendable {
 
 /// "cannotJudge" is never the same as "no": something needed was not measured or has no value.
 enum ScreeningVerdict: String, Codable, Sendable { case yes, no, cannotJudge }
+
+/// The score of one Sample from a condition that gives one.
+struct ScreeningScore: Sendable {
+    /// nil when no group could be scored; `bucket` says why.
+    var score: Double?
+    var breakdown: HigherOrderScoreBreakdown?
+    var bucket: ScreeningBucket
+    var strategy: String
+}
 
 /// What one condition says about one group.
 struct ScreeningFinding: Codable, Equatable, Sendable {

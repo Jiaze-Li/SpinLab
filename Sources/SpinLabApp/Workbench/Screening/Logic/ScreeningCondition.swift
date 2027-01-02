@@ -12,6 +12,12 @@ protocol ScreeningCondition: Sendable {
     var text: String { get }
     /// `sample` is every group of the same Sample, for what one group alone cannot show.
     func judge(_ group: ScreeningGroup, of sample: [ScreeningGroup]) -> ScreeningFinding
+    /// The score of a Sample from its judged groups, for a condition that gives one. `tested` are those that count for the answer.
+    func score(_ groups: [ScreeningSampleResult.Group], tested: [ScreeningSampleResult.Group]) -> ScreeningScore?
+}
+
+extension ScreeningCondition {
+    func score(_: [ScreeningSampleResult.Group], tested _: [ScreeningSampleResult.Group]) -> ScreeningScore? { nil }
 }
 
 enum ScreeningConditions {
@@ -46,13 +52,21 @@ indirect enum ScreeningQuestion: Sendable {
     case any([ScreeningQuestion])
     case not(ScreeningQuestion)
 
-    /// Every condition asked, with the settings it uses.
-    var conditions: [String] {
+    /// Every condition asked, in the order of the question.
+    private var asked: [any ScreeningCondition] {
         switch self {
-        case let .condition(condition): [condition.text]
-        case let .not(question): question.conditions
-        case let .all(questions), let .any(questions): questions.flatMap(\.conditions)
+        case let .condition(condition): [condition]
+        case let .not(question): question.asked
+        case let .all(questions), let .any(questions): questions.flatMap(\.asked)
         }
+    }
+
+    /// Every condition asked, with the settings it uses.
+    var conditions: [String] { asked.map(\.text) }
+
+    /// The score of the first condition that gives one.
+    func score(_ groups: [ScreeningSampleResult.Group], tested: [ScreeningSampleResult.Group]) -> ScreeningScore? {
+        asked.lazy.compactMap { $0.score(groups, tested: tested) }.first
     }
 
     /// Three-valued: an answer that hangs on a condition that cannot be judged cannot be judged either.

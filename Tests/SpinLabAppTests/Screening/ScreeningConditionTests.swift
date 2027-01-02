@@ -115,26 +115,26 @@ struct ScreeningConditionTests {
         #expect(E.ordered(results).map { [$0.angles, $0.anglesRepeated] } == [[3, 0], [2, 1], [2, 0]])
     }
 
-    /// A condition that compares every device of a Sample, as a later symmetry condition has to.
-    private struct LargestAtCondition: ScreeningCondition {
-        static let forms = [(name: "largestat", usage: "largestat(3w, 30)")]
-        let harmonic: Int
-        let angle: Double
-        init(name: String, arguments: [String]) throws {
-            harmonic = try ScreeningConditions.harmonic(arguments.first, in: name)
-            angle = Double(arguments.last ?? "") ?? 0
-        }
-        var text: String { "largestat(\(harmonic)w, \(angle))" }
+    /// A condition on another kind of measurement: the amplitude of a rotation measurement instead of R_AHE.
+    private struct AmplitudeCondition: ScreeningCondition {
+        static let forms = [(name: "amplitude", usage: "amplitude(0.5)")]
+        let atLeast: Double
+        init(name _: String, arguments: [String]) { atLeast = Double(arguments.first ?? "") ?? 0 }
+        var text: String { "amplitude(\(atLeast))" }
         func judge(_ group: ScreeningGroup, of _: [ScreeningGroup]) -> ScreeningFinding {
-            let largest = group.values.filter { $0.harmonic == harmonic }.max { abs($0.value ?? 0) < abs($1.value ?? 0) }
-            return ScreeningFinding(condition: text, verdict: largest?.angleDeg == angle ? .yes : .no, because: "")
+            let largest = group.values.filter { $0.quantity == "amplitude" }.compactMap(\.value).max()
+            return ScreeningFinding(condition: text, verdict: largest.map { $0 >= atLeast ? .yes : .no } ?? .cannotJudge, because: "")
         }
     }
 
-    @Test("A new condition plugs in beside the others without a change of the engine")
+    @Test("Another kind of measurement and its condition plug in beside the others without a change of the engine")
     func plugIn() throws {
-        let question = try ScreeningQuestion.parse("flat(1w) and largestat(3w, 30)", kinds: ScreeningConditions.all + [LargestAtCondition.self])
-        let values = [value(1, 0, 3), value(1, 30, 3), value(3, 0, 1), value(3, 30, 2)]
-        #expect(E.judge(sample([group(values)]), question: question).verdict == .yes)
+        let question = try ScreeningQuestion.parse("flat(1w) and amplitude(0.5)", kinds: ScreeningConditions.all + [AmplitudeCondition.self])
+        func answer(_ amplitude: Double?) -> ScreeningVerdict {
+            var rotation = value(0, nil, amplitude)
+            rotation.quantity = "amplitude"
+            return E.judge(sample([group([value(1, 0, 3), value(1, 30, 3), rotation])]), question: question).verdict
+        }
+        #expect(answer(0.7) == .yes && answer(0.3) == .no && answer(nil) == .cannotJudge)
     }
 }

@@ -268,20 +268,12 @@ struct ScreeningReferenceTests {
 
     @Test("A run saved before is read and written again byte for byte, and the same answers still give its id")
     func savedRun() throws {
-        let question = "higheronly(2w, 3w)"
-        let results = try Self.cases.filter { ["3w half", "one angle", "1w half", "no, unread", "one angle reversed"].contains($0.name) }
-            .map { ScreeningEngine.judge($0, question: try ScreeningQuestion.parse(question)) }
-        func with(_ verdict: ScreeningVerdict) -> [ScreeningSampleResult] { ScreeningEngine.ordered(results.filter { $0.verdict == verdict }) }
-        var report = ScreeningRun.Report(
-            question: question, conditions: try ScreeningQuestion.parse(question).conditions, askedSamples: [], comparedWithin: "1 K", state: "partial",
-            counts: [:], datasets: ["ds-50-00": 1], matches: with(.yes), cannotJudge: with(.cannotJudge), nonMatches: with(.no),
-            notes: ["A difference between angles that were measured once each can also be a difference between devices."]
-        )
-        report.counts = ["samples": results.count, "matches": report.matches.count, "cannotJudge": report.cannotJudge.count, "nonMatches": report.nonMatches.count]
-        report.id = "screen-" + SHA256.hash(data: try ScreeningRun.encode(report)).map { String(format: "%02x", $0) }.joined().prefix(12)
+        let samples = Self.cases.filter { ["3w half", "one angle", "1w half", "no, unread", "one angle reversed"].contains($0.name) }
+        var report = try ScreeningEngine.report(question: "higheronly(2w, 3w)", samples: samples, askedSamples: [], datasets: ["ds-50-00": 1], comparedWithin: "1 K")
+        report.id = try ScreeningRun.id(of: report)
         let now = String(decoding: try ScreeningRun.encode(report), as: UTF8.self)
         try compare(now, with: "saved-run.json")
         let stored = try Self.reference("saved-run.json")
-        #expect(try ScreeningRun.encode(JSONDecoder().decode(ScreeningRun.Report.self, from: stored)) == stored)
+        #expect(try ScreeningRun.encode(JSONDecoder().decode(ScreeningReport.self, from: stored)) == stored)
     }
 }
