@@ -13,19 +13,19 @@ struct ScreeningStandsAloneTests {
 
     private static func words(_ code: String) -> Set<String> { Set(code.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init)) }
 
-    /// What the engine may not do, each with why.
-    private static let forbidden = [
-        (#"\b(FileManager|FileHandle|UserDefaults|Bundle|Process|ProcessInfo|URL|URLSession|NotificationCenter|Data\(contentsOf)\b"#, "reaches files, settings or the network"),
-        (#"\b(Date|Clock|Calendar|UUID|random|randomElement|shuffled|Task|DispatchQueue|async)\b"#, "depends on time, chance or threads"),
-        (#"(?m)^\s*(private |fileprivate )?static var \w+(: [^={]+)? ="#, "keeps a state"),
-        (#"(?m)^var "#, "keeps a state"),
+    /// What the engine may not name, and why.
+    private static let forbidden: [(words: Set<String>, why: String)] = [
+        (["FileManager", "FileHandle", "UserDefaults", "Bundle", "Process", "ProcessInfo", "URL", "URLSession", "NotificationCenter", "contentsOf"], "reaches files, settings or the network"),
+        (["Date", "Clock", "ContinuousClock", "Calendar", "UUID", "random", "randomElement", "shuffled", "Task", "DispatchQueue", "async"], "depends on time, chance or threads"),
     ]
 
     private static func problems(_ text: String, foreign: Set<String>) throws -> [String] {
-        let code = Self.code(text)
-        let imports = code.split(separator: "\n").filter { $0.contains(#/\bimport\b/#) && $0 != "import Foundation" }.map { "`\($0)`: only Foundation" }
-        let names = words(code).intersection(foreign).sorted().map { "\($0) belongs to another part of SpinLab" }
-        return try imports + names + forbidden.filter { try code.contains(Regex($0.0)) }.map(\.1)
+        let code = Self.code(text), names = words(code)
+        let imports = code.split(separator: "\n").filter { words(String($0)).contains("import") && $0 != "import Foundation" }.map { "`\($0)`: only Foundation" }
+        let others = names.intersection(foreign).sorted().map { "\($0) belongs to another part of SpinLab" }
+        let reaches = forbidden.flatMap { rule in names.intersection(rule.words).sorted().map { "\($0) \(rule.why)" } }
+        let state = code.contains(try Regex(#"(?m)^(var |\s*(private |fileprivate )?static var \w+(: [^={]+)? =)"#)) ? ["keeps a state"] : []
+        return imports + others + reaches + state
     }
 
     private static func declared(_ text: String) throws -> [String] {
@@ -46,7 +46,7 @@ struct ScreeningStandsAloneTests {
     }
 
     @Test("The check finds each thing it forbids", arguments: [
-        "import SpinLabCore", "let quality: ThreeOmegaLoopExtraction.Quality", "let text = \"\\(ThreeOmegaLoopExtraction.limit)\"", "let store = FileManager.default", "let now = Date()",
+        "import SpinLabCore", "let quality: ThreeOmegaLoopExtraction.Quality", "let text = \"\\(ThreeOmegaLoopExtraction.limit)\"", "let store = FileManager.default", "let text = try String(contentsOf: file)", "let now = Date()",
         "enum Kept {\n    static var last: String? = nil\n}", "    private static var count = 0", "var shared = 1",
     ])
     func findsViolations(_ code: String) throws {
