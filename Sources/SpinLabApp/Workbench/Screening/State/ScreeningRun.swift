@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import SpinLabCore
+import SpinLabScreening
 
 /// The 3ω measurements of the Library as data for the screening engine, and the figures of its matches. Reached as
 /// `--inbox-agent analyze screen`. Read-only for the Library; a run is saved in SpinLab's own data folder (`ScreeningStore`).
@@ -16,7 +17,7 @@ enum ScreeningRun {
         question: String, sampleUIDs: [String], rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil
     ) throws -> ScreeningReport {
         // A question that cannot be read is refused before minutes of reading.
-        _ = try ScreeningQuestion.parse(question)
+        try ScreeningEngine.check(question: question)
         let samples = try samples(sampleUIDs, rootURL: rootURL, service: service, counting: counting)
         let settings = ThreeOmegaSampleComparison.Settings()
         var report = try ScreeningEngine.report(

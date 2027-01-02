@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
+@testable import SpinLabScreening
 
 /// The screening engine on plain values (#1113): what each condition answers, and that a missing value is never a "no".
 @Suite("Screening conditions")

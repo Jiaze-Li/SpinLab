@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import SpinLabCore
+import SpinLabScreening
 
 /// A question the researcher wrote into the Research Plan for screening, on one line: a label, the topic it belongs to, the
 /// question in their own words and the conditions that answer it, such as

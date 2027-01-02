@@ -1,5 +1,6 @@
 import Foundation
 import SpinLabCore
+import SpinLabScreening
 
 /// Every number a saved screening result has of the Samples asked for (`--detail`). Nothing is read or calculated again.
 struct ScreeningDetail: Codable, Sendable {

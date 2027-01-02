@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabScreening
 
 /// What a screening command prints: the answer as one page to read, with one line for every match. All numbers of one Sample are
 /// a question of their own (`ScreeningDetail`); the whole list is in the saved run and in the file of `--out` (`ScreeningSummary`).

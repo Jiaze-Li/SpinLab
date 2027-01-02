@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
+@testable import SpinLabScreening
 
 /// `higheronly` on plain values (#1119): 2ω or 3ω depends on the angle while 1ω does not, by both methods and on usable loops only.
 @Suite("Screening: higher harmonics only")

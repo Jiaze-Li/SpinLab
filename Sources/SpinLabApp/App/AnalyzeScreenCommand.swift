@@ -1,5 +1,6 @@
 import Foundation
 import SpinLabCore
+import SpinLabScreening
 
 /// `analyze screen` (#1113, `ScreeningRun`): which Samples meet a question, with the numbers, and the run saved under its id
 /// (`ScreeningStore`). It prints one page (`ScreeningDigest`); the whole list goes to `--out`. `--run` asks a saved run again and
@@ -16,7 +17,7 @@ enum AnalyzeScreenCommand {
             values: ["--where", "--sample", "--run", "--detail", "--temperature", "--library", "--out"], usage: usage
         )
         guard (words["--where"] == nil) != (words["--run"] == nil), words["--run"] == nil || words["--sample"] == nil else {
-            throw AppError.validation("analyze screen needs --where or --run. Conditions: \(ScreeningConditions.usage()). Usage: \(usage)")
+            throw AppError.validation("analyze screen needs --where or --run. Conditions: \(ScreeningEngine.conditions). Usage: \(usage)")
         }
         guard words["--detail"] == nil || words["--run"] != nil, words["--temperature"] == nil || words["--detail"] != nil else {
             throw AppError.validation("--detail goes with --run, and --temperature with --detail. Usage: \(usage)")

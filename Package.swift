@@ -28,14 +28,23 @@ let package = Package(
             ],
             path: "Sources/SpinLabDomain"
         ),
+        // The screening engine: no dependency, so it cannot use anything of SpinLab. It stays in the folder that owns it.
+        .target(
+            name: "SpinLabScreening",
+            path: "Sources/SpinLabApp/Workbench/Screening/Logic"
+        ),
         .executableTarget(
             name: "SpinLabApp",
             dependencies: [
                 "SpinLabCore",
                 "SpinLabDomain",
+                "SpinLabScreening",
                 .product(name: "AnalysisList", package: "Analysis")
             ],
             path: "Sources/SpinLabApp",
+            exclude: [
+                "Workbench/Screening/Logic"
+            ],
             resources: [
                 .process("config")
             ]
@@ -51,6 +60,7 @@ let package = Package(
                 "SpinLabApp",
                 "SpinLabCore",
                 "SpinLabDomain",
+                "SpinLabScreening",
                 .product(name: "AnalysisList", package: "Analysis")
             ],
             path: "Tests/SpinLabAppTests",

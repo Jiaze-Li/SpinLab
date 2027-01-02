@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
+@testable import SpinLabScreening
 
 /// Tests for the replaceable `HigherOrderScoringStrategy` module, 3-way structural partition, and `scorehigher` condition (#1138).
 @Suite("Screening: scorehigher replaceable strategy")

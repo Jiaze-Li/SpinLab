@@ -3,6 +3,7 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 @testable import SpinLabDomain
+@testable import SpinLabScreening
 
 /// `analyze screen` on a stored Library (#1113): the real question, the saved run and its id. Synthetic data only; the loops are
 /// those of `ThreeOmegaReadOnlyAnalysisTests` (1ω 3 Ω, 2ω 1 mΩ, 3ω 2 mΩ).
