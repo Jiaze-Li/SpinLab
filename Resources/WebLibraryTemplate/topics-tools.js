@@ -11,6 +11,10 @@
   const { esc } = R;
   const list = (value) => (Array.isArray(value) ? value : []);
 
+  // An update that only adds results (`topics submit --tool-result`): SpinLab wrote all of it, and it judges nothing.
+  R.onlyAddsResults = (data) => !!data && !data.screening && !list(data.claims).length && !list(data.evidence).length && list(data.toolResults).length > 0;
+  R.resultsMeta = (update) => `<p class="rs-card-meta">${mark("spinlab", "SpinLab Computed")} · ${esc(R.date(update.data.createdAt))}</p>`;
+
   const mark = (who, text) => `<span class="rs-prov rs-prov-${who}" data-provenance="${who}">${text}</span>`;
 
   R.aiMark = (update) => `<p class="rs-origin">${mark("ai", "AI Analysis")} ${esc(update.data.author?.name || "Unknown author")} · ${esc(R.date(update.data.createdAt))}</p>`;

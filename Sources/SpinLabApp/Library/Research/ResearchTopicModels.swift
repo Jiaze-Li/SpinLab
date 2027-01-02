@@ -276,6 +276,16 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var toolResults: [String]? = nil
 }
 
+/// An update that only adds results of analysis tools to a topic (`topics submit --tool-result`). SpinLab writes every word of it. It
+/// judges nothing, so like a screening result it has no claims and the synthesis before it stays as it is.
+extension ResearchDraft {
+    var onlyAddsResults: Bool { screening == nil && claims.isEmpty && evidence.isEmpty && toolResults?.isEmpty == false }
+}
+
+extension ResearchUpdate {
+    var onlyAddsResults: Bool { screening == nil && claims.isEmpty && evidence.isEmpty && toolResults?.isEmpty == false }
+}
+
 /// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).
 /// Part G fills it from the standard figure set; here it is only read.
 struct ResearchFigureSet: Codable, Equatable, Sendable {

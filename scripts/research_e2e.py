@@ -737,6 +737,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     check("pages in real headless Chrome at phone and computer size (finding → figure → Dataset, coverage 1–20, week 2 alone, side by side, Sample links, Library)",
           page.returncode == 0 and "RESEARCH_E2E_PAGES_PASS" in page.stdout, (page.stdout + page.stderr)[-900:])
     harmonic_batch(w, fx, agent, topic_id, week1_files, pages, out)
+    tool_result_alone(w, fx, topic_id, week1_files)
     library_check = subprocess.run([sys.executable, str(ROOT / "scripts/check_web_library_page.py"), "--output-dir", str(w.deploy / "public")],
                                    capture_output=True, text=True, timeout=600)
     (out / "library-compare-check.log").write_text(library_check.stdout + library_check.stderr)
@@ -811,6 +812,39 @@ def harmonic_batch(w: World, fx: dict, agent: Agent, topic_id: str, week1_files:
     (out / "pages-harmonic.log").write_text(page.stdout + page.stderr)
     check("harmonic batch: the page draws Workbench's own files at phone and computer size", page.returncode == 0
           and "RESEARCH_E2E_PAGES_PASS" in page.stdout, (page.stdout + page.stderr)[-900:])
+
+
+def tool_result_alone(w: World, fx: dict, topic_id: str, week1_files: dict[str, str]) -> None:
+    """From the name of a Sample to the page: SpinLab analyses the symmetry, cannot judge it from three angles, and the result goes
+    into the topic without a draft."""
+    batch = fx["samples"][20]
+    rc, answer, _ = w.spin("tool-symmetry-sample", "tool", "symmetry", "--sample", batch["name"], "--harmonic", "3", "--temperature", "70", "--library", str(w.lib))
+    results = (answer or {}).get("results") or []
+    check("tool result: a Sample is analysed by its name, and three angles are not enough to judge", rc == 0 and len(results) == 1
+          and results[0]["state"] == "cannotJudge" and results[0]["halfTurn"] == "same" and results[0]["sampleUID"] == batch["uid"], json.dumps(answer, ensure_ascii=False)[:500])
+    tool_id = results[0]["id"] if results else ""
+    before = read_update(w.lib, topic_id, latest_update(w, topic_id))
+    words = ["topics", "submit", "--topic", topic_id, "--tool-result", tool_id, "--library", str(w.lib)]
+    rc, r, _ = w.spin("submit-tool-result", *words)
+    check("tool result: one command adds it to the topic, publishes it and verifies the page", bool(r) and rc == 0 and r["state"] == "pageVerified"
+          and r["save"]["state"] == "saved" and r.get("syncState") == "pageReadable", json.dumps(r, ensure_ascii=False)[:500])
+    update = read_update(w.lib, topic_id, r["updateID"])
+    check("tool result: SpinLab wrote it all, and the judgement of the topic stands as before", update["author"]["kind"] == "spinlab" and not update["claims"]
+          and update["synthesis"] == before["synthesis"] and [t["id"] for t in update["toolResults"]] == [tool_id])
+    online = json.loads(w.site.get(f"research/{topic_id}/updates/{r['updateID']}/update.json"))
+    check("tool result: the site has the answer in the tool's own words", online["toolResults"][0]["state"] == "cannotJudge"
+          and online["toolResults"][0]["summary"] == results[0]["summary"], json.dumps(online["toolResults"], ensure_ascii=False)[:400])
+    commits = git("rev-list", "--count", "main", cwd=w.remote)
+    rc, again, _ = w.spin("submit-tool-result-again", *words)
+    check("tool result: the same command again adds nothing", bool(again) and rc == 0 and again["save"]["state"] == "alreadyStored" and again["updateID"] == r["updateID"]
+          and git("rev-list", "--count", "main", cwd=w.remote) == commits, json.dumps(again)[:400])
+    rc, unknown, _ = w.spin("submit-tool-result-unknown", "topics", "submit", "--topic", topic_id, "--tool-result", "sym-00000000", "--library", str(w.lib))
+    check("tool result: one this Mac does not have is refused, with the way to calculate it", rc != 0 and "--sample" in json.dumps((unknown or {}).get("save")), json.dumps(unknown)[:400])
+    check("tool result: week 1 is still byte-identical on the site", {p: sha(w.site.get(p)) for p in week1_files} == week1_files)
+
+
+def latest_update(w: World, topic: str) -> str:
+    return json.loads((w.lib / "records/research" / topic / "topic.json").read_text())["updateIDs"][-1]
 
 
 def published_files(w: World, topic: str, update: str) -> list[str]:

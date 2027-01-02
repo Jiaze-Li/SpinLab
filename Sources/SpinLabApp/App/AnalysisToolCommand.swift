@@ -38,7 +38,7 @@ enum AnalysisToolCommand {
         let report: SymmetryReport
         var exitCode: Int32 = 0
         if let id = words["--result"] {
-            let kept = try store.load(id)
+            let kept: SymmetryReport = try store.load(id)
             report = try SymmetryTool.run(kept.input)
             exitCode = report == kept ? 0 : 1
         } else {
