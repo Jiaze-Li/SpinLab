@@ -46,7 +46,9 @@ class AnalysisShellTests(unittest.TestCase):
             '@_silgen_name("getenv") func get(_ a: Int) -> Int': "round the compiler", 'let a = "\\(readLine() ?? "")"': "past its report", "final class A: @unchecked Sendable { }": "round the compiler",
             "let a = 1.hashValue": "differ from run to run", "/*\n// */ import Foundation": "comments begin with //", 'let a = """\n// \\(Int.random(in: 0...1))\n"""': "chance",
             "let a = AsyncStream.makeStream(of: Int.self)": "next calculation", "@MainActor var a = 0": "next calculation", "func now<C: Clock>(_ c: C) -> C.Instant { c.now }": "the clock",
-            "let a = Unmanaged.passRetained(b)": "next calculation", "@frozen public struct More { }": "exactly one thing is public", 'let a = fatalError("x")': "throw AnalysisRefusal",
+            "let a = Unmanaged.passRetained(b)": "next calculation", "final class Box: Error { var n = 0 }": "next calculation", "let a = (b as Any) as! any Sendable": "next calculation",
+            'let a = "\u2028// "; import Foundation': "nothing else", "struct A: @`unchecked` Sendable { }": "round the compiler", "let a = #dsohandle": "round the compiler",
+            "@frozen public struct More { }": "exactly one thing is public", 'let a = fatalError("x")': "throw AnalysisRefusal",
             "public let more = 1": "exactly one thing is public",
         }.items():
             with self.subTest(line):
@@ -62,7 +64,8 @@ class AnalysisShellTests(unittest.TestCase):
     def test_method_page_keeps_up_with_the_code(self):
         page = self.folder / "Method.md"
         page.write_text(page.read_text().replace("方法版本 4", "方法版本 3").replace("10.1198/016214507000001337", ""))
-        self.expect("has to say `方法版本 4`", "does not name doi:10.1198")
+        page.write_text(page.read_text().split("## 前提")[0] + "## 前提\n")
+        self.expect("the part `## 前提` is missing or empty", "the part `## 例子` is missing or empty", "has to say `方法版本 4`", "does not name doi:10.1198")
         source = self.folder / "Sources/Symmetry.swift"
         source.write_text(source.read_text().replace("version: 4", "version:4"))
         self.expect("says its version on a line of its own")

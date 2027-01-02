@@ -22,7 +22,7 @@ struct FrameworkTests {
 
     let table = """
     # made up
-    source, temperature_K, value_mohm, value_error_mohm, harmonic, device, sensor
+    source, temperature_K, value_mohm, value_error_mohm, harmonic, device, temperature_error_K
     d1, 10, 5, 0.1, 3, b, x
 
     d2, 20, 4, , 3, b, x
@@ -35,9 +35,9 @@ struct FrameworkTests {
         let outcome = try largest.run(.init(csv: table))
         #expect(outcome.reports.map(\.conditions) == [["harmonic 1", "device a"], ["harmonic 3", "device b"]])
         #expect(outcome.reports.map(\.summary) == [["8 mohm", "0 errors, harmonic 1.0, []"], ["5 mohm", "1 errors, harmonic 3.0, []"]])
-        #expect(outcome.refused.map(\.reason) == ["one value has no largest"] && outcome.unusedColumns == ["sensor"])
+        #expect(outcome.refused.map(\.reason) == ["one value has no largest"] && outcome.unusedColumns == ["temperature_error_K"])
         #expect(outcome.reports[1].table.csv == "temperature_K,value_mohm,value_error_mohm,harmonic,device,source\n10.0,5.0,0.1,3.0,b,d1\n20.0,4.0,,3.0,b,d2\n")
-        #expect(outcome.text.hasPrefix("largest · harmonic 1 · device a\n8 mohm\n") && outcome.text.contains("没有结果：one value has no largest") && outcome.text.hasSuffix("没有用到：sensor"))
+        #expect(outcome.text.hasPrefix("largest · harmonic 1 · device a\n8 mohm\n") && outcome.text.contains("没有结果：one value has no largest") && outcome.text.hasSuffix("没有用到：temperature_error_K"))
     }
 
     @Test func theSameRowsGiveTheSameReportInAnyOrderAndFromTheReportItself() throws {

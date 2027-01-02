@@ -131,11 +131,11 @@ FORBIDDEN = {
     r"\bCommandLine\b": "reads the command line",
     r"\b(?:random|randomElement|shuffled?|SystemRandomNumberGenerator)\b": "uses chance: the same table has to give the same report",
     r"\b(?:Task|TaskGroup|TaskLocal|async|await|[aA]ctor|MainActor|globalActor|Async\w*|\w*Clock)\b|\.(?:continuous|suspending)\b": "uses threads or the clock, or keeps something for the next calculation",
-    r"\b(?:Unmanaged|OpaquePointer|ManagedBuffer\w*)\b": "keeps something for the next calculation",
+    r"\b(?:Unmanaged|OpaquePointer|ManagedBuffer\w*|class|any\s+Sendable|withContiguous\w*|baseAddress|bitPattern|utf8Start)\b|\bas!": "can keep something for the next calculation. Use struct, enum and functions",
     r"\b(?:fatalError|preconditionFailure|assertionFailure)\b": "stops the whole program: `throw AnalysisRefusal(…)` says what is wrong and goes on with the next rows",
     r"\b(?:hashValue|Hasher|ObjectIdentifier)\b": "uses numbers that differ from run to run",
     r"\b\w*[uU]nsafe\w*|\bnonisolated\b|\bunowned\b": "goes round the compiler",
-    r"@_|\b_silgen_name\b|@c\b|@cdecl|@objc|@unchecked|@preconcurrency|#(?:externalMacro|if|file\w*)\b": "goes round the compiler",
+    r"@(?!escaping\b|discardableResult\b)\s*[A-Za-z_]\w*|#\s*[A-Za-z]\w*|\b_silgen_name\b": "goes round the compiler",
 }
 
 
@@ -162,12 +162,12 @@ def write_lists(root):
 
 def code_of(text):
     """Without the comment lines. A line with a backslash stays: in a text of several lines it can hold code."""
-    return "\n".join("" if line.lstrip().startswith("//") and "\\" not in line else line for line in text.splitlines())
+    return "\n".join("" if line.lstrip().startswith("//") and "\\" not in line else line for line in text.split("\n"))
 
 
 def source_problems(where, text):
     """One file of a calculation. Everything but comment lines counts, also inside a text, so nothing can hide there."""
-    code, problems = code_of(text), []
+    code, problems = code_of(text).replace("`", ""), []
     if re.search(r"/\*|\*/", text):
         problems.append(f"{where}: comments begin with //, not with /*: code can hide behind those.")
     for line in re.findall(r"^.*\bimport\b.*$", code, re.M):
@@ -219,6 +219,8 @@ def check_shells(root):
         if "@Test" not in tests or "#expect" not in tests:
             problems.append(f"Tools/{name}/Tests: write at least one @Test with made-up data whose answer is known and #expect that answer.")
         method = (folder / "Method.md").read_text(encoding="utf-8") if (folder / "Method.md").is_file() else ""
+        parts = dict(re.findall(r"^## (.+)\n((?:(?!## ).*\n?)*)", method, re.M))
+        problems += [f"Tools/{name}/Method.md: the part `## {part}` is missing or empty." for part in re.findall(r"^## (.+)$", METHOD, re.M) if not parts.get(part, "").strip()]
         version = re.search(r"^\s*version: (\d+)", sources, re.M)
         if not version:
             problems.append(f"Tools/{name}/Sources: the analysis says its version on a line of its own, for example `version: 1`.")
@@ -278,12 +280,11 @@ def run_alone(root):
     """The four things every analysis has to do: work without SpinLab and without the others, take a table, and say the same each time."""
     found = names(root)
     with tempfile.TemporaryDirectory() as temporary:
-        # Everything is read and copied before any test runs: a test cannot write its own answer.
         whole = copy(root, pathlib.Path(temporary, "whole", "Analysis"), found)
+        # The tests come last: a test cannot write its own answer.
         each = {name: copy(root, pathlib.Path(temporary, name, "Analysis"), [name]) for name in found}
         expected = {name: (root / "Tools" / name / "example.txt").read_text(encoding="utf-8") for name in found}
         page = (root / "INPUT.md").read_text(encoding="utf-8") if (root / "INPUT.md").is_file() else None
-        swift(whole, "test")
         manual, problems = swift(whole, "analyze", "manual", capture=True), 0
         if manual != page:
             print(f"[analyses] INPUT.md is not what the analyses ask for today. Run python3 Analysis/analysis.py example {found[0]}, or write this into it:\n{manual}", flush=True)
@@ -305,6 +306,8 @@ def run_alone(root):
                     break
             else:
                 print(f"[analyses] {name}: works without SpinLab and without the other analyses", flush=True)
+        # What the compiler only warns of is an error here: among it are the ways to keep something from one calculation to the next.
+        swift(whole, "test", "-Xswiftc", "-warnings-as-errors")
         if problems:
             sys.exit(f"[analyses] FAIL: {problems} problem(s)")
 

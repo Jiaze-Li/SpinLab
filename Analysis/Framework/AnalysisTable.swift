@@ -127,7 +127,8 @@ extension AnalysisTable {
         var place: [String: Int] = [:], unused: [String] = []
         for (index, header) in given.enumerated() {
             let column = columns.filter { header == $0.name || header.hasPrefix("\($0.name)_") }.max { $0.name.count < $1.name.count }
-            guard let column else {
+            // `voltage_error_V` beside `voltage_V` is another quantity, not the voltage in another unit.
+            guard let column, header == column.header || !given.contains(column.header) else {
                 if header != Self.source { unused.append(header) }
                 continue
             }
