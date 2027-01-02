@@ -820,7 +820,9 @@
     const labelFontSize = opts.labelFontSize;
     const largeText = !small && ((tickFontSize ?? 0) >= 14 || (labelFontSize ?? 0) >= 14);
     const svgParts = [];
+    const points = opts.returnPoints ? [] : null;
     let lastUnit = "Ω";
+    let lastBaseUnit = "Ω";
     harmonics.forEach((h) => {
       const list = sortDevices(filtered.filter((e) => e.harmonic === h));
       if (!list.length) {
@@ -841,13 +843,14 @@
       const baseUnit = disp.some(({ c }) => c.baseUnit === "V") ? "V" : "Ω";
       const yInfo = formatSignalUnit(Math.max(Math.abs(Math.min(...yAll)), Math.abs(Math.max(...yAll))), baseUnit);
       lastUnit = yInfo.unit;
+      lastBaseUnit = baseUnit;
       const [y0, y1] = extent(disp.map(({ c }) => c.y.map((v) => v * yInfo.factor)));
       const pad = (y1 - y0 || 1) * 0.08;
       const frame = frameAndTicks(d, x0Raw * xInfo.factor, x1Raw * xInfo.factor, y0 - pad, y1 + pad, {
         xZero: true,
         yZero: true,
         xLabel: `μ₀H (${xInfo.unit})`,
-        yLabel: `${h}ω R_xy (${yInfo.unit})`,
+        yLabel: opts.yLabel ?? (baseUnit === "V" ? `Signal (${yInfo.unit})` : `${h}ω R_xy (${yInfo.unit})`),
         tickFontSize,
         labelFontSize,
       });
@@ -855,14 +858,38 @@
       disp.forEach(({ e, c }) => {
         const stroke = repeatShade(deviceColor(e.device, colorDevices), e.repeat);
         const rep = Number.isFinite(e.repeat) ? e.repeat : 0;
-        inner.push(`<path data-id="${esc(e.id)}" data-device="${esc(e.device ?? "")}" data-repeat="${rep}" d="${polylinePath(c.x.map((v) => v * xInfo.factor), c.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${stroke}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+        const scaledX = c.x.map((v) => v * xInfo.factor);
+        const scaledY = c.y.map((v) => v * yInfo.factor);
+        const pathD = polylinePath(scaledX, scaledY, frame.toX, frame.toY);
+        if (opts.interactiveAngles) {
+          const parsedAngle = angleOf(e.device);
+          const angleAttr = parsedAngle !== null ? String(parsedAngle) : String(e.device ?? "");
+          inner.push(`<path class="ov-line" data-id="${esc(e.id)}" data-device="${esc(e.device ?? "")}" data-angle="${esc(angleAttr)}" data-repeat="${rep}" d="${pathD}" fill="none" stroke="${stroke}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+          inner.push(`<path class="ov-hit" data-angle="${esc(angleAttr)}" d="${pathD}"/>`);
+        } else {
+          inner.push(`<path data-id="${esc(e.id)}" data-device="${esc(e.device ?? "")}" data-repeat="${rep}" d="${pathD}" fill="none" stroke="${stroke}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+        }
+        if (points) {
+          const parsedAngle = angleOf(e.device);
+          const angleVal = parsedAngle !== null ? parsedAngle : e.device;
+          for (let i = 0; i < c.x.length; i += 1) {
+            if (!Number.isFinite(c.x[i]) || !Number.isFinite(c.y[i])) continue;
+            points.push({
+              angle: angleVal,
+              field: c.x[i],
+              signal: c.y[i],
+              x: xOffset + frame.toX(scaledX[i]),
+              y: frame.toY(scaledY[i]),
+            });
+          }
+        }
       });
       svgParts.push(`<g transform="translate(${xOffset} 0)">${inner.join("")}</g>`);
     });
-    if (!panels.length) return { svg: "", panels: [], missing, unit: lastUnit, caption: `No harmonic loops available. ${missing.join("; ")}.` };
+    if (!panels.length) return { svg: "", panels: [], missing, unit: lastUnit, baseUnit: lastBaseUnit, ...(points ? { points } : {}), caption: `No harmonic loops available. ${missing.join("; ")}.` };
     const totalW = panels.length * pw + (panels.length - 1) * gap;
     const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
-    return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops by angle"), panels, missing, unit: lastUnit, width: totalW, height: ph, caption: `1ω X, 2ω Y, 3ω X overlaid by device.${missNote}` };
+    return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops by angle"), panels, missing, unit: lastUnit, baseUnit: lastBaseUnit, ...(points ? { points } : {}), width: totalW, height: ph, caption: `1ω X, 2ω Y, 3ω X overlaid by device.${missNote}` };
   }
 
   // 6. 1ω, 2ω, 3ω loops against temperature, one panel per harmonic, each stacked

@@ -263,10 +263,8 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; back
 .ov-failed { display: block; font-style: normal; padding: 8px; color: var(--error); font-size: 14px; }
 
 .ov-box path, .ov-plot path { vector-effect: non-scaling-stroke; }
-.ov-line { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; }
-.ov-repeat { stroke-width: 1; opacity: 0.55; }
+.ov-line { fill: none; stroke-linejoin: round; }
 .ov-hit { fill: none; stroke: transparent; stroke-width: 9; pointer-events: stroke; cursor: pointer; }
-.ov-zero, .ov-grid { fill: none; stroke: var(--line); stroke-width: 1; }
 .ov-line.ov-dim { opacity: 0.14; }
 
 .ov-strip h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
@@ -431,8 +429,6 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; back
 .ov-large-bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #eff6ff; font-weight: 600; }
 .ov-plot { touch-action: pan-y; }
 .ov-plot svg { display: block; max-width: 100%; }
-.ov-plot text { fill: var(--muted); font-size: 14px; }
-.ov-x-tick { text-anchor: middle; } .ov-y-tick { text-anchor: end; }
 .ov-readout { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 .ov-table { overflow-x: auto; }
 .ov-table table { border-collapse: collapse; font-size: 14px; width: 100%; }

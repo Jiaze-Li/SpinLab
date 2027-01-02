@@ -1,5 +1,3 @@
 {
-  "legacy_web_plot_drawers": [
-    "Resources/WebLibraryTemplate/overview-draw.js"
-  ]
+  "legacy_web_plot_drawers": []
 }

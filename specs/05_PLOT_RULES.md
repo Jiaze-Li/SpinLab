@@ -57,7 +57,7 @@ Raw-value plots (`raw-plots draw`) show a measurement as it was recorded, before
 
 ## Combined figures
 
-Several curves of one measurement type in one picture, as a comparison page or a paper shows them. Any renderer (app, web page, script) follows this section for such a figure. Until a workflow adopts it, its own document says what it draws; [#918](https://github.com/Jiaze-Li/SpinLab/issues/918) tracks the adoption. Raw-value plots keep their own section above.
+Several curves of one measurement type in one picture, as a comparison page or a paper shows them. Every renderer (app, web page, script) follows this section for such a figure, with no per-workflow exemption. Raw-value plots keep their own section above.
 
 ![Sample of the curve types, synthetic data](assets/plot_standard.png)
 
@@ -114,7 +114,7 @@ Rules for code:
 
 ## Enforcement
 
-1. **Plot Style Guard** — `scripts/check_plot_style.sh` scans desktop Swift plot renderer sources for the text rules above and Web JS templates for single-renderer lock (`Resources/WebLibraryTemplate/combined-figures.js`) plus Arial and `#000000`/`#FFFFFF` text with no stroke/shadow. The remaining legacy Web drawer (`overview-draw.js`) is tracked in the only-shrinks baseline `scripts/web_plot_style_baseline.json` (#1149). Self-test with deliberately violating Swift and Web fixtures: `scripts/test_plot_style_guard.sh`.
+1. **Plot Style Guard** — `scripts/check_plot_style.sh` scans desktop Swift plot renderer sources for the text rules above and Web JS templates for single-renderer lock (`Resources/WebLibraryTemplate/combined-figures.js`) plus Arial and `#000000`/`#FFFFFF` text with no stroke/shadow. `scripts/web_plot_style_baseline.json` is empty (no non-compliant Web plot drawers remain). Self-test with deliberately violating Swift and Web fixtures: `scripts/test_plot_style_guard.sh`.
    There is no inline exemption (a `plot-style:allow` comment is ignored and has its own rejecting fixture); the only Swift exemptions are the two owner files, `PlotTextPolicy` and `MathMarkupRenderer`, fixed inside the script.
 2. **Single Plot Spec Authority** — `scripts/check_docs.py` rejects any second plot/figure/chart rules, standard, spec, style, convention, or guideline Markdown document outside this file (and the implementation/system docs `PLOT_DISPLAY_SPEC.md`, `PLOT_SYSTEM.md`, and `specs/06_WORKBENCH_CONTROLS_UI.md`).
 3. **Behavior tests** — `Tests/SpinLabAppTests/PlotStyleRulesTests.swift` renders real XY, DualAxis and Heatmap output and inspects fonts and pixels (PNG and PDF).

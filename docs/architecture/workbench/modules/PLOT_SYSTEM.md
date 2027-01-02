@@ -151,8 +151,7 @@ never touch `TabRenderState` / `TabRenderManager` internals.
 - `WorkbenchRenderPipeline` is the shared post-processing path (legend resolution,
   series-order mismatch detection); renderers route through it.
 - A series is coloured by its position unless it sets `colorSlot`, and drawn dashed when `dashed`
-  (a figure that compares fixed things keeps their colours; the 3ω figure set draws a second field
-  direction dashed). Both are optional, encoded only when set, and absent in every older payload.
+  (a figure that compares fixed things keeps their colours; see [specs/05](../../../../specs/05_PLOT_RULES.md#combined-figures)). Both are optional, encoded only when set, and absent in every older payload.
 - `WorkbenchPlotSeriesOverlay` anchors to a parent through `parentSeriesIdentityKey`. Overlays
   are excluded from legend inference, reorder and stacking; `displaySeries` is display-only
   and not encoded; an overlay whose parent is hidden or unresolvable is omitted.
@@ -210,7 +209,7 @@ The Workbench draws no title; titles only name saved Plots (specs/06 CS-9).
 **Gap.** `minGapFraction` is a workflow-owned semantic parameter shown in the shared Cartesian
 XY Plot section. DualAxis has no Gap.
 
-**Temperature styling and Plot Standard primitives.** `PlotColorPalette` provides the 6-stop
+**Temperature styling and Plot Standard primitives.** Visual rules live in [specs/05 § Combined figures](../../../../specs/05_PLOT_RULES.md#combined-figures); this paragraph lists only the Swift primitives. `PlotColorPalette` provides the 6-stop
 blue-to-red linear gradient (`#1E3A8A` → `#B91C1C`) for temperature-varying curves. When
 `WorkbenchRenderPipeline` detects a temperature-varying chart without explicit per-series
 color overrides, it assigns `WorkbenchPlotSeries.colorHex` ascending by temperature and enables

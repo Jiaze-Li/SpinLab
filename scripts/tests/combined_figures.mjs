@@ -526,6 +526,36 @@ const tests = {
     assert.ok(fig.svg.includes('data-device="60deg" data-repeat="0"'));
     assert.ok(fig.svg.includes('fill="#000000"'));
   },
+  "harmonicsByAngle supports interactiveAngles, returnPoints, and Signal (V) fallback"() {
+    const entries = [
+      { id: "v0", device: "0deg", repeat: 1, harmonic: 1, component: "x", currentMA: null, centre: 0.001 },
+      { id: "v30", device: "30deg", repeat: 1, harmonic: 1, component: "x", currentMA: null, centre: 0 },
+    ];
+    const curves = {
+      v0: { x: [-0.5, 0.5], y: [0.001, 0.003] },
+      v30: { x: [-0.5, 0.5], y: [-0.001, 0.001] },
+    };
+    const fig = F.harmonicsByAngle(entries, curves, {
+      harmonics: [1],
+      allDevices: ["0deg", "30deg"],
+      panelWidth: 360,
+      height: 260,
+      interactiveAngles: true,
+      returnPoints: true,
+    });
+    assert.equal(fig.baseUnit, "V");
+    assert.equal(fig.unit, "mV");
+    assert.ok(fig.svg.includes("Signal (mV)"));
+    assert.ok(fig.svg.includes('class="ov-line"'));
+    assert.ok(fig.svg.includes('class="ov-hit"'));
+    assert.ok(fig.svg.includes('data-angle="0"'));
+    assert.ok(fig.svg.includes('data-angle="30"'));
+    assert.equal(fig.points.length, 4);
+    const p0 = fig.points.find((p) => p.angle === 0 && p.field === 0.5);
+    assert.ok(p0);
+    assert.ok(Math.abs(p0.signal - 0.002) < 1e-9);
+    assert.ok(Number.isFinite(p0.x) && Number.isFinite(p0.y));
+  },
 };
 
 let passed = 0;
