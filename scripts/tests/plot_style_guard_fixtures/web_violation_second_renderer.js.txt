@@ -1,0 +1,4 @@
+// Violation: custom scientific plot SVG outside combined-figures.js.
+function customGraph(points) {
+  return `<svg role="img" aria-label="Loop"><polyline points="${points}"/></svg>`;
+}
