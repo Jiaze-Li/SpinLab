@@ -23,7 +23,8 @@ struct AnalysisLibraryTable {
         var value: Double?
         /// Why there is no value.
         var absence = ""
-        /// As the group has them that was measured alike: a few millikelvin do not make two temperatures.
+        /// As the group has them that was measured alike: a few millikelvin do not make two temperatures, and one excitation is the same
+        /// number at every temperature of the Sample.
         var temperatureK: Double, currentRmsA: Double, frequencyHz: Double?
         /// For an analysis of whole sweeps only.
         var reading: Reading?
@@ -54,17 +55,27 @@ struct AnalysisLibraryTable {
     /// The rows one Sample has, with a value or the reason why not.
     static func rows(_ sweeps: [Sweep], method: String) -> [Row] {
         let datasets = Dictionary(grouping: sweeps, by: \.datasetID).sorted { $0.key < $1.key }.compactMap { _, all in all.min { $0.harmonic < $1.harmonic }.map { (first: $0, all: all) } }
-        let alike = ThreeOmegaSampleComparison.clusterByCondition(datasets, settings: .init()) {
-            .init(temperatureK: $0.first.temperatureK, currentA: abs($0.first.currentRmsA), frequencyHz: $0.first.frequencyHz, tieBreaker: $0.first.datasetID)
+        let limits = ThreeOmegaSampleComparison.Settings()
+        let temperatures = ThreeOmegaSampleComparison.clusterByCondition(datasets, settings: limits) {
+            .init(temperatureK: $0.first.temperatureK, currentA: 0, frequencyHz: nil, tieBreaker: $0.first.datasetID)
         }
-        func mean(_ values: [Double]) -> Double { rounded(values.reduce(0, +) / Double(max(values.count, 1))) }
-        return alike.flatMap { group in
-            let temperature = mean(group.map(\.first.temperatureK)), current = mean(group.map { abs($0.first.currentRmsA) }), frequencies = group.compactMap(\.first.frequencyHz)
-            return group.flatMap { first, all in
-                Set(all.map(\.harmonic)).union([1]).sorted().map { harmonic in
-                    let (value, absence) = self.value(harmonic, method, in: all)
-                    return Row(sweep: all.first { $0.harmonic == harmonic } ?? first, harmonic: harmonic, value: value, absence: absence,
-                               temperatureK: temperature, currentRmsA: current, frequencyHz: frequencies.isEmpty ? nil : mean(frequencies))
+        // Current and frequency over all temperatures at once, so that a device measured alike keeps one curve. They go by the lowest of
+        // their group and not by the mean, which every further measurement would move.
+        let excitations = ThreeOmegaSampleComparison.clusterByCondition(datasets, settings: limits) {
+            .init(temperatureK: 0, currentA: abs($0.first.currentRmsA), frequencyHz: $0.first.frequencyHz, tieBreaker: $0.first.datasetID)
+        }.map { group in
+            (datasets: Set(group.map(\.first.datasetID)), currentRmsA: rounded(group.map { abs($0.first.currentRmsA) }.min() ?? 0), frequencyHz: group.compactMap(\.first.frequencyHz).min().map { rounded($0) })
+        }
+        return temperatures.flatMap { temperature in
+            excitations.flatMap { excitation -> [Row] in
+                let group = temperature.filter { excitation.datasets.contains($0.first.datasetID) }
+                let mean = rounded(group.map(\.first.temperatureK).reduce(0, +) / Double(max(group.count, 1)))
+                return group.flatMap { first, all in
+                    Set(all.map(\.harmonic)).union([1]).sorted().map { harmonic in
+                        let (value, absence) = self.value(harmonic, method, in: all)
+                        return Row(sweep: all.first { $0.harmonic == harmonic } ?? first, harmonic: harmonic, value: value, absence: absence,
+                                   temperatureK: mean, currentRmsA: excitation.currentRmsA, frequencyHz: excitation.frequencyHz)
+                    }
                 }
             }
         }
