@@ -94,8 +94,7 @@ extension LibraryAssetService {
         let mtime: String?
         do {
             bytes = try Data(contentsOf: request.sourceFileURL)
-            mtime = (try? fileManager.attributesOfItem(atPath: request.sourceFileURL.path)[.modificationDate] as? Date)
-                .map { ISO8601DateFormatter().string(from: $0) }
+            mtime = LibraryAssetIOHelpers.readSourceModificationTime(at: request.sourceFileURL, fileManager: fileManager)
         } catch {
             throw LibraryAssetError.invalidPayload("the original file cannot be read: \(error.localizedDescription)")
         }
@@ -502,7 +501,7 @@ extension LibraryAssetService {
         }
         let url = try storageURL(rootURL: rootURL, relativePath: source.storageRelPath + "/payload.bin")
         guard fileManager.fileExists(atPath: url.path) else { throw LibraryAssetError.sourceUnavailable("the stored copy is missing") }
-        guard let data = try? Data(contentsOf: url) else { throw LibraryAssetError.sourceUnavailable("the stored copy is unreadable") }
+        let data = try LibraryAssetIOHelpers.readVerifiedSourceData(at: url)
         guard data.count == entry.size, AssetHashing.sha256Hex(data) == entry.sha256 else {
             throw LibraryAssetError.sourceUnavailable("the stored copy failed size/hash verification")
         }

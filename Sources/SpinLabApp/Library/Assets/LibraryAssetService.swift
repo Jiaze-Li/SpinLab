@@ -116,9 +116,7 @@ final class LibraryAssetService: @unchecked Sendable {
     func verifyFiles(_ entries: [AssetFileEntry], relativeDirectory relDir: String, rootURL: URL) throws {
         for entry in entries {
             let url = try storageURL(rootURL: rootURL, relativePath: relDir + "/" + entry.name)
-            guard let data = try? Data(contentsOf: url) else {
-                throw LibraryAssetError.datasetCorrupt("file '\(entry.name)' is missing or unreadable")
-            }
+            let data = try LibraryAssetIOHelpers.readAssetData(at: url, name: entry.name)
             guard data.count == entry.size, AssetHashing.sha256Hex(data) == entry.sha256 else {
                 throw LibraryAssetError.datasetCorrupt("file '\(entry.name)' failed size/hash verification")
             }
@@ -147,18 +145,12 @@ final class LibraryAssetService: @unchecked Sendable {
                 }
             }
         }
-        if removeWriterTemps, let entries = try? fileManager.contentsOfDirectory(atPath: dirURL.path) {
-            for entry in entries where entry.hasPrefix(".spinlab-tmp-") {
-                try? fileManager.removeItem(at: dirURL.appending(path: entry, directoryHint: .notDirectory))
-            }
+        if removeWriterTemps {
+            LibraryAssetIOHelpers.removeWriterTemps(in: dirURL, fileManager: fileManager)
         }
         for candidate in emptyDirectoryCandidates {
             let url = try storageURL(rootURL: rootURL, relativePath: candidate)
-            guard fileManager.fileExists(atPath: url.path) else { continue }
-            let remaining = ((try? fileManager.contentsOfDirectory(atPath: url.path)) ?? ["?"]).filter { $0 != ".DS_Store" }
-            if remaining.isEmpty {
-                try? fileManager.removeItem(at: url)
-            } else {
+            if !LibraryAssetIOHelpers.removeEmptyAssetDirectory(at: url, fileManager: fileManager) {
                 report.unknownResidue.append(candidate)
             }
         }
@@ -257,7 +249,7 @@ final class LibraryAssetService: @unchecked Sendable {
             [
                 .text(id), .text(kind), .text(format), .text(status), .text(relPath), .int(Int64(revision)),
                 .optionalText(sha256), .optionalInt(byteSize), .optionalText(originalFilename),
-                .optionalText(liveState), .text(AssetFileEntry.encodeList(files)), .text(now), .text(now)
+                .optionalText(liveState), .text(try AssetFileEntry.encodeList(files)), .text(now), .text(now)
             ]
         )
     }
@@ -315,7 +307,8 @@ final class LibraryAssetService: @unchecked Sendable {
               fileManager.fileExists(atPath: url.path) else {
             return .missing
         }
-        guard let data = try? Data(contentsOf: url) else { return .corrupt("source payload is unreadable") }
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch { return .corrupt("source payload is unreadable: \(error.localizedDescription)") }
         guard data.count == payloadEntry.size, AssetHashing.sha256Hex(data) == payloadEntry.sha256 else {
             return .corrupt("source payload failed size/hash verification")
         }

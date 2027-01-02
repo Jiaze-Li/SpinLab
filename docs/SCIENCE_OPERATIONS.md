@@ -58,7 +58,7 @@ This page says how to work. The science and the data rules live in their own doc
 
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
-| Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics draft`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `raw-plots mr-stack`, `growths check`, `new-samples check`, `relay status` | nothing | no |
+| Read data | `preview`, `samples`, `archive-folders list`, `topics plan`, `topics list`, `topics show`, `topics draft`, `topics publish-scope show`, `raw-plots list`, `raw-plots table`, `raw-plots mr-stack`, `library query`, `library export-table`, `library raw-file`, `growths check`, `new-samples check`, `relay status` | nothing | no |
 | Screening | `analyze screen`, `topics screen` | the run (`result.json`, a page and the figures of the matches) and, for a task, the list of rounds in SpinLab's own data folder, never the Library | no |
 | Screening result of a task | `topics submit --approve` | one immutable update under `records/research/` of the Library, written by SpinLab from the result it showed last | as for a research draft |
 | Analysis tools | `tool` (every analysis of `tool list`) | the result under its id (`tool-results/` of SpinLab's own data folder), and a new `--out` file; with `--sample` or `--topic` it reads the Library, never writes it | no |
@@ -82,6 +82,8 @@ Adopting a finding (a Sample Result, a Note, a confirmed value) is done by the r
 ## Numbers Come From SpinLab
 
 Fits, background removal, HFE, window averages and α/β come from SpinLab's computation. Do not reimplement them in a script or by hand on the raw file.
+
+**Free exploration boundary (#1012).** SpinLab's analysis tools and screening engine remain the default for every task they cover. Only when the researcher explicitly asks for free exploration may an agent compute independently on exported copies (from `library export-table` or `library raw-file`), and every such result must be clearly labeled as AI-computed. Numbers stored in the official Library or published to a topic page must still be computed by SpinLab.
 
 Use the read-only `analyze` entry ([Agent command line](architecture/inbox/AGENT_CLI.md#read-only-3ω-analysis-spinlabinbox-agentanalyzev1)) on a V2 Library:
 

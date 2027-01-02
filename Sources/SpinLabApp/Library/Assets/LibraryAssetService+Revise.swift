@@ -61,7 +61,7 @@ extension LibraryAssetService {
             """,
             [
                 .int(Int64(payload.nextRevision)), .text(payload.targetRelPath), .text(AssetHashing.digest(of: payload.files)),
-                .int(byteSize), .text(AssetFileEntry.encodeList(payload.files)), .text(now), .text(datasetID)
+                .int(byteSize), .text(try AssetFileEntry.encodeList(payload.files)), .text(now), .text(datasetID)
             ]
         )
         let stale = try db.query(

@@ -75,6 +75,7 @@ enum InboxAgentCommandLine {
     static func run(command: String, arguments: [String], environment: Environment = Environment()) throws -> (output: String?, exitCode: Int32) {
         if command == "archive-folders" { return try archiveFolders(arguments: arguments, environment: environment) }
         if command == "analyze" { return try analyze(arguments: arguments, environment: environment) }
+        if command == "library" { return try LibraryReadCommand.run(arguments: arguments, environment: environment) }
         if command == "relay" { return try MeasurementRelayCommand.run(arguments: arguments, environment: environment) }
         if command == "raw-plots" { return try RawPlotCommand.run(arguments: arguments, environment: environment) }
         if command == "topics" { return try topics(arguments: arguments, environment: environment) }
@@ -82,7 +83,7 @@ enum InboxAgentCommandLine {
         if command == "new-samples" { return try newSamples(arguments: arguments, environment: environment) }
         if command == "tool" { return try AnalysisToolCommand.run(arguments: arguments, environment: environment) }
         guard let usage = usages[command] else {
-            throw AppError.validation("Use --inbox-agent preview, apply, plot, raw-plots, relay, analyze, tool, topics, growths, new-samples, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, plot, raw-plots, relay, library, analyze, tool, topics, growths, new-samples, samples or archive-folders")
         }
         let words = try StrictArguments.parse(
             arguments, after: commandIndex(arguments), values: usage.values, usage: usage.line

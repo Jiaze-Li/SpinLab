@@ -102,8 +102,7 @@ extension LibraryStore {
                 // The root itself may be a link (external drive, cloud folder); only links below it
                 // count here. An escaping resolved path is still caught by the check after this one.
                 if current.path != rootURL.path,
-                   let attrs = try? fileManager.attributesOfItem(atPath: current.path),
-                   attrs[.type] as? FileAttributeType == .typeSymbolicLink {
+                   isSymbolicLinkReportingErrors(at: current, fileManager: fileManager, logger: logger) {
                     return true
                 }
                 let resolvedCurrent = current.resolvingSymlinksInPath().standardizedFileURL.path

@@ -81,7 +81,14 @@ extension NativeSampleCreationService {
         let batchDirectory = libraryStore.v2BatchDirectoryURL(rootURL, batchID: canonicalBatchID)
         let batchExistedBefore = fileManager.fileExists(atPath: batchDirectory.path)
         let indexURL = libraryStore.indexFileURL(rootURL)
-        let originalIndexData = try? Data(contentsOf: indexURL)
+        let originalIndexData: Data?
+        do {
+            originalIndexData = try Data(contentsOf: indexURL)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            originalIndexData = nil
+        } catch {
+            return .failure(.unreadableLibrary("Could not read library index before sample creation: \(error.localizedDescription)"))
+        }
         let preexisting = Set(completeIndex.samples.compactMap { sample in uids.first { $0 == sample.id || $0 == sample.sampleUID } })
 
         var created: [String] = []
@@ -113,7 +120,7 @@ extension NativeSampleCreationService {
             if let originalIndexData {
                 do { try AtomicFileWriter.writeInExistingDirectory(originalIndexData, to: indexURL) } catch { failures.append("Could not restore the index: \(error.localizedDescription)") }
             } else if fileManager.fileExists(atPath: indexURL.path) {
-                try? fileManager.removeItem(at: indexURL)
+                do { try fileManager.removeItem(at: indexURL) } catch { failures.append("Could not remove created index: \(error.localizedDescription)") }
             }
             libraryStore.invalidateNodeCache(at: libraryStore.indexDirectoryURL(rootURL))
             return failures

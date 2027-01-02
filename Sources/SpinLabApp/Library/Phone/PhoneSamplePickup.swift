@@ -49,7 +49,14 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
         process.standardInput = FileHandle.nullDevice
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }
-        do { try process.run() } catch { return nil }
+        do {
+            try process.run()
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to launch security tool for keychain lookup", metadata: [
+                "account": account, "error": error.localizedDescription
+            ])
+            return nil
+        }
         if finished.wait(timeout: .now() + toolTimeoutSeconds) == .timedOut {
             process.terminate()
             return nil

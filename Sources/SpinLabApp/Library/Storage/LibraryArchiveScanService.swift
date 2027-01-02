@@ -17,7 +17,9 @@ final class LibraryArchiveScanService {
         do {
             try fileManager.createDirectory(at: self.rootURL, withIntermediateDirectories: true)
         } catch {
-            fputs("[LibraryArchiveScanService] Failed to create storage directories: \(error.localizedDescription)\n", stderr)
+            AppLogger.shared.warning(.library, "Failed to create archive scan storage directories", metadata: [
+                "path": self.rootURL.path, "error": error.localizedDescription
+            ])
         }
     }
 
@@ -30,11 +32,19 @@ final class LibraryArchiveScanService {
     }
 
     func clearManagedMeasurementCopies() {
-        guard let urls = try? fileManager.contentsOfDirectory(
-            at: measurementsDirectoryURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else {
+        let urls: [URL]
+        do {
+            urls = try fileManager.contentsOfDirectory(
+                at: measurementsDirectoryURL,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            )
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            return
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to list managed measurement copies", metadata: [
+                "path": measurementsDirectoryURL.path, "error": error.localizedDescription
+            ])
             return
         }
 
@@ -42,7 +52,9 @@ final class LibraryArchiveScanService {
             do {
                 try fileManager.removeItem(at: url)
             } catch {
-                fputs("[LibraryArchiveScanService] Failed to remove managed copy at \(url.lastPathComponent): \(error.localizedDescription)\n", stderr)
+                AppLogger.shared.warning(.library, "Failed to remove managed measurement copy", metadata: [
+                    "file": url.lastPathComponent, "error": error.localizedDescription
+                ])
             }
         }
     }
