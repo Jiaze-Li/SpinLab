@@ -70,7 +70,9 @@ struct AnalysisLibraryTable {
         }
     }
 
-    /// The readings of the sweep this row stands for, each as a row; none where that harmonic was not recorded.
+    /// The readings of the sweep this row stands for, each as a row; none where that harmonic was not recorded, which the answer then says.
+    /// `point` is the row of the file, the same for every harmonic. So a reading that is missing in one harmonic leaves the others whole, and an
+    /// analysis that needs two harmonics pairs them by their point.
     static func readings(_ row: Row, rootURL: URL, assets: LibraryAssetService) throws -> [Row] {
         let resolved = try assets.resolveMeasurementInput(datasetID: row.sweep.datasetID, expectedSampleUID: row.sweep.sampleUID, rootURL: rootURL)
         let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: row.sweep.harmonic), signals = reading.signals

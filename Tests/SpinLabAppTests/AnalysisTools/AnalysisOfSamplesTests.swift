@@ -101,6 +101,8 @@ struct AnalysisOfSamplesTests {
         #expect(readings(good, "1.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.map { ($0, T.loop($0, 8e-3, -4e-3)) }))
         #expect(readings(good, "3.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.map { ($0, T.loop($0, 6e-6, -2e-6)) }))
         #expect(readings(bad, "3.0") == Dictionary(uniqueKeysWithValues: T.fields.indices.filter { $0 != 5 }.map { ($0, 3e-3) }))
+        // A missing reading of one harmonic takes nothing from the other: point 5 of 1ω stays, and the analysis pairs the two by their point.
+        #expect(Set(readings(bad, "1.0").keys) == Set(T.fields.indices))
 
         let stored = try lab.world.update(try lab.save([result.id])).toolResults?.first
         #expect(stored?.quantity == "V(H)" && stored?.summary == result.summary && Set(stored?.datasets?.map(\.id) ?? []) == [good, bad, alone])

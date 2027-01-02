@@ -102,7 +102,7 @@ struct AnalysisOfSamples {
             guard !usable.isEmpty else { continue }
             let outcome = try analysis.run(AnalysisLibraryTable.table(usable, for: analysis))
             for refused in outcome.refused {
-                                // A Dataset gives one row for each harmonic, so the two name a row. Every table has both columns (`AnalysisLibraryTable.table`).
+                // A Dataset gives one row for each harmonic, so the two name a row. Every table has both columns (`AnalysisLibraryTable.table`).
                 let refusedRows = Set(zip(refused.table.rows(of: AnalysisTable.source), refused.table.rows(of: "harmonic")).map { "\($0) \($1)" })
                 for row in rows where refusedRows.contains("\(row.sweep.datasetID) \(Double(row.harmonic))") {
                     leave(row, refused.reason + (refused.conditions.isEmpty ? "" : " (\(refused.conditions.joined(separator: ", ")))"))
