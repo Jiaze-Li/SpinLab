@@ -229,6 +229,10 @@ struct ScreeningReferenceTests {
     private func compare(_ now: String, with name: String) throws {
         let then = String(decoding: (try? Self.reference(name)) ?? Data(), as: UTF8.self)
         guard now != then else { return }
+        let packed = (try (Data(now.utf8) as NSData).compressed(using: .zlib) as Data).base64EncodedString()
+        var rest = Substring(packed), part = 0
+        while !rest.isEmpty { print("\n[test-record] \(name) \(part) \(rest.prefix(3000))"); rest = rest.dropFirst(3000); part += 1 }
+        print("")
         let file = FileManager.default.temporaryDirectory.appending(path: name)
         try Data(now.utf8).write(to: file)
         let (old, new) = (then.components(separatedBy: "\n"), now.components(separatedBy: "\n"))
@@ -255,6 +259,17 @@ struct ScreeningReferenceTests {
             }
         }
         try compare(lines.joined(separator: "\n") + "\n", with: "questions.txt")
+    }
+
+    @Test("big")
+    func big() throws {
+        for seed: UInt64 in 1...8 {
+            let samples = Self.mixed(1000, seed: seed)
+            for question in Self.questions {
+                print("\n[test-record] BIG \(seed) \(question) \(SHA256.hash(data: Data(try Self.answers(question, samples).text.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined())")
+            }
+        }
+        print("")
     }
 
     @Test("The conditions, their settings and every refusal read as before")
