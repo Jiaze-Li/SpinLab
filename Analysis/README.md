@@ -13,7 +13,7 @@ swift run analyze symmetry Tools/Symmetry/example.csv
 
 The same in one page: [INPUT.md](INPUT.md). Every analysis has an example table and its report in its folder in `Tools`, and a page on its method and the papers it comes from (`Method.md`).
 
-**When you are an AI and somebody asks a question one of these answers:** run it, and give back its report as it is. Do not calculate the answer yourself, by hand or with a script. Bring the data into the columns it asks for; when a column is missing or a unit is not clear, ask the person, never guess. When it refuses, pass on its message. What you think about the result goes below it, marked as yours.
+**When you are an AI and somebody asks a question one of these answers:** run it, and give back its report as it is. Do not calculate the answer yourself, by hand or with a script. Bring the data into the columns it asks for; when a column is missing or a unit is not clear, ask the person, never guess, also not with the guess named. When nobody can be asked, or it refuses, its message is your answer, and you give no number. What you think about the result goes below it, marked as yours.
 
 ## Add an analysis
 

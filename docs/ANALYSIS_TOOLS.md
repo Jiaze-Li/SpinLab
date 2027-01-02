@@ -51,3 +51,5 @@ It is the one calculation that is not in `Analysis/` yet ([#1175](https://github
 An analysis is a folder in `Analysis/Tools/`, made by `python3 Analysis/analysis.py new <Name>`; [Analysis/README.md](../Analysis/README.md) says what goes in. `Analysis/` is a package of its own that knows nothing of SpinLab: the compiler keeps SpinLab and every other analysis out of a calculation, and `Analysis/analysis.py` checks the rest in every pull request and runs each analysis without SpinLab and without the others.
 
 Nothing in SpinLab changes for it: `AnalysisToolCommand` runs every analysis, `AnalysisOfSamples` and `AnalysisToolPublication` keep and publish its results, and the topic page shows them, all from what the analysis says about itself. Only when it needs something the Library table does not have yet, `AnalysisLibraryTable` gets that column.
+
+`Workbench/AnalysisTools/` in SpinLab takes no new file, and the comparison there may only shrink (`closed_folders` in `scripts/architecture_rules.json`).

@@ -183,5 +183,20 @@
   "forbidden_dir_names": ["Utils", "Utilities", "Helpers", "Misc", "UseCases", "Features", "Repositories", "Persistence"],
   "modules": ["SpinLabCore", "SpinLabDomain"],
   "required_check": "Architecture",
+  "closed_folders": [{
+    "folder": "Sources/SpinLabApp/Workbench/AnalysisTools/",
+    "instead": "An analysis of data is no part of the app: `python3 Analysis/analysis.py new <Name>` makes it a folder in Analysis/, and SpinLab then runs, publishes and shows it without any change here (Analysis/README.md).",
+    "files": {
+      "Compare/CompareInput.swift": 200,
+      "Compare/CompareReport.swift": 369,
+      "Compare/CompareTool.swift": 30,
+      "Results/AnalysisLibraryTable.swift": null,
+      "Results/AnalysisOfSamples.swift": null,
+      "Results/AnalysisToolPublication.swift": null,
+      "Results/AnalysisToolResults.swift": null,
+      "Results/CompareCheck.swift": 183,
+      "Results/CompareOfSamples.swift": 608
+    }
+  }],
   "exceptions": []
 }
