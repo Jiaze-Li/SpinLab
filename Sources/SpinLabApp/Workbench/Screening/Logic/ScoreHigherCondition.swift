@@ -118,7 +118,7 @@ struct ScoreHigherCondition: ScreeningCondition {
         finding.loops = loops
         finding.verdict = best.score.score >= threshold ? .yes : .no
         var reason = String(
-            format: "score %.1f/100 (%dω differs %.0f%% HFE / %.0f%% WA, %.1fσ, 1ω %.0f%%, SNR %.1f%s)",
+            format: "score %.1f/100 (%dω differs %.0f%% HFE / %.0f%% WA, %.1fσ, 1ω %.0f%%, SNR %.1f%@)",
             best.score.score,
             best.metrics.harmonic,
             best.metrics.deltaHFE * 100,

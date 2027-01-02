@@ -65,6 +65,8 @@ enum InboxAgentCommandLine {
         var afterSaveBeforeSyncHook: (() throws -> Void)? = nil
         /// Where screening runs are kept (nil: SpinLab's own data folder).
         var screeningFolder: URL? = nil
+        /// Where a long command says how far it is (`AgentProgress`).
+        var progress: @Sendable (String) -> Void = AgentProgress.toStandardError
     }
 
     /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
@@ -240,8 +242,10 @@ enum InboxAgentCommandLine {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
         if action == "recompute" { return try analyzeRecompute(arguments: arguments, environment: environment) }
-        if action == "screen" { return try analyzeScreen(arguments: arguments, environment: environment) }
-        let usage = "--inbox-agent analyze list | options | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], each with [--library <folder>] [--out <file>]; "
+        if action == "screen" { return try AnalyzeScreenCommand.run(arguments: arguments, environment: environment) }
+        if action == "list" { return try AnalyzeListCommand.run(arguments: arguments, environment: environment) }
+        let usage = "\(AnalyzeListCommand.usage); "
+            + "or analyze options | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], each with [--library <folder>] [--out <file>]; "
             + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] [--library <folder>]; "
             + "or analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv> [--only hfe,wa,hc] [--library <folder>]; "
             + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]; "
@@ -249,7 +253,7 @@ enum InboxAgentCommandLine {
         guard ["list", "options", "run", "figures", "extract", "screen"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
         }
-        let selecting: Set<String> = action == "list" ? [] : ["--dataset", "--source", "--sample"]
+        let selecting: Set<String> = ["--dataset", "--source", "--sample"]
         let words = try StrictArguments.parse(
             arguments, after: index, values: selecting.union(["--library", "--out"]).union(action == "figures" ? ["--views", "--with", "--offset"] : action == "extract" ? ["--only"] : []), usage: usage
         )
@@ -257,7 +261,7 @@ enum InboxAgentCommandLine {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
-        guard action == "list" || !selection.isEmpty else {
+        guard !selection.isEmpty else {
             throw AppError.validation("analyze \(action) needs --dataset, --source or --sample; nothing is chosen for you. Usage: \(usage)")
         }
         let (libraryRoot, output) = try libraryAndOutput(of: "analyze", words: words, environment: environment)
@@ -287,9 +291,7 @@ enum InboxAgentCommandLine {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data: Data
         var exitCode: Int32 = 0
-        if action == "list" {
-            data = try encoder.encode(ThreeOmegaReadOnlyAnalysis.list(rootURL: libraryRoot, service: service))
-        } else if action == "options" {
+        if action == "options" {
             let report = try DatasetAnalysisOptionsRun.run(
                 datasetIDs: selection.datasetIDs, sourceIDs: selection.sourceIDs, sampleUIDs: selection.sampleUIDs, rootURL: libraryRoot, service: service
             )
