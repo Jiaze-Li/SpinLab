@@ -123,6 +123,44 @@ extension WorkbenchWorkspaceProviding {
     var saveMessage: String? { nil }
 }
 
+@MainActor
+protocol IngestionResultBackedWorkspace: WorkbenchWorkspaceProviding {
+    associatedtype IngestionResult: DeviceScopedIngestionResult
+    var ingestionResult: IngestionResult? { get set }
+}
+
+extension IngestionResultBackedWorkspace {
+    var hasAnalysisResult: Bool { ingestionResult != nil }
+
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: ingestionResult?.device)
+    }
+}
+
+@MainActor
+protocol StandardIngestionPlotClearing: IngestionResultBackedWorkspace, AnalysisTaskCancelling, WorkbenchTabRenderedPlotStore {
+    var saveMessage: String? { get set }
+    var _titleTokens: [String: String] { get set }
+    var cachedSampleKeys: [String] { get set }
+    var cachedInputFiles: [String] { get set }
+}
+
+extension StandardIngestionPlotClearing {
+    func clearPlot() {
+        cancelInflightWork()
+        ingestionResult = nil
+        currentRunTrace = nil
+        analysisMessage = nil
+        saveMessage = nil
+        _titleTokens = [:]
+        warningLog.clear()
+        activePackID = nil
+        cachedSampleKeys = []
+        cachedInputFiles = []
+        tabs.clearAll()
+    }
+}
+
 // MARK: - WorkbenchWarningEntry
 
 /// Universal warning entry for all workflow analysis pipelines.

@@ -1,8 +1,1 @@
-{
-  "func autoPackLabel()": 2,
-  "func cancelInflightWork()": 2,
-  "func clearPlot()": 1,
-  "func togglePointLabelVisibility(sampleID: String, pointIndex: Int)": 1,
-  "var hasAnalysisResult: Bool": 2,
-  "var packSupported: Bool": 2
-}
+{}

@@ -89,7 +89,7 @@ GRANDFATHERED_KEY = "scripts/check_docs.py GRANDFATHERED"
 BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/architecture_baseline.json": None,
     "scripts/architecture_layer_baseline.json": 371,
-    "scripts/duplicate_implementations_baseline.json": 360,
+    "scripts/duplicate_implementations_baseline.json": None,
     "scripts/file_size_baseline.json": 353,
     "scripts/library_failures_reported_baseline.json": 375,
     "scripts/rules_failures_reported_baseline.json": None,

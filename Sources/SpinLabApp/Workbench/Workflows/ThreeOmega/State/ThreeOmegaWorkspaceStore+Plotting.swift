@@ -129,11 +129,6 @@ extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
         tabs.legendAnchor = ""
         rerenderForStyleChange()
     }
-
-    func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
-        tabs.togglePointLabelVisibility(sampleID: sampleID, pointIndex: pointIndex)
-        rerenderForStyleChange()
-    }
 }
 
 @MainActor

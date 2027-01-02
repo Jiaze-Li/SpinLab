@@ -126,3 +126,10 @@ extension XYCurvesFormalPlotHost {
         }
     }
 }
+
+/// A standard-dataset run captured for formal Plot saving cannot be stored as a V1 Analysis Pack.
+/// 3ω overrides this with `!hasStandardSweeps` because mixed/scaling runs can carry standard sweeps
+/// without an active `analysisCapture`.
+extension AnalysisPackProviding where Self: XYCurvesFormalPlotHost {
+    var packSupported: Bool { analysisCapture == nil }
+}

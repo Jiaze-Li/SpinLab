@@ -20,7 +20,7 @@ final class IVWorkspaceStore {
     // MARK: - Analysis output
 
     var ingestionResult: IVIngestionResult?
-    private(set) var isAnalyzing: Bool = false
+    var isAnalyzing: Bool = false
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
@@ -99,8 +99,8 @@ final class IVWorkspaceStore {
 
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
     @ObservationIgnored var cachedInputFiles: [String] = []
-    @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
-    @ObservationIgnored private var _titleTokens: [String: String] = [:]
+    @ObservationIgnored var cachedSampleKeys: [String] = []
+    @ObservationIgnored var _titleTokens: [String: String] = [:]
 
     // MARK: - Library root
 
@@ -122,7 +122,7 @@ final class IVWorkspaceStore {
 
     // MARK: - Private
 
-    @ObservationIgnored private var analysisTask: Task<Void, Never>?
+    @ObservationIgnored var analysisTask: Task<Void, Never>?
     @ObservationIgnored private var _renderRevision: UInt64 = 0
 
     deinit {
@@ -150,22 +150,6 @@ final class IVWorkspaceStore {
                 _clearAxisLabelOverridesForViewSwitch()
             }
         }
-    }
-
-    func clearPlot() {
-        analysisTask?.cancel()
-        analysisTask = nil
-        ingestionResult = nil
-        currentRunTrace = nil
-        isAnalyzing = false
-        analysisMessage = nil
-        saveMessage = nil
-        _titleTokens = [:]
-        warningLog.clear()
-        activePackID = nil
-        cachedSampleKeys = []
-        cachedInputFiles = []
-        tabs.clearAll()
     }
 
     // MARK: - Computation settings
@@ -339,10 +323,6 @@ final class IVWorkspaceStore {
         IVPackResult(ingestionResult: ingestionResult!)
     }
 
-    func autoPackLabel() -> String {
-        cachedSearchPackLabel(device: ingestionResult?.device)
-    }
-
     private func _migrateXAxisLabelOverrides(from sourceBasis: IVCurrentBasis, to targetBasis: IVCurrentBasis) {
         let sourceLabels = sourceBasis.autoAxisLabels
         let targetLabel = targetBasis.axisLabel
@@ -378,16 +358,9 @@ extension IVWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 // MARK: - AnalysisPackProviding
 
-extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
+extension IVWorkspaceStore: AnalysisPackProviding, StandardIngestionPlotClearing, PackRestoreFailureReporting {
     typealias PackConfig = IVPackConfig
     typealias PackResult = IVPackResult
-
-    var hasAnalysisResult: Bool { ingestionResult != nil }
-
-    func cancelInflightWork() {
-        analysisTask?.cancel(); analysisTask = nil
-        isAnalyzing = false
-    }
 
     func restoreFromPack(config: IVPackConfig, result: IVPackResult,
                          pack: AnalysisPack,

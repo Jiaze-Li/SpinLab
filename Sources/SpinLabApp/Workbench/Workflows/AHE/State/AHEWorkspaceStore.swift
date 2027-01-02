@@ -400,8 +400,6 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
     typealias PackConfig = AHEPackConfig
     typealias PackResult = AHEPackResult
 
-    /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold paths/series, not Library identity).
-    var packSupported: Bool { analysisCapture == nil }
     var cachedSampleKeys: [String] { lastRenderedSampleKeys }
     var hasAnalysisResult: Bool { tabs.activeImageData != nil }
 

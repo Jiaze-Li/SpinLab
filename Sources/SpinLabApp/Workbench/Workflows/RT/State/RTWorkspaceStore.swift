@@ -21,7 +21,7 @@ final class RTWorkspaceStore {
 
     /// Parsed RT results from the last analysis run. One entry per selected hit.
     var rtResults: [RTAnalysisResult] = []
-    private(set) var isAnalyzing: Bool = false
+    var isAnalyzing: Bool = false
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
@@ -93,7 +93,7 @@ final class RTWorkspaceStore {
 
     // MARK: - Private
 
-    @ObservationIgnored private var analysisTask: Task<Void, Never>?
+    @ObservationIgnored var analysisTask: Task<Void, Never>?
     @ObservationIgnored private var _renderRevision: UInt64 = 0
 
     deinit {
@@ -226,27 +226,15 @@ final class RTWorkspaceStore {
 // MARK: - WorkbenchCartesianXYPlottingStore
 
 extension RTWorkspaceStore: WorkbenchCartesianXYPlottingStore {
-
-    func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
-        tabs.togglePointLabelVisibility(sampleID: sampleID, pointIndex: pointIndex)
-        rerenderForStyleChange()
-    }
 }
 
 // MARK: - AnalysisPackProviding
 
-extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
+extension RTWorkspaceStore: AnalysisPackProviding, AnalysisTaskCancelling, PackRestoreFailureReporting {
     typealias PackConfig = RTPackConfig
     typealias PackResult = RTPackResult
 
-    /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold series, not Library identity).
-    var packSupported: Bool { analysisCapture == nil }
     var hasAnalysisResult: Bool { !rtResults.isEmpty }
-
-    func cancelInflightWork() {
-        analysisTask?.cancel(); analysisTask = nil
-        isAnalyzing = false
-    }
 
     func restoreFromPack(config: RTPackConfig, result: RTPackResult,
                          pack: AnalysisPack,

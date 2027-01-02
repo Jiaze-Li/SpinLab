@@ -37,7 +37,7 @@ struct XYRotationAngleSweep: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// Aggregated result from ingesting multiple XY Rotation files.
-struct XYRotationIngestionResult: Codable, Hashable, Sendable {
+struct XYRotationIngestionResult: Codable, Hashable, Sendable, DeviceScopedIngestionResult {
     var sweeps: [XYRotationAngleSweep] = []
     var device: String = ""
     var warnings: [String] = []

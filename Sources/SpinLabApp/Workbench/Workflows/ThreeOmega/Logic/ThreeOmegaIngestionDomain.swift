@@ -99,7 +99,7 @@ struct ThreeOmegaRTResult: Codable, Hashable, Sendable, Identifiable {
 
 // MARK: - Top-level ingestion result
 
-struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
+struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable, DeviceScopedIngestionResult {
     /// Explicit storage-unit marker for this result's magnetic-field values
     /// (`ThreeOmegaFieldSweepResult.hField`/`.hc1omega`/`.hc3omega`).
     ///
