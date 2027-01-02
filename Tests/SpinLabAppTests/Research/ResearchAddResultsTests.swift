@@ -70,7 +70,8 @@ struct ResearchAddResultsTests {
         next.toolResults = [report.id]
         next.synthesis = all.updates.last?.synthesis ?? .init()
         next.synthesis.uncertain.append(.init(updateID: nil, claimID: "c1"))
-        #expect(try lab.world.save(next).state == "saved")
+        let judged = try lab.world.save(next, filling: ThreeOmegaResearchEvidence.Filling(toolResultsFolder: lab.tools.folder))
+        #expect(judged.state == "saved", "\(judged.problems)")
     }
 
     @Test("What SpinLab cannot check is refused with a way on, and nothing is written")
