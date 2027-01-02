@@ -101,7 +101,32 @@ struct HeatingTests {
         #expect(try reason("10,1,1\n10,3,1\n30,1,2\n30,3,1\n50,1,3").contains("at 2 temperature(s)"))
         #expect(try reason("10,1,1\n10,3,0\n30,1,2\n30,3,0\n50,1,3\n50,3,0").contains("nothing to explain"))
         #expect(try reason("10,1,1\n10,3,1\n30,1,1\n30,3,1\n50,1,1\n50,3,1").contains("does not change"))
-        #expect(try reason("10,2,1").contains("1 or 3") && reason("0,1,1").contains("larger than 0"))
+        #expect(try reason("10,2,1").contains("There is no 1ω") && reason("0,1,1").contains("larger than 0"))
+    }
+
+    /// 2ω is often recorded along with 1ω and 3ω. It is no part of the heating: nothing changes but one sentence that says it was there.
+    @Test func otherHarmonicsBesideThemChangeNothing() throws {
+        var dice = Dice(state: 6)
+        let film = Self.film(&dice), temperatures = [10.0, 30, 50, 70, 90]
+        let plain = Self.table(temperatures, first: film.value, third: { -0.2 * film.slope($0) })
+        let alone = try heating(plain)
+        // Large, at a temperature of its own, and a little off the temperature of the others.
+        for more in [temperatures.map { "\($0 + 0.3),2,0.5" }, ["30,2,-0.5"], ["130,2,0.5"], ["30,2,0.5", "30,4,0.5"]] {
+            let report = try heating(.init(csv: plain.csv + "\n" + more.joined(separator: "\n")))
+            let (said, rest) = (report.summary.filter { $0.contains("没有用到") }, report.summary.filter { !$0.contains("没有用到") })
+            #expect(report.score == alone.score && report.state == alone.state && rest == alone.summary, "\(report.text)")
+            #expect(said.count == 1 && said[0].hasPrefix(more.count == 2 ? "表里还有 2ω、4ω" : "表里还有 2ω"), "\(report.text)")
+        }
+        #expect(!alone.text.contains("没有用到"))
+    }
+
+    /// A 2ω must not be taken for a missing 3ω.
+    @Test func anotherHarmonicDoesNotStandInForAMissingOne() throws {
+        func reason(_ rows: String) throws -> String { try #require(analysis.run(.init(csv: "temperature_K,harmonic,R_AHE_ohm\n" + rows)).refused.first).reason }
+        #expect(try reason("10,1,3\n10,2,1\n30,1,2\n30,2,1\n50,1,1\n50,2,1").contains("There is no 3ω, only 1ω, 2ω"))
+        #expect(try reason("10,2,3\n10,3,1\n30,2,2\n30,3,1\n50,2,1\n50,3,1").contains("There is no 1ω, only 2ω, 3ω"))
+        #expect(try reason("10,1,3\n10,3,1\n30,1,2\n30,3,1\n50,1,1\n50,2,1").contains("at 2 temperature(s)"))
+        #expect(try reason("10,1,3\n10,3,1\n30,1,2\n30,3,1\n50,1,1\n50,3,1\n50,2.5,1").contains("not 2.5") && reason("10,1,3\n10,3,1\n30,1,2\n30,3,1\n50,1,1\n50,3,1\n50,0,1").contains("not 0"))
     }
 
     /// What the share is worth: how often it reaches 80 % with 2 and 10 % noise on 3ω and a tenth of that on 1ω, for heating alone and for a 3ω that has nothing to do with it.
