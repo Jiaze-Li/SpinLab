@@ -37,11 +37,45 @@ enum ScreeningEngine {
         if groups.isEmpty, sample.unread.isEmpty { because.append("no value was extracted") }
         if verdict != .yes { because += sample.unread }
         let support = (deciding.isEmpty ? tested : deciding).map(angles).max { $0 < $1 } ?? (0, 0)
+        let scoring = aggregateScore(groups: groups, tested: tested)
         return ScreeningSampleResult(
             sampleUID: sample.uid, sample: sample.name, batchID: sample.batchID, substrate: sample.substrate, verdict: verdict,
             because: because, angles: support.0, anglesRepeated: support.1, groups: groups,
-            caveats: verdict == .yes ? caveats(deciding) : nil
+            caveats: verdict == .yes ? caveats(deciding) : nil,
+            score: scoring.score, scoreBreakdown: scoring.breakdown, bucket: scoring.bucket, strategy: scoring.strategy
         )
+    }
+
+    private static func aggregateScore(
+        groups: [ScreeningSampleResult.Group],
+        tested: [ScreeningSampleResult.Group]
+    ) -> (score: Double?, breakdown: HigherOrderScoreBreakdown?, bucket: ScreeningBucket?, strategy: String?) {
+        let allFindings = groups.flatMap(\.findings)
+        guard let strategyName = allFindings.compactMap(\.strategy).first else {
+            return (nil, nil, nil, nil)
+        }
+        let scoredPairs = tested.flatMap { group in
+            group.findings.compactMap { finding -> HigherOrderGroupScore? in
+                guard let score = finding.score, let breakdown = finding.scoreBreakdown else { return nil }
+                let strong = (finding.differenceInErrors ?? 0) >= 1.0
+                    && breakdown.effect >= 0.5
+                    && breakdown.controlFlatness >= 0.37
+                    && breakdown.quality >= 0.25
+                return HigherOrderGroupScore(
+                    score: score,
+                    breakdown: breakdown,
+                    temperatureK: group.temperatureK,
+                    isStrongSupport: strong
+                )
+            }
+        }
+        if !scoredPairs.isEmpty {
+            let strategy = HigherOrderScoringStrategies.make(named: strategyName) ?? HigherOrderScoringStrategies.defaultStrategy
+            let agg = strategy.aggregateSample(scoredPairs)
+            return (agg.score, agg.breakdown, .evaluable, strategyName)
+        }
+        let bucket = allFindings.compactMap(\.bucket).first ?? (groups.isEmpty ? .notMultiAngle : .needsRemeasurement)
+        return (nil, nil, bucket, strategyName)
     }
 
     /// A difference below this many errors is weak evidence.
@@ -56,9 +90,14 @@ enum ScreeningEngine {
         return out.isEmpty ? nil : out
     }
 
-    /// The better supported first: more angles, then more of them repeated, then by name.
+    /// The better supported first: higher continuous score when present, otherwise more angles, repeats, then name.
     static func ordered(_ results: [ScreeningSampleResult]) -> [ScreeningSampleResult] {
-        results.sorted { (-$0.angles, -$0.anglesRepeated, $0.sample, $0.sampleUID) < (-$1.angles, -$1.anglesRepeated, $1.sample, $1.sampleUID) }
+        results.sorted { lhs, rhs in
+            if let ls = lhs.score, let rs = rhs.score, ls != rs { return ls > rs }
+            if (lhs.score != nil) != (rhs.score != nil) { return lhs.score != nil }
+            return (-lhs.angles, -lhs.anglesRepeated, lhs.sample, lhs.sampleUID)
+                < (-rhs.angles, -rhs.anglesRepeated, rhs.sample, rhs.sampleUID)
+        }
     }
 
     static func place(_ group: ScreeningSampleResult.Group) -> String {

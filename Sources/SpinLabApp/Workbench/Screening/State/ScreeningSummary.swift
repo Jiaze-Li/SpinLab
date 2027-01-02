@@ -26,12 +26,18 @@ struct ScreeningSummary: Codable, Sendable {
         var anglesRepeated: Int
         var conditions: [Condition]
         var caveats: [String]?
+        var score: Double?
+        var bucket: ScreeningBucket?
+        var scoreBreakdown: HigherOrderScoreBreakdown?
     }
 
-    struct Other: Codable, Sendable {
+    struct Other: Codable, Equatable, Sendable {
         var sample: String
         var sampleUID: String
         var because: [String]
+        var score: Double?
+        var bucket: ScreeningBucket?
+        var scoreBreakdown: HigherOrderScoreBreakdown?
     }
 
     var schema = "spinlab.screening-summary/v1"
@@ -68,10 +74,13 @@ struct ScreeningSummary: Codable, Sendable {
                           datasets: Self.sweeps(group),
                           figures: group.figures.map { folder.appending(path: $0).path }
                       )
-                  }, caveats: match.caveats)
+                  }, caveats: match.caveats, score: match.score, bucket: match.bucket, scoreBreakdown: match.scoreBreakdown)
         }
         func others(_ results: [ScreeningSampleResult]) -> [Other] {
-            results.map { Other(sample: $0.sample, sampleUID: $0.sampleUID, because: $0.because) }
+            results.map {
+                Other(sample: $0.sample, sampleUID: $0.sampleUID, because: $0.because,
+                      score: $0.score, bucket: $0.bucket, scoreBreakdown: $0.scoreBreakdown)
+            }
         }
         cannotJudge = others(report.cannotJudge)
         nonMatches = others(report.nonMatches)

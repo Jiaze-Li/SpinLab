@@ -58,6 +58,11 @@ struct ScreeningFinding: Codable, Equatable, Sendable {
     var differenceInErrors: Double?
     /// The loops such a condition judged, with their quality.
     var loops: [ScreeningLoop]?
+    /// Continuous score (0...100) and breakdown emitted by scoring conditions such as `scorehigher`.
+    var score: Double?
+    var scoreBreakdown: HigherOrderScoreBreakdown?
+    var bucket: ScreeningBucket?
+    var strategy: String?
 }
 
 /// One Sample's answer, with every number it rests on.
@@ -85,4 +90,9 @@ struct ScreeningSampleResult: Codable, Equatable, Sendable {
     var groups: [Group]
     /// What to keep in mind about a match; nil when there is nothing, or when no condition weighs the error.
     var caveats: [String]?
+    /// Optional continuous score, breakdown, structural bucket and strategy name (set only by scoring conditions).
+    var score: Double?
+    var scoreBreakdown: HigherOrderScoreBreakdown?
+    var bucket: ScreeningBucket?
+    var strategy: String?
 }
