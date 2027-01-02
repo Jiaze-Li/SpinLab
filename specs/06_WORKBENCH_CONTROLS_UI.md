@@ -2,8 +2,8 @@
 
 Scope: the **Controls Surface** of every Workbench workflow. This document is the only normative
 definition of how Workbench controls are grouped, owned, laid out and enforced; other documents
-(`04_UI_RULES.md`, `05_PLOT_RULES.md`, `PLOT_SYSTEM.md`, `ADDING_WORKFLOW.md`, `AGENTS.md`,
-`CLAUDE.md`) **link here and must not restate the rules**. It inherits `04_UI_RULES.md` (typography,
+(`04_UI_RULES.md`, `05_PLOT_RULES.md`, `PLOT_SYSTEM.md`, `ADDING_WORKFLOW.md`, `AGENTS.md`)
+**link here and must not restate the rules**. It inherits `04_UI_RULES.md` (typography,
 text colour, spacing, buttons, accessibility, information rules and the Control Visual Contract
 VC-1…VC-11) and cites a global rule by ID, never restating it. Debt status for any exception lives
 only in GitHub issues. Rule IDs (`CS-n`, `I-n`) are stable so checks and tests can cite them.
