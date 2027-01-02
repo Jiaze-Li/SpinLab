@@ -258,8 +258,7 @@ try {
     const libraryURL = await run(`document.querySelector('#topics-root a[href^="./index.html?sample="]')?.href`);
     assert.equal(libraryURL, `${base}/index.html?sample=${encodeURIComponent(input.sample1)}`, 'the link targets Sample 1');
     await send('Page.navigate', { url: libraryURL }, sessionId);
-    const selected = await until(() => run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'the Library opens the linked Sample');
-    assert.equal(selected, input.sample1, 'the research page opens the right Sample');
+    await until(() => run(`!!document.querySelector('.ov-card[data-open]')`), 'the Library opens the linked Sample');
     const links = await until(() => run(`(() => {
       const section = document.querySelector('#metadata-body [data-research-for]');
       if (!section?.querySelector('[data-research-topics]')) return null;
@@ -267,7 +266,7 @@ try {
         topics: [...section.querySelectorAll('[data-research-topics] a')].map(a => a.href),
         updates: [...section.querySelectorAll('[data-research-updates] a')].map(a => a.href) };
     })()`), 'the Library shows research for the selected Sample');
-    assert.equal(links.sample, input.sample1);
+    assert.equal(links.sample, input.sample1, 'the research page opens the right Sample');
     assert.ok(await run(`!!document.querySelector('a[href="./news.html"]')`), 'the Library links to News');
     const topicURL = `${base}/topics.html?topic=${T1}`;
     assert.deepEqual(links.topics.sort(), [topicURL, `${base}/topics.html?topic=${input.topic2}`].sort());
