@@ -85,7 +85,7 @@ enum SymmetryWording {
         return lines
     }
 
-    /// What a conclusion leaves open: a part that breaks the rotation, and how large it may be.
+    /// What a conclusion leaves open beside the parts it names: another one that breaks the rotation, and how large it may be.
     private static func besides(_ report: SymmetryReport) -> [String] {
         func share(_ part: SymmetryReport.Hidden) -> String { "最大可到主成分的 \(number((part.atMost * 100).rounded(.up)))%" }
         let hidden = report.mayHide ?? []
@@ -94,7 +94,7 @@ enum SymmetryWording {
             return ["可能还有的成分：" + likely.map { "\($0.fold) 重（\(number($0.probability * 100))%，\(share($0))）" }.joined(separator: "、")]
         }
         guard let largest = hidden.max(by: { $0.atMost < $1.atMost }) else { return [] }
-        return ["没有看到别的成分破坏它，但还不能排除：\(largest.fold) 重，\(share(largest))"]
+        return ["没有看到更多的成分，但还不能排除：\(largest.fold) 重，\(share(largest))"]
     }
 
     private static func doubts(_ report: SymmetryReport) -> [String] {

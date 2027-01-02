@@ -130,6 +130,10 @@ struct SymmetryToolTests {
         #expect(equal.state == .conclusion && equal.kind == .mixed && equal.fold == nil)
         let main = try SymmetryTool.run(.init(points: curve([(1, 3, 10), (0.3, 1, 25)])))
         #expect(main.kind == .mainly && main.fold == 3 && main.components.map(\.fold) == [1, 3])
+        // The part it names is not open any more.
+        #expect(main.mayHide?.map(\.fold) == [2, 4] && main.summary.contains { $0.hasPrefix("没有看到更多的成分") })
+        let both = SymmetryEvidence(curve([(1, 3, 10), (0.6, 6, 20)]))
+        #expect(both.exactly(3) > 0.99 && SymmetryEvidence(curve([(1, 3, 10), (0.6, 2, 20)])).exactly(3) < 0.01)
     }
 
     /// One part of a curve: size, fold order and first peak in degrees.

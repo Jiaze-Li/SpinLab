@@ -149,7 +149,8 @@ struct SymmetryEvidence {
     /// Probability that a fold order is among those in the data.
     func present(_ fold: Int) -> Double { models.reduce(0) { $0 + ($1.folds.contains(fold) ? $1.probability : 0) } }
 
-    /// Probability that every part of the data repeats with this fold order.
+    /// Probability that every part of the data repeats with this fold order: 6-fold and 3-fold together repeat with 3, 2-fold and
+    /// 3-fold together only with a whole turn.
     func exactly(_ fold: Int) -> Double { models.reduce(0) { $0 + (!$1.folds.isEmpty && Self.common($1.folds) % fold == 0 ? $1.probability : 0) } }
 
     /// Probability that a fold order describes the data as a whole: every part repeats with it, or it is the main one.
