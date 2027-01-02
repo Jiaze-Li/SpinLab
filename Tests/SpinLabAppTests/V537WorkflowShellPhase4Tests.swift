@@ -182,6 +182,7 @@ struct V537WorkflowShellPhase4Tests {
         )
         let layout = WorkbenchPlotLayout.compute(options: .init(), payload: payload, legendPoint: nil)
         #expect(workspace.activeImageData == nil)
+        store.tabs.activeTab = .rxxVsPhi
         store.tabs.setOutput(
             TabRenderOutput(imageData: Data([0xAB]), pdfData: Data([0xCD]), layout: layout, manifestPayload: payload),
             for: .rxxVsPhi
