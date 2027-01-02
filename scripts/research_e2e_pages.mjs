@@ -41,11 +41,21 @@ const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
+const isTransientNavigationError = (error) =>
+  /Inspected target navigated or closed|Execution context was destroyed/i.test(String(error?.message ?? error));
 async function until(fn, what, ms = 30000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    const value = await fn();
-    if (value) return value;
+    try {
+      const value = await fn();
+      if (value) return value;
+    } catch (error) {
+      if (!chromeEnded && isTransientNavigationError(error)) {
+        await sleep(80);
+        continue;
+      }
+      throw error;
+    }
     await sleep(80);
   }
   throw new Error(`timed out waiting for ${what}`);
@@ -73,9 +83,19 @@ try {
     await send('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
     await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: size.mobile }, sessionId);
     const run = async (expression) => {
-      const out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
-      if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
-      return out.result.value;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+          if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
+          return out.result.value;
+        } catch (error) {
+          if (!chromeEnded && attempt < 3 && isTransientNavigationError(error)) {
+            await sleep(100);
+            continue;
+          }
+          throw error;
+        }
+      }
     };
     const shot = async (label) => {
       const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);

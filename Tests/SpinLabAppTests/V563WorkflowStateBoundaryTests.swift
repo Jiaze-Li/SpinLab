@@ -172,25 +172,28 @@ struct V563WorkflowStateBoundaryTests {
     }
 
     @MainActor
-    // Returns as soon as the output is ready; the 20s ceiling only matters under heavy full-suite
-    // load, where the detached render can take far longer than it does in isolation.
-    private func waitForTemperatureDependenceOutput(_ store: ThreeOmegaWorkspaceStore, attempts: Int = 800) async {
-        for _ in 0..<attempts {
-            if store.tabs.output(for: .temperatureDependence).dualAxisPayload != nil {
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(25))
+    private func waitForTemperatureDependenceOutput(_ store: ThreeOmegaWorkspaceStore) async {
+        await store.scalingTask?.value
+        await store.temperatureDependenceTask?.value
+        if store.tabs.output(for: .temperatureDependence).dualAxisPayload != nil {
+            return
         }
+        let ready = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) {
+            store.tabs.output(for: .temperatureDependence).dualAxisPayload != nil
+        }
+        #expect(ready, "Timed out waiting for Temperature Dependence dualAxisPayload")
     }
 
     @MainActor
-    private func waitForScalingResult(_ store: ThreeOmegaWorkspaceStore, attempts: Int = 40) async {
-        for _ in 0..<attempts {
-            if store.scalingResult != nil {
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(25))
+    private func waitForScalingResult(_ store: ThreeOmegaWorkspaceStore) async {
+        await store.scalingTask?.value
+        if store.scalingResult != nil {
+            return
         }
+        let ready = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) {
+            store.scalingResult != nil
+        }
+        #expect(ready, "Timed out waiting for scalingResult")
     }
 
     @MainActor
@@ -710,18 +713,7 @@ struct V563WorkflowStateBoundaryTests {
             seriesLabelOverrides: ["sample-a": "Renamed A"]
         )
 
-        store.rerenderFieldSweepTabs()
-
-        var attempts = 0
-        while store.tabs.output(for: .fieldSweep1omega).layout == nil && attempts < 40 {
-            try await Task.sleep(nanoseconds: 50_000_000)
-            attempts += 1
-        }
-        attempts = 0
-        while store.tabs.output(for: .fieldSweep3omega).layout == nil && attempts < 40 {
-            try await Task.sleep(nanoseconds: 50_000_000)
-            attempts += 1
-        }
+        await store.rerenderFieldSweepTabs()?.value
 
         let out1 = store.tabs.output(for: .fieldSweep1omega)
         #expect(out1.imageData != nil)

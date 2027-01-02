@@ -192,19 +192,23 @@ struct AHEFaultIsolationTests {
         let correctionCalls = CallCounter()
         let first = DispatchSemaphore(value: 0)
         let second = DispatchSemaphore(value: 0)
+        defer {
+            first.signal()
+            second.signal()
+        }
         store.backgroundCorrector = { series in
             let gate = correctionCalls.increment() == 1 ? first : second
-            _ = gate.wait(timeout: .now() + 10)
+            gate.wait()
             return AHEBackgroundCorrectionUseCase().correctedSeries(series)
         }
 
         store.cachedSearchResults = [hitA, hitB]
         store.runAnalysis(selectedHitsSnapshot: snapshot([hitA]))
         let old = store.plotTask
-        let enteredA = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { correctionCalls.value == 1 }
+        let enteredA = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) { correctionCalls.value == 1 }
         #expect(enteredA)
         store.runAnalysis(selectedHitsSnapshot: snapshot([hitB]))
-        let enteredB = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { correctionCalls.value == 2 }
+        let enteredB = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) { correctionCalls.value == 2 }
         #expect(enteredB)
         first.signal()
         await old?.value
@@ -249,18 +253,19 @@ struct AHEFaultIsolationTests {
         try loop().write(to: file, atomically: true, encoding: .utf8)
         let store = AHEWorkspaceStore(workflowID: "ahe")
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let entered = CallCounter()
         if render {
             store.renderPipeline = { input in
                 if entered.increment() == 1 {
-                    _ = gate.wait(timeout: .now() + 10)
+                    gate.wait()
                     throw InjectedRenderError(message: "late")
                 }
                 return try WorkbenchRenderPipeline.render(input)
             }
         } else {
             store.backgroundCorrector = { series in
-                if entered.increment() == 1 { _ = gate.wait(timeout: .now() + 10) }
+                if entered.increment() == 1 { gate.wait() }
                 return AHEBackgroundCorrectionUseCase().correctedSeries(series)
             }
         }
@@ -268,7 +273,7 @@ struct AHEFaultIsolationTests {
         let input = snapshot(store.cachedSearchResults)
         store.runAnalysis(selectedHitsSnapshot: input)
         let old = store.plotTask
-        let paused = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { entered.value == 1 }
+        let paused = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) { entered.value == 1 }
         #expect(paused)
         store.loadPack(id: UUID()) { _,_ in }
         #expect(!store.isPlotRendering)

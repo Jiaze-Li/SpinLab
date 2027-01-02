@@ -1,3 +1,5 @@
+import CryptoKit
+import Darwin
 import Foundation
 import Testing
 @testable import SpinLabApp
@@ -228,14 +230,47 @@ struct LibraryWriteLeaseBackgroundHolderTests {
         defer { try? FileManager.default.removeItem(at: locks.deletingLastPathComponent()) }
         let collector = LibraryWriteLease(lockDirectory: locks)
         #expect(collector.acquire(rootURL: lib, as: .background) == .writable)
-        // A thread of its own: other tests can keep the global queue busy for longer than the wait.
-        Thread.detachNewThread {
-            Thread.sleep(forTimeInterval: 0.5)
-            collector.release()
-        }
         let app = LibraryWriteLease(lockDirectory: locks)
         app.backgroundHolderWait = 10
+        var waitTicks = 0
+        app.waitSleep = { _ in
+            waitTicks += 1
+            if waitTicks == 2 {
+                collector.release()
+            }
+        }
         #expect(app.acquire(rootURL: lib) == .writable)
+        #expect(waitTicks == 2)
+        app.release()
+    }
+
+    @Test("the app retries through an empty lock file while the holder is releasing or recording")
+    func appRetriesThroughEmptyLockFile() throws {
+        let (lib, locks) = try makeTemp()
+        defer { try? FileManager.default.removeItem(at: locks.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: locks, withIntermediateDirectories: true)
+        let digest = SHA256.hash(data: Data(LibraryWriteLease.canonicalPath(of: lib).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        let lockPath = locks.appending(path: "library-\(digest.prefix(32)).lock").path
+        let fd = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        try #require(fd >= 0)
+        #expect(flock(fd, LOCK_EX | LOCK_NB) == 0)
+        var closed = false
+        defer { if !closed { close(fd) } }
+
+        let app = LibraryWriteLease(lockDirectory: locks)
+        app.backgroundHolderWait = 10
+        var waitTicks = 0
+        app.waitSleep = { _ in
+            waitTicks += 1
+            if waitTicks == 2 {
+                flock(fd, LOCK_UN)
+                close(fd)
+                closed = true
+            }
+        }
+        #expect(app.acquire(rootURL: lib) == .writable)
+        #expect(waitTicks == 2)
         app.release()
     }
 

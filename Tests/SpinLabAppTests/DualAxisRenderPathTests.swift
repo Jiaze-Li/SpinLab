@@ -510,33 +510,14 @@ private func makeTDScalingReadyStore() -> ThreeOmegaWorkspaceStore {
 }
 
 @MainActor
-private func waitForTDPayload(_ store: ThreeOmegaWorkspaceStore, attempts: Int = 40) async {
-    for _ in 0..<attempts {
-        if store.tabs.output(for: .temperatureDependence).dualAxisPayload != nil { return }
-        try? await Task.sleep(for: .milliseconds(25))
+private func waitForTDPayload(_ store: ThreeOmegaWorkspaceStore) async {
+    await store.scalingTask?.value
+    await store.temperatureDependenceTask?.value
+    if store.tabs.output(for: .temperatureDependence).dualAxisPayload != nil { return }
+    let ready = await MainActorPolling.wait(polls: 600, interval: .milliseconds(25)) {
+        store.tabs.output(for: .temperatureDependence).dualAxisPayload != nil
     }
-}
-
-@MainActor
-private func waitForDualAxisLegendLayout(
-    _ store: ThreeOmegaWorkspaceStore,
-    context: CoordinateContext,
-    expectedPreviewRect: CGRect,
-    attempts: Int = 80
-) async {
-    for _ in 0..<attempts {
-        if let layout = store.tabs.output(for: .temperatureDependence).dualAxisLayout,
-           let boxRect = layout.legendBoxRect {
-            let renderedBoxRect = context.rendererToScreen(boxRect)
-            if abs(renderedBoxRect.minX - expectedPreviewRect.minX) < 0.5,
-               abs(renderedBoxRect.minY - expectedPreviewRect.minY) < 0.5,
-               abs(renderedBoxRect.width - expectedPreviewRect.width) < 0.5,
-               abs(renderedBoxRect.height - expectedPreviewRect.height) < 0.5 {
-                return
-            }
-        }
-        try? await Task.sleep(for: .milliseconds(25))
-    }
+    #expect(ready, "Timed out waiting for Temperature Dependence dualAxisPayload")
 }
 
 @MainActor
@@ -642,8 +623,7 @@ private func waitForDualAxisLegendLayout(
 
     store.tabs.updateLegendPoint(drag.adjustedLegendPoint)
     store.rerenderTemperatureDependenceForDualAxisControlChange()
-    await waitForTDPayload(store)
-    await waitForDualAxisLegendLayout(store, context: context, expectedPreviewRect: drag.previewRect)
+    await store.temperatureDependenceTask?.value
 
     let state = store.tabs.state(for: .temperatureDependence)
     #expect(state.legendPoint?.cgPoint == drag.adjustedLegendPoint)

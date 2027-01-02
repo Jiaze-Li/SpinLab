@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabCore
 
 /// Exercises the cross-feature Library flow on directly created records.
-@Suite("Library workflows with existing records")
+@Suite("Library workflows with existing records", .rulesGlobalState)
 struct LibraryRecordFlowTests {
     @Test("Browse, search, edit, ingest, plot, trash, phone entry, export, backup and single writer")
     func existingRecords() async throws {

@@ -244,7 +244,8 @@ struct InboxAgentOtherFilesTests {
             let plan = service.preview(f.request)
             #expect(plan.unplacedFiles == ["3w/PN999 001/notes.notes"], "\(plan.otherFiles.map(\.path)) \(plan.measurements.compactMap(\.personalArchive.destination))")
             let entry = try #require(plan.inputCleanup.first { $0.path == "3w/PN999 001/notes.notes" })
-            #expect(entry.action == "keep" && entry.reason?.contains("different archive folders") == true)
+            #expect(entry.action == "keep", "action=\(entry.action) reason=\(String(describing: entry.reason))")
+            #expect(entry.reason?.contains("different archive folders") == true, "reason=\(String(describing: entry.reason))")
             let (result, _) = try Self.makeApplier(service).applyAndTrashInFixture(plan, request: f.request)
             #expect(Self.read("3w/PN999 001/notes.notes", in: f.input) == "notes")
             #expect(!Self.exists("3w/PN999 001", in: f.archive))
@@ -332,7 +333,7 @@ struct InboxAgentOtherFilesTests {
                 if calls == 2 { throw AppError.state("injected Trash failure") }
                 try FileManager.default.moveItem(at: url, to: destination)
             }
-            #expect(cleanup.failed == 1 && cleanup.movedToTrash == 5)
+            #expect(cleanup.failed == 1 && cleanup.movedToTrash == 5, "\(cleanup)")
             let failed = try #require(cleanup.files.first { $0.outcome == "failed" })
             #expect(failed.reason == "injected Trash failure")
             #expect(Self.exists(failed.path, in: f.input))
