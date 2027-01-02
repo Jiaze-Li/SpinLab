@@ -364,7 +364,7 @@ try {
       first: document.querySelector('#now-h').innerText, badge: document.querySelector('.rs-draftline').innerText,
       figuresInPage: document.querySelectorAll('.rs-viewer img').length, tableRows: document.querySelectorAll('.rs-table tbody tr').length,
       answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top })`);
-    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Next steps', 'History', 'All figures']);
+    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Symmetry', 'Key evidence', 'Limits and what is uncertain', 'Next steps', 'History', 'All figures']);
     assert.equal(home.first, 'Current judgement');
     assert.match(home.badge, /AI draft · not adopted/);
     assert.ok(home.answerTop < home.figTop);
@@ -456,6 +456,16 @@ try {
       note: document.querySelector('.rs-note-warn')?.innerText ?? '', ownFigs: document.querySelectorAll('#rs-figures [data-fig]').length,
       libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./index.html?sample="]')].length })`);
     assert.equal(upd.claims, 4);
+    // SpinLab's calculation and the agent's text are marked apart, and each mark says whose it is.
+    const origin = await run(`({ calculated: [...document.querySelectorAll('[data-section="symmetry"] .rs-tool')].map((x) => x.innerText),
+      ai: [...document.querySelectorAll('[data-provenance="ai"]')].map((x) => x.parentElement.textContent), values: document.querySelectorAll('.rs-tool tbody tr').length,
+      mixed: document.querySelectorAll('.rs-tool [data-provenance="ai"], .rs-claim [data-provenance="spinlab"]').length })`);
+    assert.equal(origin.calculated.length, 1);
+    assert.match(origin.calculated[0], /SpinLab Computed sym-1a2b3c4d[\s\S]*R_AHE\(3ω\) HFE[\s\S]*结论：3 重/);
+    assert.ok(origin.ai.length === 2 && origin.ai.every((x) => /AI Analysis \S.* · 2026-12-12/.test(x)), JSON.stringify(origin.ai));
+    assert.deepEqual([origin.values, origin.mixed], [12, 0]);
+    assert.match(await run(`document.querySelector('#claim-c1 a[href$="#tool-sym-1a2b3c4d"]')?.closest('li').textContent ?? ''`), /SpinLab sym-1a2b3c4d 结论：3 重/, 'a claim cites the result');
+    await shot('3a-calculated');
     assert.equal(await run(`document.querySelectorAll('.rs-claim details.rs-scope:not([open])').length`), 4, 'conditions are secondary');
     assert.equal(await run(`document.querySelector('.rs-coverage').open`), false);
     await run(`document.querySelector('.rs-coverage summary').click()`);

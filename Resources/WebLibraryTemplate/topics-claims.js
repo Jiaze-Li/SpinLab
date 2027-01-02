@@ -32,6 +32,7 @@
 
   function renderEvidence(ctx, update, id) {
     const ev = (update.data.evidence || []).find((e) => e.id === id);
+    if (!ev && R.toolEvidence(ctx, update, id)) return R.toolEvidence(ctx, update, id);
     if (!ev) return `<li class="rs-evidence rs-evidence-bad">Evidence ${esc(id)} is listed but missing from this update.</li>`;
     const sample = (update.data.samples || []).find((s) => s.uid === ev.sampleUID);
     const webId = sample?.webSampleID;

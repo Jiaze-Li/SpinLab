@@ -49,8 +49,9 @@ struct ResearchTopicService {
         var current: [String: Int?] = [:]
         var rows: [ResearchDatasetStatus] = []
         for update in updates {
-            for evidence in update.evidence {
-                for dataset in evidence.datasets {
+            let used = update.evidence.map { ($0.id, $0.datasets) } + (update.toolResults ?? []).map { ($0.id, $0.points.map(\.dataset)) }
+            for (owner, datasets) in used {
+                for dataset in datasets {
                     if current[dataset.id] == nil {
                         current[dataset.id] = .some(try assets.listMeasurementCatalog(
                             query: .init(datasetID: dataset.id), includeSourceOnly: false, rootURL: rootURL
@@ -59,7 +60,7 @@ struct ResearchTopicService {
                     let now = current[dataset.id] ?? nil
                     rows.append(.init(
                         state: now == nil ? "missing" : now == dataset.revision ? "current" : "revised",
-                        updateID: update.id, evidenceID: evidence.id, datasetID: dataset.id,
+                        updateID: update.id, evidenceID: owner, datasetID: dataset.id,
                         usedRevision: dataset.revision, currentRevision: now
                     ))
                 }
@@ -164,6 +165,9 @@ struct ResearchTopicService {
         let filled = draft.schema == ResearchContract.draftSchema
             ? try fill(draft, with: filling, skipping: validation.unusableDatasets) : (draft: draft, problems: [])
         problems += filled.problems
+        let toolIDs = draft.toolResults ?? []
+        let toolResults = toolIDs.isEmpty ? (results: [], problems: []) : try filling.toolResults(toolIDs, rootURL: rootURL, assets: assets)
+        problems += toolResults.problems
         let digest = try prepared.map { try Self.digest(draft: filled.draft, prepared: $0) }
         if problems.isEmpty, let prepared, let known {
             if let stored = known.updates.first(where: { $0.contentDigest == digest }) { return try alreadyStored(stored) }
@@ -198,10 +202,10 @@ struct ResearchTopicService {
             kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
             synthesis: Self.resolving(draft.synthesis, to: updateID),
-            evidence: filled.draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
+            evidence: filled.draft.evidence, samples: samples(validation.samples, of: toolResults.results), inputs: prepared.set.inputs,
             figures: prepared.set.figures, coverage: prepared.set.coverage,
             localOnly: effectiveLocalOnly ? true : nil, planRevision: draft.planRevision,
-            screening: draft.screening
+            screening: draft.screening, toolResults: toolResults.results.isEmpty ? nil : toolResults.results
         )
         var topic: ResearchTopic?
         if existing == nil {
@@ -226,6 +230,12 @@ struct ResearchTopicService {
             if loaded.topic.question.trimmed == question.trimmed { return loaded }
         }
         return nil
+    }
+
+    /// The Samples of the draft with those only a tool result names.
+    private func samples(_ named: [ResearchSample], of results: [ResearchToolResult]) -> [ResearchSample] {
+        let missing = Set(results.map(\.sampleUID)).subtracting(named.map(\.uid)).sorted()
+        return named + missing.compactMap { uid in assets.activeSample(uid, rootURL: rootURL).map { ResearchSample($0, uid: uid) } }
     }
 
     static func foreignNote(_ name: String, topicID: String) -> String {

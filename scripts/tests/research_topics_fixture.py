@@ -43,6 +43,16 @@ def dataset_id(n: int, harmonic: int, temp: int) -> str:
     return f"dst_pn{n:02d}_h{harmonic}_{temp}k"
 
 
+def tool_result(n: int, temp: int) -> dict:
+    """A result of `tool symmetry` as SpinLab stores it, with every field a result can have."""
+    points = [{"angleDeg": a, "value": round(0.002 + 0.0005 * math.cos(math.radians(3 * a)), 7), "error": 0.00002, "device": f"{a}deg",
+               "dataset": {"id": f"dst_pn{n:02d}_h3_{temp}k_{a}", "revision": 1}} for a in range(0, 360, 30)]
+    s = sample(n)
+    return {"id": "sym-1a2b3c4d", "tool": "symmetry", "toolVersion": 1, "sampleUID": s["uid"], "sample": s["name"], "quantity": "R_AHE",
+            "harmonic": 3, "method": "HFE", "unit": "Ω", "temperatureK": temp, "currentRmsA": 0.002, "frequencyHz": 17.0, "state": "conclusion",
+            "summary": ["结论：3 重，可信度 99%", "3 重成分：幅度 0.0005，第一个峰在 0°"], "points": points, "notes": ["误差是提交时给的，SpinLab 没有核对"]}
+
+
 def digest(payload: dict) -> str:
     body = json.dumps({k: v for k, v in payload.items() if k != "contentDigest"}, sort_keys=True)
     return "sha256:" + hashlib.sha256(body.encode()).hexdigest()[:24]
@@ -278,6 +288,8 @@ def build(out: Path, images: bool = True) -> None:
             limits=["Rescaling assumes linear response up to 4 mA, which is untested."], evidence=[e7])
     b.claim("c4", "PN15 may reverse the sign of its third-harmonic loop at 60 K.", "uncertain", "new", "PN15 only.",
             limits=["One Sample, one loop."], evidence=[b.evidence(15, 3, 60, "loop", None, "Ω", figures=["fig_a2_15_60k_h3_processed"])])
+    b.u["toolResults"] = [tool_result(11, 30)]
+    b.u["claims"][0]["evidence"].append("sym-1a2b3c4d")
     b.ref("known", UPD_A2, "c1")
     b.ref("known", UPD_A2, "c3")
     b.ref("uncertain", UPD_A2, "c2")
@@ -454,6 +466,7 @@ def build_hostile(out: Path) -> None:
     e = b.evidence(1, 3, 30, "R_AHE", 0.002, "Ω")
     b.u["evidence"][0]["parameters"] = {HOSTILE: '"><svg onload=window.__xss=3>'}
     b.claim("c1", '"><svg onload=window.__xss=4> claim', "supported", "new", "<b>scope</b>", limits=[HOSTILE], evidence=[e])
+    b.u["toolResults"] = [{**tool_result(1, 30), "id": HOSTILE, "sample": HOSTILE, "summary": [HOSTILE, HOSTILE], "notes": [HOSTILE], "state": HOSTILE}]
     b.ref("known", "upd_x1", "c1")
     b.u["figures"] = [{"id": "fig_bad", "kind": "loopOverlay", "view": "processed", "sampleUID": "smp_pn01", "harmonic": 3, "temperatureK": 30,
                        "referenceDevice": "0deg", "device": "30deg", "conditions": {}, "datasets": [], "repeats": 1, "unit": "Ω",

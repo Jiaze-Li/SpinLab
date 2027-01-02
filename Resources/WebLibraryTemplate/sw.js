@@ -27,6 +27,7 @@ const SHELL_URLS = [
   "./topics-core.js?v=__ASSET_VERSION__",
   "./topics-claims.js?v=__ASSET_VERSION__",
   "./topics-screening.js?v=__ASSET_VERSION__",
+  "./topics-tools.js?v=__ASSET_VERSION__",
   "./topics-harmonics.js?v=__ASSET_VERSION__",
   "./topics-harmonics.css?v=__ASSET_VERSION__",
   "./topics-figures.js?v=__ASSET_VERSION__",

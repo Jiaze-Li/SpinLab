@@ -18,7 +18,7 @@ FIXTURE = Path(__file__).resolve().parent / "research_topics_fixture.py"
 
 # Written only when set (Swift leaves nil optionals out); the golden example has no value for them.
 OPTIONAL = {
-    "update": {"previousUpdateID"},
+    "update": {"previousUpdateID", "toolResults"},
     "evidence": {"sample", "frequencyHz", "temperatureK", "currentRmsA", "harmonic", "device", "quantity", "method", "value", "unit"},
     "figure": {"temperatureK", "device", "referenceDevice", "harmonic", "sampleUID", "conditions", "repeats", "unit", "caption",
                "width", "height"},

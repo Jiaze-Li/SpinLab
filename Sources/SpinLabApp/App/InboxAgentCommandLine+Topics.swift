@@ -118,7 +118,7 @@ extension InboxAgentCommandLine {
                 webRepo: webRepoURL(environment),
                 isolation: environment.isolation
             ) != nil
-            var result = try service.save(draft: draft, figuresFolder: figures, screening: screening, keepLocal: keepLocal, filling: ThreeOmegaResearchEvidence.Filling())
+            var result = try service.save(draft: draft, figuresFolder: figures, screening: screening, keepLocal: keepLocal, filling: ThreeOmegaResearchEvidence.Filling(toolResultsFolder: environment.toolResultsFolder))
             try environment.afterSaveBeforeSyncHook?()
             ResearchSyncDecision.recordAfterSave(
                 into: &result,

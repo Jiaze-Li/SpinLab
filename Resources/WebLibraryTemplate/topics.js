@@ -124,10 +124,12 @@
       ${statusNotice(loaded)}${updateProblems(loaded)}
       ${stale ? alertBox("The newest update could not be read; this is the synthesis of the newest readable one.") : ""}
       <section aria-labelledby="now-h" data-section="judgement"><h2 id="now-h">Current judgement</h2>
+        ${R.aiMark(latest)}
         <p class="rs-asof"><a href="${esc(R.updateHref(ctx.topicId, latest.id))}">Read report · ${esc(R.date(latest.data.createdAt))} →</a>${flagged ? ` · ${chip("warn", `${flagged} evidence item${flagged === 1 ? "" : "s"} on changed Datasets`)}` : ""}</p>
         ${refList(ctx, syn.known, latest.id, "Nothing is established yet.")}</section>
       <section aria-labelledby="chg-h" data-section="changed"><h2 id="chg-h">What changed last</h2>
         <p>${esc(latest.data.summary)}</p>${changes ? `<details class="rs-details"${correction ? " open" : ""}><summary>Review changes</summary>${changes}</details>` : ""}</section>
+      ${R.topicToolSection(ctx, readable)}
       ${keyEvidence ? `<section aria-labelledby="ev-h" data-section="evidence"><h2 id="ev-h">Key evidence</h2>${keyEvidence}</section>` : ""}
       ${uncertain.length || limits.length ? `<section aria-labelledby="lim-h" data-section="limits"><h2 id="lim-h">Limits and what is uncertain</h2>
         ${uncertain.length ? `<h3>Uncertain</h3>${refList(ctx, syn.uncertain, latest.id, "")}` : ""}
@@ -191,6 +193,7 @@
       <div class="rs-copy">
         ${header(copy.headline, [["Research", RESEARCH_HREF], crumbTopic], meta)}
         ${statusNotice(loaded)}
+        ${R.aiMark(update)}
         <p class="rs-summary">${esc(copy.body)}</p>
         ${copy.original ? `<p class="rs-card-meta rs-original">${esc(copy.original)}</p>` : ""}
         ${flagged ? `<p class="rs-note rs-note-warn">${flagged} evidence item${flagged === 1 ? " rests" : "s rest"} on Datasets that were revised or are missing since this update was written. They are marked below.</p>` : ""}
@@ -203,7 +206,8 @@
     ${prev ? `<section aria-labelledby="chg-h"><h2 id="chg-h">What changed</h2>
       <a href="${esc(R.updateHref(topicId, prev.id))}">Previous report · ${esc(prev.data?.title || prev.id)}</a>
       ${notNew.length ? `<ul class="rs-changes">${notNew.map((c) => `<li>${chip(c.state, R.CHANGE[c.change] || c.change)} <a href="#claim-${esc(c.id)}">${esc(c.text)}</a></li>`).join("")}</ul>` : ""}</section>` : ""}
-    <section aria-labelledby="cl-h"><h2 id="cl-h">Findings</h2>
+    ${R.toolSection(ctx, update)}
+    <section aria-labelledby="cl-h"><h2 id="cl-h">Findings</h2>${R.aiMark(update)}
       ${(d.claims || []).length ? d.claims.map((c) => R.renderClaim(ctx, update, c, { openCounter: true })).join("") : `<p class="rs-empty">No findings recorded.</p>`}</section>
     <details class="rs-details rs-source"${skipped.length ? " open" : ""}><summary>Data and authorship</summary>
       <p>${esc(d.author?.name || "Unknown author")} · Update ${position + 1} of ${loaded.updates.length}</p>

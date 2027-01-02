@@ -9,4 +9,8 @@ struct ResearchEvidenceStandIn: ResearchEvidenceFilling {
     func outcomes(for evidence: [ResearchEvidence], rootURL: URL, assets: LibraryAssetService) throws -> [ResearchEvidenceOutcome] {
         evidence.map(answer)
     }
+
+    func toolResults(_ ids: [String], rootURL: URL, assets: LibraryAssetService) throws -> (results: [ResearchToolResult], problems: [String]) {
+        ([], ids.map { "Tool result \($0): not in this test" })
+    }
 }

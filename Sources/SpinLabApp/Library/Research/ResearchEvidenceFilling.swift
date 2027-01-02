@@ -16,6 +16,10 @@ enum ResearchEvidenceOutcome: Equatable, Sendable {
 protocol ResearchEvidenceFilling: Sendable {
     /// One outcome for each item, in the same order. Read-only.
     func outcomes(for evidence: [ResearchEvidence], rootURL: URL, assets: LibraryAssetService) throws -> [ResearchEvidenceOutcome]
+
+    /// The results of the analysis tools with these ids, calculated again from the values of their Datasets, and why one may not
+    /// stand as SpinLab's calculation. Read-only.
+    func toolResults(_ ids: [String], rootURL: URL, assets: LibraryAssetService) throws -> (results: [ResearchToolResult], problems: [String])
 }
 
 /// How far a number the agent wrote may be from the one SpinLab reads and still be the same (#692). A condition is often written

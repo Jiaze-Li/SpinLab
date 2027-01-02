@@ -112,6 +112,12 @@ struct ResearchSample: Codable, Equatable, Sendable {
     var webSampleID: String?
 }
 
+extension ResearchSample {
+    init(_ sample: LibrarySample, uid: String) {
+        self.init(uid: uid, name: sample.displayName, batch: sample.batchId, substrate: sample.substrateDisplay, webSampleID: sample.id)
+    }
+}
+
 enum ResearchInputStatus: String, Codable, Sendable { case analyzed, excluded, failed }
 
 struct ResearchInputItem: Codable, Equatable, Sendable {
@@ -234,6 +240,8 @@ struct ResearchUpdate: Codable, Equatable, Sendable {
     var planRevision: Int? = nil
     /// Set when the update is the published result of a screening task; then it has no claims (#1115).
     var screening: ResearchScreening? = nil
+    /// Results of analysis tools, every field written by SpinLab; nil when the draft named none.
+    var toolResults: [ResearchToolResult]? = nil
 }
 
 // MARK: - What an agent hands in
@@ -262,6 +270,8 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var planRevision: Int? = nil
     /// Filled by `topics submit --approve` only; a draft file that has one is refused.
     var screening: ResearchScreening? = nil
+    /// Ids of analysis tool results (`sym-…`). Only the id: SpinLab calculates the result again and writes it.
+    var toolResults: [String]? = nil
 }
 
 /// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).
@@ -325,6 +335,7 @@ struct ResearchDatasetStatus: Codable, Equatable, Sendable {
     /// `current`, `revised` (the Dataset moved on after the update) or `missing` (it is gone or not readable here).
     var state: String
     var updateID: String
+    /// The evidence item or the tool result (`sym-…`) that used the Dataset.
     var evidenceID: String
     var datasetID: String
     var usedRevision: Int?
