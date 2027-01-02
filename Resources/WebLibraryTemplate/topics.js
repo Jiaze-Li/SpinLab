@@ -84,6 +84,12 @@
   const CHANGE_HEADS = [["new", "Added"], ["supports", "Supported"], ["revises", "Revised"], ["overturns", "Overturned"]];
 
   const FIGURE_PARAMS = ["k", "s", "t", "h", "d", "v", "u", "z", "cmp", "cv"];
+  let topicSelectionHandler = null;
+  function clearTopicSelectionHandler() {
+    if (!topicSelectionHandler) return;
+    window.removeEventListener("research:selection", topicSelectionHandler);
+    topicSelectionHandler = null;
+  }
   function activeTopicTab() {
     const p = R.params();
     const explicit = p.get("tab");
@@ -263,24 +269,24 @@
       btn.addEventListener("click", () => setTab(btn.dataset.openTab));
     });
 
-    // Analyses tab filter pills
+    // Analyses tab filter pills (apply default "all" explicitly on mount)
     const filterButtons = root.querySelectorAll("#rs-analysis-filters [data-filter]");
     const analysisSections = root.querySelectorAll("[data-panel='analyses'] .rs-analysis-section");
-    filterButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.filter;
-        filterButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
-        analysisSections.forEach((sec) => {
-          const isEmpty = sec.dataset.empty === "true";
-          if (target === "all") sec.hidden = isEmpty;
-          else sec.hidden = sec.dataset.section !== target;
-        });
-        if (target === "history") {
-          const details = root.querySelector(".rs-history-disclosure");
-          if (details) details.open = true;
-        }
+    const applyAnalysisFilter = (target) => {
+      filterButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.filter === target));
+      analysisSections.forEach((sec) => {
+        const isEmpty = sec.dataset.empty === "true";
+        sec.hidden = target === "all" ? isEmpty : sec.dataset.section !== target;
       });
+      if (target === "history") {
+        const details = root.querySelector(".rs-history-disclosure");
+        if (details) details.open = true;
+      }
+    };
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => applyAnalysisFilter(btn.dataset.filter));
     });
+    applyAnalysisFilter("all");
 
     // Inline verify toggle for screening rows inside Analyses
     root.querySelectorAll("[data-verify-task]").forEach((btn) => {
@@ -302,11 +308,17 @@
       });
     });
 
-    // Sync active tab on Back/Forward
-    window.addEventListener("research:selection", () => {
-      if (!root.querySelector(".rs-topic-tabs")) return;
+    // Sync active tab on Back/Forward without leaking stale listeners across renders
+    clearTopicSelectionHandler();
+    const tabsEl = root.querySelector(".rs-topic-tabs");
+    topicSelectionHandler = () => {
+      if (!tabsEl?.isConnected) {
+        clearTopicSelectionHandler();
+        return;
+      }
       setTab(activeTopicTab(), { push: false });
-    });
+    };
+    window.addEventListener("research:selection", topicSelectionHandler);
 
     if (initialTab === "figures") ensureFigures();
     state(latest ? "ready" : (loaded.updates.length ? "error" : "ready"));
