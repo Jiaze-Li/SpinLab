@@ -31,8 +31,8 @@ struct SymmetryAxes {
     let mirror: Mirror
 
     init(_ evidence: SymmetryEvidence, folds: [Int]) {
-        let fit = SymmetryFit(evidence.points, folds: folds)
-        let freedom = evidence.points.count - 1 - fit.rank
+        let fit = SymmetryFit(evidence.used, folds: folds)
+        let freedom = evidence.used.count - 1 - fit.rank
         let noise = evidence.errorsHold || freedom > 0 ? evidence.noise(of: fit) : nil
         offset = fit.coefficients[0]
         components = folds.enumerated().map { index, fold in

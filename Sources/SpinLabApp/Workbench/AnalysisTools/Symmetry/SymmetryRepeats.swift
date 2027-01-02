@@ -70,7 +70,7 @@ struct SymmetryAnalysis {
 
     /// How far a value may be from what a fit to the other points expects.
     private static func tolerance(_ point: SymmetryInput.Point, variance: Double, fit: SymmetryFit, evidence: SymmetryEvidence, probability: Double, known: Double) -> Double {
-        let times = evidence.errorsHold ? known : SymmetryStatistics.quantile(probability, freedom: max(evidence.points.count - 1 - fit.rank, 1))
+        let times = evidence.errorsHold ? known : SymmetryStatistics.quantile(probability, freedom: max(evidence.used.count - 1 - fit.rank, 1))
         let own = point.error.map { $0 * $0 } ?? 1
         return times * (evidence.noise(of: fit) * (variance + own)).squareRoot()
     }
@@ -79,7 +79,7 @@ struct SymmetryAnalysis {
         // 1. The other angles decide by themselves and then tell which repeat is off.
         let others = rest.count >= 3 ? SymmetryEvidence(rest) : nil
         if let others, case let base = SymmetryJudge.judge(others), base.state == .conclusion {
-            let fit = SymmetryFit(rest, folds: base.parts)
+            let fit = SymmetryFit(others.used, folds: base.parts)
             var off: [SymmetryInput.Point] = []
             for angle in open {
                 let (expected, variance) = fit.expected(at: Double(angle.key) / 1000)
@@ -142,7 +142,7 @@ struct SymmetryAnalysis {
         guard keys.count >= 7 else { return }
         var tried = keys
         if keys.count > Self.outliersTried {
-            let fit = SymmetryFit(points, folds: evidence.likeliest(1).first?.folds ?? [])
+            let fit = SymmetryFit(evidence.used, folds: evidence.likeliest(1).first?.folds ?? [])
             func miss(_ key: Int) -> Double { points.filter { $0.key == key }.map { abs($0.value - fit.expected(at: $0.angleDeg).value) / ($0.error ?? 1) }.max() ?? 0 }
             let misses = Dictionary(uniqueKeysWithValues: keys.map { ($0, miss($0)) })
             tried = keys.sorted { (-(misses[$0] ?? 0), $0) < (-(misses[$1] ?? 0), $1) }.prefix(Self.outliersTried).sorted()
@@ -152,7 +152,7 @@ struct SymmetryAnalysis {
             let others = SymmetryEvidence(points.filter { $0.key != key })
             let base = SymmetryJudge.first(others)
             guard base.state == .conclusion, base.kind != .flat, base.support > (best?.verdict.support ?? 0) + 1e-9 else { continue }
-            let fit = SymmetryFit(others.points, folds: base.parts)
+            let fit = SymmetryFit(others.used, folds: base.parts)
             let (expected, variance) = fit.expected(at: Double(key) / 1000)
             let found = points.filter { $0.key == key }.map { point in
                 Suspect(point: point, reason: .farFromTheOtherAngles, expected: expected,
