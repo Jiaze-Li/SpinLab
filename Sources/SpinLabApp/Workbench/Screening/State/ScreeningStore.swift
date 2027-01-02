@@ -13,19 +13,19 @@ struct ScreeningStore {
     func figuresFolder(_ id: String) -> URL { runFolder(id).appending(path: "figures", directoryHint: .isDirectory) }
 
     /// The saved report of an id. An id nobody saved is an error, not an empty list.
-    func load(_ id: String) throws -> ScreeningRun.Report {
+    func load(_ id: String) throws -> ScreeningReport {
         let file = runFolder(id).appending(path: "result.json")
         guard id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }), FileManager.default.fileExists(atPath: file.path) else {
             throw AppError.validation("There is no screening run \(id) on this Mac. A list without a run is not a screening result")
         }
-        return try JSONDecoder().decode(ScreeningRun.Report.self, from: Data(contentsOf: file))
+        return try JSONDecoder().decode(ScreeningReport.self, from: Data(contentsOf: file))
     }
 
-    /// Saves a run with the figures of its matches and returns the report with the figures named. The same result saved
-    /// again replaces nothing: it has the same id. `seal` gets the folder of the figures right after SpinLab drew them.
+    /// Saves a run and returns the report with the figures named. `draw` puts the figures of the matches into the folder it gets.
+    /// The same result saved again replaces nothing: it has the same id. `seal` gets that folder right after it was drawn.
     func save(
-        _ report: ScreeningRun.Report, rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil, seal: ((URL) throws -> Void)? = nil
-    ) throws -> ScreeningRun.Report {
+        _ report: ScreeningReport, draw: (inout ScreeningReport, URL) throws -> Void, seal: ((URL) throws -> Void)? = nil
+    ) throws -> ScreeningReport {
         let target = runFolder(report.id)
         if FileManager.default.fileExists(atPath: target.appending(path: "result.json").path) { return try load(report.id) }
         // A folder without its result was cut off while it was written.
@@ -33,7 +33,7 @@ struct ScreeningStore {
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         var saved = report
         do {
-            try draw(&saved, into: target, rootURL: rootURL, service: service, counting: counting)
+            try draw(&saved, figuresFolder(report.id))
         } catch {
             saved.notes.append("The figures could not be drawn: \(error.localizedDescription)")
         }
@@ -45,26 +45,6 @@ struct ScreeningStore {
         try Data(ScreeningPage.html(saved).utf8).write(to: target.appending(path: "index.html"), options: .atomic)
         try ScreeningRun.encode(saved).write(to: target.appending(path: "result.json"), options: .atomic)
         return saved
-    }
-
-    /// The loops of every group that matches, by SpinLab's standard figure run (`analyze figures`).
-    private func draw(
-        _ report: inout ScreeningRun.Report, into target: URL, rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)?
-    ) throws {
-        let wanted = Set(report.matches.flatMap(\.groups).filter { $0.verdict == .yes }.flatMap(\.values).map(\.datasetID))
-        guard !wanted.isEmpty else { return }
-        let drawn = try ThreeOmegaStandardFigureRun.run(
-            selection: .init(datasetIDs: wanted.sorted()), request: try ThreeOmegaStandardFigureRun.parseRequest(views: nil, with: nil, offset: nil),
-            rootURL: rootURL, service: service, outputFolder: target.appending(path: "figures", directoryHint: .isDirectory), counting: counting
-        )
-        for sample in report.matches.indices {
-            for group in report.matches[sample].groups.indices where report.matches[sample].groups[group].verdict == .yes {
-                let datasets = Set(report.matches[sample].groups[group].values.map(\.datasetID))
-                report.matches[sample].groups[group].figures = drawn.figures
-                    .filter { !$0.datasets.isEmpty && $0.datasets.allSatisfy { datasets.contains($0.id) } }
-                    .sorted { ($0.harmonic, $0.id) < ($1.harmonic, $1.id) }.map { "figures/\($0.image)" }
-            }
-        }
     }
 }
 
@@ -90,8 +70,8 @@ struct ScreeningRepeat: Codable, Sendable {
     var changes: [Change]
     var page: String
 
-    init(old: ScreeningRun.Report, new: ScreeningRun.Report, page: URL) {
-        func answers(_ report: ScreeningRun.Report) -> [String: ScreeningSampleResult] {
+    init(old: ScreeningReport, new: ScreeningReport, page: URL) {
+        func answers(_ report: ScreeningReport) -> [String: ScreeningSampleResult] {
             Dictionary((report.matches + report.cannotJudge + report.nonMatches).map { ($0.sampleUID, $0) }, uniquingKeysWith: { first, _ in first })
         }
         let before = answers(old), after = answers(new)

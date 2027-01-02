@@ -1,17 +1,28 @@
 import Foundation
-import SpinLabCore
+
+/// Why a question cannot be asked, in words that say what to do about it.
+struct ScreeningRefusal: LocalizedError, Equatable {
+    let errorDescription: String?
+    init(_ why: String) { errorDescription = why }
+}
 
 /// One kind of condition a screening can ask, such as `varies(3w)`. To add one: a type that conforms to this, in a file of its
 /// own, and its name in `ScreeningConditions.all`. The engine, the command and the report stay as they are.
 protocol ScreeningCondition: Sendable {
     /// The words it answers to in `--where`, each with one line on what it means, as shown to the caller.
     static var forms: [(name: String, usage: String)] { get }
-    /// Refuses (`AppError.validation`) an argument it does not understand.
+    /// Refuses (`ScreeningRefusal`) an argument it does not understand.
     init(name: String, arguments: [String]) throws
     /// The condition with every setting it uses, as it can be written in `--where`.
     var text: String { get }
     /// `sample` is every group of the same Sample, for what one group alone cannot show.
     func judge(_ group: ScreeningGroup, of sample: [ScreeningGroup]) -> ScreeningFinding
+    /// The score of a Sample from its judged groups, for a condition that gives one. `tested` are those that count for the answer.
+    func score(_ groups: [ScreeningSampleResult.Group], tested: [ScreeningSampleResult.Group]) -> ScreeningScore?
+}
+
+extension ScreeningCondition {
+    func score(_: [ScreeningSampleResult.Group], tested _: [ScreeningSampleResult.Group]) -> ScreeningScore? { nil }
 }
 
 enum ScreeningConditions {
@@ -25,7 +36,7 @@ enum ScreeningConditions {
     /// `1w`, `2w` or `3w` (also `1ω`).
     static func harmonic(_ word: String?, in condition: String) throws -> Int {
         guard let word, let last = word.last, "wω".contains(last), let n = Int(word.dropLast()), (1...3).contains(n) else {
-            throw AppError.validation("\(condition) needs a harmonic first: 1w, 2w or 3w")
+            throw ScreeningRefusal("\(condition) needs a harmonic first: 1w, 2w or 3w")
         }
         return n
     }
@@ -46,13 +57,21 @@ indirect enum ScreeningQuestion: Sendable {
     case any([ScreeningQuestion])
     case not(ScreeningQuestion)
 
-    /// Every condition asked, with the settings it uses.
-    var conditions: [String] {
+    /// Every condition asked, in the order of the question.
+    private var asked: [any ScreeningCondition] {
         switch self {
-        case let .condition(condition): [condition.text]
-        case let .not(question): question.conditions
-        case let .all(questions), let .any(questions): questions.flatMap(\.conditions)
+        case let .condition(condition): [condition]
+        case let .not(question): question.asked
+        case let .all(questions), let .any(questions): questions.flatMap(\.asked)
         }
+    }
+
+    /// Every condition asked, with the settings it uses.
+    var conditions: [String] { asked.map(\.text) }
+
+    /// The score of the first condition that gives one.
+    func score(_ groups: [ScreeningSampleResult.Group], tested: [ScreeningSampleResult.Group]) -> ScreeningScore? {
+        asked.lazy.compactMap { $0.score(groups, tested: tested) }.first
     }
 
     /// Three-valued: an answer that hangs on a condition that cannot be judged cannot be judged either.
@@ -101,8 +120,8 @@ indirect enum ScreeningQuestion: Sendable {
             return words.filter { !$0.isEmpty }
         }
 
-        func refuse(_ why: String) -> AppError {
-            .validation("--where: \(why). Conditions: \(ScreeningConditions.usage(kinds)). Join them with and, or, not and parentheses")
+        func refuse(_ why: String) -> ScreeningRefusal {
+            ScreeningRefusal("--where: \(why). Conditions: \(ScreeningConditions.usage(kinds)). Join them with and, or, not and parentheses")
         }
 
         /// Takes the next word when it is this one.

@@ -81,10 +81,10 @@ struct ScoreHigherConditionTests {
         let q3 = try ScreeningQuestion.parse("scorehigher(2w, 3w, bottleneck, 60)")
         #expect(q3.conditions == ["scorehigher(2w, 3w, bottleneck, 60)"])
 
-        #expect(throws: AppError.self) { try ScreeningQuestion.parse("scorehigher(1w)") }
-        #expect(throws: AppError.self) { try ScreeningQuestion.parse("scorehigher(2w, unknown)") }
-        #expect(throws: AppError.self) { try ScreeningQuestion.parse("scorehigher(2w, bottleneck, 120)") }
-        #expect(throws: AppError.self) { try ScreeningQuestion.parse("scorehigher(2w, bottleneck, 0)") }
+        #expect(throws: ScreeningRefusal.self) { try ScreeningQuestion.parse("scorehigher(1w)") }
+        #expect(throws: ScreeningRefusal.self) { try ScreeningQuestion.parse("scorehigher(2w, unknown)") }
+        #expect(throws: ScreeningRefusal.self) { try ScreeningQuestion.parse("scorehigher(2w, bottleneck, 120)") }
+        #expect(throws: ScreeningRefusal.self) { try ScreeningQuestion.parse("scorehigher(2w, bottleneck, 0)") }
     }
 
     // MARK: Replaceable strategy protocol

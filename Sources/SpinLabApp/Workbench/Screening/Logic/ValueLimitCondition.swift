@@ -1,5 +1,4 @@
 import Foundation
-import SpinLabCore
 
 /// `above(1w, 0.1)` and `below(1w, 0.1)`: R_AHE of at least one sweep has a magnitude above (below) this many ohm.
 struct ValueLimitCondition: ScreeningCondition {
@@ -19,7 +18,7 @@ struct ValueLimitCondition: ScreeningCondition {
         method = ScreeningConditions.method(from: &arguments)
         harmonic = try ScreeningConditions.harmonic(arguments.first, in: name)
         guard arguments.count == 2, let limit = Double(arguments[1]), limit.isFinite, limit >= 0 else {
-            throw AppError.validation("\(name) needs a harmonic and a number of ohm, for example \(name)(1w, 0.1)")
+            throw ScreeningRefusal("\(name) needs a harmonic and a number of ohm, for example \(name)(1w, 0.1)")
         }
         self.limit = limit
     }

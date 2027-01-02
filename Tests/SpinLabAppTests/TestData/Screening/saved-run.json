@@ -1,0 +1,877 @@
+{
+  "askedSamples" : [
+
+  ],
+  "cannotJudge" : [
+    {
+      "angles" : 2,
+      "anglesRepeated" : 2,
+      "batchID" : "B",
+      "because" : [
+        "could not be read: a.csv (broken)",
+        "could not be read: b.csv (broken)"
+      ],
+      "groups" : [
+        {
+          "currentRmsA" : 0.001,
+          "figures" : [
+
+          ],
+          "findings" : [
+            {
+              "because" : "3ω differs by 1% (WA 1%), 0.4 times its error, and 1ω by 2% (WA 2%)",
+              "condition" : "higheronly(2w, 3w, 30%, 10%, 8)",
+              "loops" : [
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-00",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3,
+                    "hfeError" : 0.03,
+                    "noise" : 0.03
+                  },
+                  "waOhm" : 3
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-01",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3.05,
+                    "hfeError" : 0.0305,
+                    "noise" : 0.029611650485436892
+                  },
+                  "waOhm" : 3.05
+                },
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-02",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 2,
+                    "hfeError" : 0.02,
+                    "noise" : 0.02
+                  },
+                  "waOhm" : 2
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-03",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 1.99,
+                    "hfeError" : 0.0199,
+                    "noise" : 0.019320388349514564
+                  },
+                  "waOhm" : 1.99
+                }
+              ],
+              "nothingToCompare" : false,
+              "verdict" : "no"
+            }
+          ],
+          "frequencyHz" : 317.3,
+          "temperatureK" : 50,
+          "values" : [
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3.05
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3.05
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1.99
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1.99
+            }
+          ],
+          "verdict" : "no"
+        }
+      ],
+      "sample" : "no, unread",
+      "sampleUID" : "smp-no, unread",
+      "substrate" : "STO(111)",
+      "verdict" : "cannotJudge"
+    },
+    {
+      "angles" : 1,
+      "anglesRepeated" : 1,
+      "batchID" : "B",
+      "because" : [
+        "50 K, 1 mA, 317.3 Hz: only one angle was measured under one condition"
+      ],
+      "groups" : [
+        {
+          "currentRmsA" : 0.001,
+          "figures" : [
+
+          ],
+          "findings" : [
+            {
+              "because" : "only one angle was measured under one condition",
+              "condition" : "higheronly(2w, 3w, 30%, 10%, 8)",
+              "nothingToCompare" : true,
+              "verdict" : "cannotJudge"
+            }
+          ],
+          "frequencyHz" : 317.3,
+          "temperatureK" : 50,
+          "values" : [
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            }
+          ],
+          "verdict" : "cannotJudge"
+        }
+      ],
+      "sample" : "one angle",
+      "sampleUID" : "smp-one angle",
+      "substrate" : "STO(111)",
+      "verdict" : "cannotJudge"
+    }
+  ],
+  "comparedWithin" : "1 K",
+  "conditions" : [
+    "higheronly(2w, 3w, 30%, 10%, 8)"
+  ],
+  "counts" : {
+    "cannotJudge" : 2,
+    "matches" : 2,
+    "nonMatches" : 1,
+    "samples" : 5
+  },
+  "datasets" : {
+    "ds-50-00" : 1
+  },
+  "id" : "screen-1426c7af107d",
+  "matches" : [
+    {
+      "angles" : 3,
+      "anglesRepeated" : 3,
+      "batchID" : "B",
+      "because" : [
+        "50 K, 1 mA, 317.3 Hz: 3ω differs by 50% (WA 50%), 44.7 times its error, and 1ω by 0% (WA 0%) (left out, 1ω of opposite sign: 60°)"
+      ],
+      "caveats" : [
+        "one temperature only"
+      ],
+      "groups" : [
+        {
+          "currentRmsA" : 0.001,
+          "figures" : [
+
+          ],
+          "findings" : [
+            {
+              "because" : "3ω differs by 50% (WA 50%), 44.7 times its error, and 1ω by 0% (WA 0%) (left out, 1ω of opposite sign: 60°)",
+              "condition" : "higheronly(2w, 3w, 30%, 10%, 8)",
+              "differenceInErrors" : 44.721359549995796,
+              "loops" : [
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-00",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3,
+                    "hfeError" : 0.03,
+                    "noise" : 0.03
+                  },
+                  "waOhm" : 3
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-01",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3.01,
+                    "hfeError" : 0.0301,
+                    "noise" : 0.029223300970873785
+                  },
+                  "waOhm" : 3.01
+                },
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-03",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 2,
+                    "hfeError" : 0.02,
+                    "noise" : 0.02
+                  },
+                  "waOhm" : 2
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-04",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 1,
+                    "hfeError" : 0.01,
+                    "noise" : 0.009708737864077669
+                  },
+                  "waOhm" : 1
+                }
+              ],
+              "nothingToCompare" : false,
+              "verdict" : "yes"
+            }
+          ],
+          "frequencyHz" : 317.3,
+          "temperatureK" : 50,
+          "values" : [
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3.01
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3.01
+            },
+            {
+              "angleDeg" : 60,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "60deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : -3
+            },
+            {
+              "angleDeg" : 60,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "60deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : -3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-04",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-04",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1
+            },
+            {
+              "angleDeg" : 60,
+              "datasetID" : "ds-50-05",
+              "datasetRevision" : 1,
+              "device" : "60deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : -2.1
+            },
+            {
+              "angleDeg" : 60,
+              "datasetID" : "ds-50-05",
+              "datasetRevision" : 1,
+              "device" : "60deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : -2.1
+            }
+          ],
+          "verdict" : "yes"
+        }
+      ],
+      "sample" : "one angle reversed",
+      "sampleUID" : "smp-one angle reversed",
+      "substrate" : "STO(111)",
+      "verdict" : "yes"
+    },
+    {
+      "angles" : 2,
+      "anglesRepeated" : 2,
+      "batchID" : "B",
+      "because" : [
+        "50 K, 1 mA, 317.3 Hz: 3ω differs by 50% (WA 50%), 44.7 times its error, and 1ω by 2% (WA 2%)"
+      ],
+      "caveats" : [
+        "one temperature only"
+      ],
+      "groups" : [
+        {
+          "currentRmsA" : 0.001,
+          "figures" : [
+
+          ],
+          "findings" : [
+            {
+              "because" : "3ω differs by 50% (WA 50%), 44.7 times its error, and 1ω by 2% (WA 2%)",
+              "condition" : "higheronly(2w, 3w, 30%, 10%, 8)",
+              "differenceInErrors" : 44.721359549995796,
+              "loops" : [
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-00",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3,
+                    "hfeError" : 0.03,
+                    "noise" : 0.03
+                  },
+                  "waOhm" : 3
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-01",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3.05,
+                    "hfeError" : 0.0305,
+                    "noise" : 0.029611650485436892
+                  },
+                  "waOhm" : 3.05
+                },
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-02",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 2,
+                    "hfeError" : 0.02,
+                    "noise" : 0.02
+                  },
+                  "waOhm" : 2
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-03",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 1,
+                    "hfeError" : 0.01,
+                    "noise" : 0.009708737864077669
+                  },
+                  "waOhm" : 1
+                }
+              ],
+              "nothingToCompare" : false,
+              "verdict" : "yes"
+            }
+          ],
+          "frequencyHz" : 317.3,
+          "temperatureK" : 50,
+          "values" : [
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3.05
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3.05
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1
+            }
+          ],
+          "verdict" : "yes"
+        }
+      ],
+      "sample" : "3w half",
+      "sampleUID" : "smp-3w half",
+      "substrate" : "STO(111)",
+      "verdict" : "yes"
+    }
+  ],
+  "nonMatches" : [
+    {
+      "angles" : 2,
+      "anglesRepeated" : 2,
+      "batchID" : "B",
+      "because" : [
+        "50 K, 1 mA, 317.3 Hz: 3ω differs by 50% (WA 50%), 44.7 times its error, and 1ω by 50% (WA 50%)"
+      ],
+      "groups" : [
+        {
+          "currentRmsA" : 0.001,
+          "figures" : [
+
+          ],
+          "findings" : [
+            {
+              "because" : "3ω differs by 50% (WA 50%), 44.7 times its error, and 1ω by 50% (WA 50%)",
+              "condition" : "higheronly(2w, 3w, 30%, 10%, 8)",
+              "loops" : [
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-00",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 3,
+                    "hfeError" : 0.03,
+                    "noise" : 0.03
+                  },
+                  "waOhm" : 3
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-01",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 1,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 1.5,
+                    "hfeError" : 0.015,
+                    "noise" : 0.014563106796116505
+                  },
+                  "waOhm" : 1.5
+                },
+                {
+                  "angleDeg" : 0,
+                  "datasetID" : "ds-50-02",
+                  "datasetRevision" : 1,
+                  "device" : "0deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 2,
+                    "hfeError" : 0.02,
+                    "noise" : 0.02
+                  },
+                  "waOhm" : 2
+                },
+                {
+                  "angleDeg" : 30,
+                  "datasetID" : "ds-50-03",
+                  "datasetRevision" : 1,
+                  "device" : "30deg",
+                  "harmonic" : 3,
+                  "quality" : {
+                    "even" : 0,
+                    "hfe" : 1,
+                    "hfeError" : 0.01,
+                    "noise" : 0.009708737864077669
+                  },
+                  "waOhm" : 1
+                }
+              ],
+              "nothingToCompare" : false,
+              "verdict" : "no"
+            }
+          ],
+          "frequencyHz" : 317.3,
+          "temperatureK" : 50,
+          "values" : [
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-00",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 3
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1.5
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-01",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 1,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1.5
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 0,
+              "datasetID" : "ds-50-02",
+              "datasetRevision" : 1,
+              "device" : "0deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 2
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "HFE",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1
+            },
+            {
+              "angleDeg" : 30,
+              "datasetID" : "ds-50-03",
+              "datasetRevision" : 1,
+              "device" : "30deg",
+              "harmonic" : 3,
+              "method" : "WA",
+              "quantity" : "R_AHE",
+              "unit" : "ohm",
+              "value" : 1
+            }
+          ],
+          "verdict" : "no"
+        }
+      ],
+      "sample" : "1w half",
+      "sampleUID" : "smp-1w half",
+      "substrate" : "STO(111)",
+      "verdict" : "no"
+    }
+  ],
+  "notes" : [
+    "A difference between angles that were measured once each can also be a difference between devices."
+  ],
+  "question" : "higheronly(2w, 3w)",
+  "schema" : "spinlab.screening/v1",
+  "state" : "partial"
+}

@@ -2,68 +2,64 @@ import CryptoKit
 import Foundation
 import SpinLabCore
 
-/// Which Samples meet a question, answered from the stored measurements by `ScreeningEngine` and kept as a run with an id.
-/// Reached as `--inbox-agent analyze screen`. Read-only for the Library; a run is saved in SpinLab's own data folder.
+/// The 3ω measurements of the Library as data for the screening engine, and the figures of its matches. Reached as
+/// `--inbox-agent analyze screen`. Read-only for the Library; a run is saved in SpinLab's own data folder (`ScreeningStore`).
 ///
 /// The values are those of `ThreeOmegaReadOnlyAnalysis` (R_AHE of 1ω, 2ω and 3ω by HFE and WA), and only sweeps of one
-/// temperature, current and frequency stand together (`ThreeOmegaSampleComparison`). A second source, such as a rotation
-/// measurement, adds its groups in `samples`.
+/// temperature, current and frequency stand together (`ThreeOmegaSampleComparison`). Another kind of measurement is a source of
+/// its own beside this one: it makes `ScreeningEngine.Sample`s and asks the same engine.
 enum ScreeningRun {
-    static let schemaName = "spinlab.screening/v1"
     /// How the reason of a Sample with an unreadable measurement starts.
     static let unreadPrefix = "could not be read: "
 
-    struct Report: Codable, Equatable, Sendable {
-        var schema = ScreeningRun.schemaName
-        /// Made from everything below but the figures: the same question on the same data gives the same id.
-        var id = ""
-        var question: String
-        /// Every condition with the settings it used.
-        var conditions: [String]
-        /// The Samples asked about; empty for all with a 3ω measurement.
-        var askedSamples: [String]
-        var comparedWithin: String
-        /// "done", "partial" (a measurement could not be read) or "nothingToScreen".
-        var state: String
-        var counts: [String: Int]
-        /// The data: every Dataset used, with its revision.
-        var datasets: [String: Int]
-        var matches: [ScreeningSampleResult]
-        var cannotJudge: [ScreeningSampleResult]
-        var nonMatches: [ScreeningSampleResult]
-        var notes: [String]
-    }
-
     static func run(
-        question text: String, sampleUIDs: [String], rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil
-    ) throws -> Report {
-        let question = try ScreeningQuestion.parse(text)
+        question: String, sampleUIDs: [String], rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil
+    ) throws -> ScreeningReport {
+        // A question that cannot be read is refused before minutes of reading.
+        _ = try ScreeningQuestion.parse(question)
         let samples = try samples(sampleUIDs, rootURL: rootURL, service: service, counting: counting)
-        let results = samples.all.map { ScreeningEngine.judge($0, question: question) }
-        func with(_ verdict: ScreeningVerdict) -> [ScreeningSampleResult] { ScreeningEngine.ordered(results.filter { $0.verdict == verdict }) }
         let settings = ThreeOmegaSampleComparison.Settings()
-        var report = Report(
-            question: text, conditions: question.conditions, askedSamples: sampleUIDs.sorted(),
+        var report = try ScreeningEngine.report(
+            question: question, samples: samples.all, askedSamples: sampleUIDs, datasets: samples.datasets,
             comparedWithin: String(format: "%g K, %g%% of the current, %g%% of the frequency", settings.temperatureToleranceK,
-                                   settings.currentRelativeTolerance * 100, settings.frequencyRelativeTolerance * 100),
-            state: samples.datasets.isEmpty ? "nothingToScreen" : samples.all.contains { !$0.unread.isEmpty } ? "partial" : "done",
-            counts: [:], datasets: samples.datasets, matches: with(.yes), cannotJudge: with(.cannotJudge), nonMatches: with(.no),
-            notes: ["A difference between angles that were measured once each can also be a difference between devices."]
+                                   settings.currentRelativeTolerance * 100, settings.frequencyRelativeTolerance * 100)
         )
-        report.counts = ["samples": results.count, "matches": report.matches.count, "cannotJudge": report.cannotJudge.count, "nonMatches": report.nonMatches.count]
-        report.id = try fingerprint(report)
+        report.id = try id(of: report)
         return report
     }
 
+    /// Made from everything but the id and the figures: the same question on the same data gives the same id.
+    static func id(of report: ScreeningReport) throws -> String {
+        "screen-" + SHA256.hash(data: try encode(report)).map { String(format: "%02x", $0) }.joined().prefix(12)
+    }
+
+    /// How SpinLab writes what a screening command prints and keeps. The layout is part of the id of a run.
     static func encode(_ value: some Encodable) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(value)
     }
 
-    private static func fingerprint(_ report: Report) throws -> String {
-        let digest = SHA256.hash(data: try encode(report)).map { String(format: "%02x", $0) }.joined()
-        return "screen-" + digest.prefix(12)
+    // MARK: The figures
+
+    /// Draws the loops of every group that matches, by SpinLab's standard figure run (`analyze figures`), and names them in the report.
+    static func draw(
+        _ report: inout ScreeningReport, into folder: URL, rootURL: URL, service: LibraryAssetService, counting: ((Int, Int) -> Void)? = nil
+    ) throws {
+        let wanted = Set(report.matches.flatMap(\.groups).filter { $0.verdict == .yes }.flatMap(\.values).map(\.datasetID))
+        guard !wanted.isEmpty else { return }
+        let drawn = try ThreeOmegaStandardFigureRun.run(
+            selection: .init(datasetIDs: wanted.sorted()), request: try ThreeOmegaStandardFigureRun.parseRequest(views: nil, with: nil, offset: nil),
+            rootURL: rootURL, service: service, outputFolder: folder, counting: counting
+        )
+        for sample in report.matches.indices {
+            for group in report.matches[sample].groups.indices where report.matches[sample].groups[group].verdict == .yes {
+                let datasets = Set(report.matches[sample].groups[group].values.map(\.datasetID))
+                report.matches[sample].groups[group].figures = drawn.figures
+                    .filter { !$0.datasets.isEmpty && $0.datasets.allSatisfy { datasets.contains($0.id) } }
+                    .sorted { ($0.harmonic, $0.id) < ($1.harmonic, $1.id) }.map { "\(folder.lastPathComponent)/\($0.image)" }
+            }
+        }
     }
 
     // MARK: The values
@@ -108,7 +104,8 @@ enum ScreeningRun {
     private static func loops(_ cluster: [ThreeOmegaReadOnlyAnalysis.Sweep]) -> [ScreeningLoop] {
         func loop(_ sweep: ThreeOmegaReadOnlyAnalysis.Sweep, harmonic: Int, wa: Double?, quality: ThreeOmegaLoopExtraction.Quality?) -> ScreeningLoop? {
             guard let wa, let quality else { return nil }
-            return ScreeningLoop(harmonic: harmonic, device: sweep.device, angleDeg: sweep.deviceAngleDeg, waOhm: wa, quality: quality,
+            return ScreeningLoop(harmonic: harmonic, device: sweep.device, angleDeg: sweep.deviceAngleDeg, waOhm: wa,
+                                 quality: .init(hfe: quality.hfe, hfeError: quality.hfeError, noise: quality.noise, even: quality.even),
                                  datasetID: sweep.datasetID, datasetRevision: sweep.datasetRevision)
         }
         return Dictionary(grouping: cluster, by: \.datasetID).sorted { $0.key < $1.key }.flatMap { _, sweeps -> [ScreeningLoop] in

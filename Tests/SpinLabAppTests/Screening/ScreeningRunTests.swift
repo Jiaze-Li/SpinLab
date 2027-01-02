@@ -161,7 +161,7 @@ struct ScreeningRunTests {
         let yes = (0..<48).map { sample($0, .yes, score: 99 - Double($0), because: "score \(99 - $0)") }
         let no = (48..<60).map { sample($0, .no, score: 97 - Double($0), because: "score \(97 - $0)") }
         let open = (60..<90).map { sample($0, .cannotJudge, score: nil, because: $0 < 70 ? "1ω control was not recorded" : "reason \($0)") }
-        let report = ScreeningRun.Report(id: "screen-1", question: "q", conditions: ["c"], askedSamples: [], comparedWithin: "", state: "done", counts: ["samples": 90],
+        let report = ScreeningReport(id: "screen-1", question: "q", conditions: ["c"], askedSamples: [], comparedWithin: "", state: "done", counts: ["samples": 90],
                                          datasets: [:], matches: yes, cannotJudge: open, nonMatches: no, notes: [])
         let digest = ScreeningDigest(report, page: nil, more: "")
         #expect(digest.run == nil && digest.matches.count == 48 && digest.matches[0] == "PN0 (STO) | score 99.0 | 3 angles, 0 repeated | 2 conditions | 30 K, 2 mA, 317.3 Hz: score 99")

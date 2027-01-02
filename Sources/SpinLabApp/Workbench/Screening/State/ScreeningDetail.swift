@@ -24,7 +24,7 @@ struct ScreeningDetail: Codable, Sendable {
     var samples: [Sample]
 
     /// `names` are Samples by name, UID or Batch; with `temperatureK` only what was measured there.
-    init(_ report: ScreeningRun.Report, folder: URL, names: [String], temperatureK: Double?) throws {
+    init(_ report: ScreeningReport, folder: URL, names: [String], temperatureK: Double?) throws {
         let all = report.matches + report.cannotJudge + report.nonMatches
         let tolerance = ThreeOmegaSampleComparison.Settings().temperatureToleranceK
         var chosen: [String: ScreeningSampleResult] = [:]
