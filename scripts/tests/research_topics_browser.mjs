@@ -956,6 +956,17 @@ try {
     assert.match(await text('#topics-root'), /May be out of date: the measurements changed since \(4 added\)/);
     await open(`?topic=${A}&update=upd_a3_hc_unit`, '/screening');
     assert.doesNotMatch(await text('#topics-root'), /Newer report/, 'a screening result is no newer report');
+    // A tool result added alone: in the Symmetry section beside the others, and on a page of its own without a word of an AI.
+    await open(`?topic=${A}&tab=analyses`, '/screening');
+    assert.deepEqual(await run(`[...document.querySelectorAll('[data-section="symmetry"] [data-tool]')].map((x) => x.dataset.tool)`), ['sym-5e6f7a8b', 'sym-1a2b3c4d']);
+    await open(`?topic=${A}&update=upd_r1_results`, '/screening');
+    const added = await run(`({ ids: [...document.querySelectorAll('[data-tool]')].map((x) => x.id), marks: [...document.querySelectorAll('[data-provenance]')].map((x) => x.dataset.provenance), page: document.getElementById('topics-root').innerText })`);
+    assert.deepEqual(added.ids, ['tool-sym-5e6f7a8b']);
+    assert.deepEqual([...new Set(added.marks)], ['spinlab'], 'nothing on it is an AI analysis');
+    assert.match(added.page, /no judgement[\s\S]*判断不了几重对称[\s\S]*90°、120°、150°/);
+    assert.doesNotMatch(added.page, /AI draft|Newer report/);
+    await quality('tool result alone');
+    await shotOf('12c-tool-result-alone', '#topics-root');
 
     results.push(`${sizeName}: ok`);
     await send('Target.closeTarget', { targetId });

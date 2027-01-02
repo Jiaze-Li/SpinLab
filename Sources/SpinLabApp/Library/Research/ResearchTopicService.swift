@@ -194,6 +194,10 @@ struct ResearchTopicService {
         }
 
         let updateID = Self.newID("upd")
+        // A screening result and added tool results take the synthesis over as it stands; they judge nothing.
+        let judges = draft.screening == nil && !draft.onlyAddsResults
+        // Of the topic as it is now: an update stored since the draft was made is not undone.
+        let synthesis = draft.onlyAddsResults ? existing?.updates.last?.synthesis ?? draft.synthesis : draft.synthesis
         let topicID = existing?.topic.id ?? Self.newID("top")
         let stamp = ISO8601DateFormatter().string(from: now())
         let update = ResearchUpdate(
@@ -201,10 +205,9 @@ struct ResearchTopicService {
             contentDigest: digest,
             kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
-            // A screening result takes the synthesis over as it stands; it judges nothing.
-            synthesis: draft.screening == nil
+            synthesis: judges
                 ? ResearchCarryOver.marking(Self.resolving(draft.synthesis, to: updateID), claims: draft.claims, before: existing?.updates.last?.synthesis, own: updateID)
-                : Self.resolving(draft.synthesis, to: updateID),
+                : Self.resolving(synthesis, to: updateID),
             evidence: filled.draft.evidence, samples: samples(validation.samples, of: toolResults.results), inputs: prepared.set.inputs,
             figures: prepared.set.figures, coverage: prepared.set.coverage,
             localOnly: effectiveLocalOnly ? true : nil, planRevision: draft.planRevision,
@@ -222,8 +225,8 @@ struct ResearchTopicService {
         return .init(
             state: "saved", topicID: topicID, updateID: updateID, screeningUpdateID: first?.updateID, topicCreated: topic != nil,
             writer: writer, written: (first?.written ?? []) + written, problems: notes,
-            carriedOver: draft.screening == nil ? ResearchCarryOver.markedItems(update.synthesis) : nil,
-            leftOut: draft.screening == nil ? ResearchCarryOver.leftOut(update.synthesis, claims: update.claims, before: existing?.updates.last?.synthesis) : nil
+            carriedOver: judges ? ResearchCarryOver.markedItems(update.synthesis) : nil,
+            leftOut: judges ? ResearchCarryOver.leftOut(update.synthesis, claims: update.claims, before: existing?.updates.last?.synthesis) : nil
         )
     }
 

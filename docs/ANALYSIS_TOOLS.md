@@ -34,6 +34,10 @@ The first part is the tool's answer and nothing else. The second is yours: inter
 
 **In a research update** put the id into the draft (`"toolResults": ["sym-1a2b3c4d"]`) and your reading of it into the summary and the claims; a claim cites the result by the same id in `evidence`. SpinLab calculates the result again, checks every point against its Dataset and writes the block marked `SpinLab Computed` itself; your text stands under `AI Analysis`. It refuses a point without `source`, a value that is not the R_AHE of that Dataset, mixed conditions, and another rule for half a turn than the harmonic has. Anything else, such as values a person gave you, belongs in your text, with its id.
 
+**Only the result, without a judgement:** `topics submit --topic <id> --tool-result <sym-…,…>` adds it to an existing topic as it is, also when it says that nothing can be judged. Write no draft for it and repeat no conclusion or open point: they stay as they are. Publishing follows the same authorization as every update.
+
+**A result stays on the Mac that calculated it.** On another Mac its id is unknown: run `tool symmetry --sample` there; the same values give the same id in the same version of SpinLab.
+
 **Do not claim:**
 
 - a symmetry as found when `state` is `leaning`, `candidate` or `cannotJudge`: say that it cannot be judged yet, what is likeliest and which angles to measure;
@@ -46,4 +50,4 @@ The first part is the tool's answer and nothing else. The second is yours: inter
 
 ## Adding a Tool
 
-A tool is a folder of its own under `Sources/SpinLabApp/Workbench/AnalysisTools/` with one entry, one input and one report. It uses no other part of SpinLab, so it reads no Library, publishes nothing and has no page; the same input gives the same answer with the same id (`AnalysisToolCommandTests` checks the independence). It brings its own help and an exam of made-up data with known answers and traps (`SymmetryExamTests`). `AnalysisToolCommand` runs it and `AnalysisTools/Results/` keeps the answers by id; both are SpinLab's side, not the tool's. Add one line to the table above; rules whose omission would give a wrong answer belong in the tool, not on this page.
+A tool is a folder of its own under `Sources/SpinLabApp/Workbench/AnalysisTools/` with one entry, one input and one report. It uses no other part of SpinLab, so it reads no Library, publishes nothing and has no page; the same input gives the same answer with the same id (`AnalysisToolCommandTests` checks the independence). It brings its own help and an exam of made-up data with known answers and traps (`SymmetryExamTests`). `AnalysisToolCommand` runs it and `AnalysisTools/Results/` keeps the answers by id; both are SpinLab's side, not the tool's. To let its results into a research update, write its check there: an `AnalysisToolCheck` that calculates the kept input again and compares every value with the one SpinLab reads today from its Dataset, as strictly as `SymmetryCheck`, and one line in `AnalysisToolPublication.checks`. What it cannot compare it refuses, never lets through with a remark. How the result looks on the topic page goes into `topics-tools.js`. Add one line to the table above; rules whose omission would give a wrong answer belong in the tool, not on this page.

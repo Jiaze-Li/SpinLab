@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> [--update <id>] | draft --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--approve <label>] [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | submit --approve <label> --topic <id> | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> [--update <id>] | draft --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--approve <label>] [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | submit --approve <label> --topic <id> | submit --tool-result <id,…> --topic <id> | screen --topic <id> --task <label> [--where '<conditions>' --reason <why not the rule>] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] (needed by save, submit, screen, publish and publish-scope set | clear | confirm-isolated) [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -93,6 +93,7 @@ extension InboxAgentCommandLine {
             throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(unreadable(error))")
         }
         guard draft.screening == nil else { throw AppError.validation("A draft cannot hold a screening result. Only topics submit --approve publishes one, and only the result SpinLab showed last") }
+        if draft.onlyAddsResults { throw AppError.validation("This draft has tool results and no claim. To add them without a judgement leave the draft out: topics submit --topic <id> --tool-result <id,…>") }
         return draft
     }
 

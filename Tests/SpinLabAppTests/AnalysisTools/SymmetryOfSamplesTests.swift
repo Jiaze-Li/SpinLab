@@ -36,13 +36,13 @@ struct SymmetryOfSamplesTests {
         #expect(answer.results.map(\.harmonic) == [1, 1, 2, 2, 3, 3] && answer.results.map { $0.temperatureK.rounded() } == [30, 60, 30, 60, 30, 60])
         #expect(answer.results.map(\.halfTurn) == ["same", "same", "opposite", "opposite", "same", "same"])
         let third = try #require(answer.results.first { $0.harmonic == 3 && $0.temperatureK < 40 })
-        let report = try lab.tools.load(third.id)
+        let report: SymmetryReport = try lab.tools.load(third.id)
         #expect(report.state == .conclusion && report.fold == 2 && third.summary == report.summary && third.state == "conclusion", "\(report.summary)")
         // Every value with its Dataset and device; 180° is a second device of the direction 0°.
         #expect(Set(report.input.points.compactMap(\.source)) == Set((before + [other]).compactMap(\.source)))
         #expect(report.input.points.map(\.device) == ["0deg", "30deg", "60deg", "90deg", "120deg", "150deg", "180deg"])
         #expect(report.angles == 6 && report.opposites?.map(\.agree) == [true] && report.devices?.single == [30, 60, 90, 120, 150])
-        #expect(answer.results.contains { Set((try? lab.tools.load($0.id))?.input.points.compactMap(\.source) ?? []) == Set(warm.compactMap(\.source)) })
+        #expect(answer.results.contains { Set((try? lab.tools.load($0.id) as SymmetryReport)?.input.points.compactMap(\.source) ?? []) == Set(warm.compactMap(\.source)) })
         // The only device at 90 K is in no result, and the answer says so for each harmonic.
         #expect(answer.leftOut.filter { $0.datasetID == alone.source }.map(\.reason) == Array(repeating: "the only direction measured under this condition", count: 3))
         #expect(try ThreeOmegaReadOnlyAnalysisTests().snapshot(lab.world.e.root) == unchanged)

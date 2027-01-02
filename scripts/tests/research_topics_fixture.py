@@ -370,6 +370,7 @@ def build(out: Path, images: bool = True) -> None:
 
 SCREENING_QUESTION = "一阶各角度近似相同，二阶或三阶随角度变"
 UPD_S0, UPD_S1, UPD_S2 = "upd_s0_screening", "upd_s1_screening", "upd_s2_screening"
+UPD_R1 = "upd_r1_results"
 
 
 def build_screening(out: Path, images: bool = True) -> None:
@@ -447,6 +448,25 @@ def build_screening(out: Path, images: bool = True) -> None:
     status["screenings"] = {UPD_S1: {"updateID": UPD_S1, "state": "changed", "added": 4, "revised": 0, "gone": 0},
                             UPD_S2: {"updateID": UPD_S2, "state": "current", "added": 0, "revised": 0, "gone": 0}}
     (folder / "status.json").write_text(json.dumps(status, indent=1), encoding="utf-8")
+
+
+def build_results(out: Path) -> None:
+    """Adds a result of `tool symmetry` alone to topic A, as `topics submit --tool-result` stores it: one that cannot be judged,
+    with the judgement of the topic taken over as it stands."""
+    folder = out / "research" / TOPIC_A
+    topic = json.loads((folder / "topic.json").read_text(encoding="utf-8"))
+    latest = json.loads((folder / "updates" / topic["updateIDs"][-1] / "update.json").read_text(encoding="utf-8"))
+    b = UpdateBuilder(TOPIC_A, UPD_R1, latest["id"], "2026-12-29T09:00:00Z", "recomputation", "Symmetry: PN9-a, R_AHE(3ω), 30 K",
+                      "1 result calculated by SpinLab and added as it is. No judgement was written and none was changed.")
+    b.u["author"] = {"kind": "spinlab", "name": "SpinLab, added by an AI"}
+    b.u["synthesis"] = latest["synthesis"]
+    b.u["samples"] = [sample(9)]
+    result = tool_result(9, 30)
+    b.u["toolResults"] = [{**result, "id": "sym-5e6f7a8b", "toolVersion": 3, "state": "cannotJudge", "notes": [], "points": result["points"][:3],
+                           "summary": ["判断不了几重对称。最像 2 重（可信度 41%），不能当结论。", "先补测这几个角度：90°、120°、150°。"]}]
+    write_update(folder, b)
+    topic["updateIDs"].append(UPD_R1)
+    (folder / "topic.json").write_text(json.dumps(topic, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 HOSTILE = '<img src=x onerror="window.__xss=1">'

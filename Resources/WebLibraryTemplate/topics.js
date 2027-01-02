@@ -42,13 +42,14 @@
   }
 
   // ---- shared pieces ------------------------------------------------------------------------------
-  // Published screening results stand in a section of their own; the rest of the topic reads as if they were not there.
-  const withoutScreenings = (loaded) => ({ ...loaded, updates: (loaded.updates || []).filter((u) => !u.data?.screening) });
+  // Published screening results and added tool results stand in sections of their own; the rest of the topic reads as if they were
+  // not there, because they judge nothing.
+  const judgements = (loaded) => ({ ...loaded, updates: (loaded.updates || []).filter((u) => !u.data?.screening && !R.onlyAddsResults(u.data)) });
   const topicContext = (loaded) => ({ topicId: loaded.topic.id, updates: loaded.updates, status: loaded.status });
 
   // One rule for "Current judgement" on both the Research list and the topic page.
   function currentJudgement(loaded) {
-    const readable = withoutScreenings(loaded).updates.filter((u) => u.data);
+    const readable = judgements(loaded).updates.filter((u) => u.data);
     const latest = readable[readable.length - 1] || null;
     if (!latest) return { readable, latest: null, syn: {}, known: [] };
     const syn = latest.data.synthesis || {};
@@ -106,7 +107,7 @@
       root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox(all.problem)}`;
       return state("error");
     }
-    const loaded = withoutScreenings(all);
+    const loaded = judgements(all);
     const ctx = topicContext(loaded);
     const { readable, latest, syn, known } = currentJudgement(loaded);
     setTitle(loaded.topic.title);
@@ -159,7 +160,7 @@
       </div>
       <div class="rs-analysis-list">
         ${R.screeningSection(all)}
-        ${R.symmetrySection(ctx, readable)}
+        ${R.symmetrySection(ctx, all.updates)}
         <section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare" data-empty="true" hidden>
           <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="cmp-h">Compare</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Comparison Tool</span></div>
           <p class="rs-empty">No comparison analyses published for this topic yet.</p>
@@ -332,7 +333,9 @@
     }
     const screened = all.updates.find((u) => u.id === updateId && u.data?.screening);
     if (screened) return renderScreening(all, screened);
-    const loaded = withoutScreenings(all);
+    const added = all.updates.find((u) => u.id === updateId && R.onlyAddsResults(u.data));
+    if (added) return renderResults(all, added);
+    const loaded = judgements(all);
     const ctx = topicContext(loaded);
     const position = loaded.updates.findIndex((u) => u.id === updateId);
     const crumbTopic = [loaded.topic.title, R.href({ topic: topicId })];
@@ -404,6 +407,18 @@
       state("ready");
     };
     draw();
+  }
+
+  // ---- results of analysis tools added without a judgement --------------------------------------------
+  function renderResults(loaded, update) {
+    const ctx = topicContext(loaded);
+    const topicHref = R.href({ topic: ctx.topicId });
+    setTitle(update.data.title);
+    root.innerHTML = `${header(update.data.title, [["Research", RESEARCH_HREF], [loaded.topic.title, topicHref]], R.resultsMeta(update), "Calculated by SpinLab · no judgement")}
+      ${statusNotice(loaded)}<p class="rs-summary">${esc(update.data.summary)}</p>
+      ${R.symmetrySection(ctx, [update], { anchor: true })}
+      <div class="rs-jumps"><a href="${esc(topicHref)}">View research →</a></div>`;
+    state("ready");
   }
 
   // ---- one Sample: its topics and its updates, separately -------------------------------------------

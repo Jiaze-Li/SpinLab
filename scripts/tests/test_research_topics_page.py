@@ -133,6 +133,7 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
         shutil.copy(out / name, screened / name)
     shutil.copytree(out / "research", screened / "research")
     fixture.build_screening(screened)
+    fixture.build_results(screened)
     _harmonic_case(out)
     _two_sample_case(out, "harmonics-before", recorded=False)
     _two_sample_case(out, "harmonics-two", recorded=True)
@@ -281,6 +282,19 @@ def test_the_online_check_reads_a_screening_result_as_published(site: Path, tmp_
         other["title"] = other["summary"] = other["screening"]["question"] = "Another result"
         status, reason, _, _ = publish.verify_page_readable(url, fixture.TOPIC_A, fixture.UPD_S2, json.dumps(other).encode(), 1, 0.5)
         assert status == "notReadable" and "expected update text" in reason
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
+def test_the_online_check_reads_a_tool_result_added_alone(site: Path, tmp_path: Path) -> None:
+    import publish_research_topics as publish
+
+    folder = tmp_path / "site"
+    shutil.copytree(site / "screening", folder)
+    shutil.copy(site / "mobile-store.js", folder)
+    update = (folder / "research" / fixture.TOPIC_A / "updates" / fixture.UPD_R1 / "update.json").read_bytes()
+    with _serve(folder) as url:
+        status, reason, checks, _ = publish.verify_page_readable(url, fixture.TOPIC_A, fixture.UPD_R1, update, 1, 0.5)
+    assert status == "readable", (reason, checks)
 
 
 @contextlib.contextmanager
