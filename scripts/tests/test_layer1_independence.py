@@ -249,8 +249,10 @@ def test_index_html_checks_news_availability_before_redirect() -> None:
     html = (TEMPLATE_DIR / "index.html").read_text(encoding="utf-8")
     assert 'fetch("./news.html", { method: "HEAD" })' in html
     assert 'if (r.ok) location.replace("./news.html")' in html
-    assert 'href="./news.html"' in html
-    assert 'href="./topics.html?view=research"' in html
+    assert "./site-nav.js" in html
+    site_nav = (TEMPLATE_DIR / "site-nav.js").read_text(encoding="utf-8")
+    assert '"./news.html"' in site_nav
+    assert '"./topics.html?view=research"' in site_nav
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
