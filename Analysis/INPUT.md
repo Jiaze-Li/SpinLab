@@ -38,6 +38,38 @@ changes; the lead and lock-in signs are right. A fitted ΔT is the same at all t
 all, so what is left there can still be heating where the sign agrees.
 ```
 
+## noise
+
+```
+noise (数据体检：信噪比), version 1
+answers: 这个样品的数据能不能信（数据体检之一，几个体检都要看）：噪声多大，霍尔回线的高度比它自己的误差大多少倍，看不出回线的最多可能有多大；can this data be trusted: signal to noise of the Hall loop, error of the loop height, upper limit
+example: 这个样品的数据能不能信？
+method:  直线 V = b + kH 的截距：s²(b) = s² ΣHₖ²/[nΣHₖ² − (ΣHₖ)²]，s² = Σ(Vₖ − b − kHₖ)²/(n − 2)；h = (b₊ − b₋)/2，u(h) = ½√[s²(b₊) + s²(b₋)]; JCGM 100:2008, Guide to the Expression of Uncertainty in Measurement (GUM), H.3.2 and 5.1.2, doi:10.59161/JCGM100-2008E
+
+Columns of the table:
+  sweep (needed): The name of the sweep of the field. Every repeat has one of its own; harmonics recorded together may share it
+  field_T (needed): The applied field, with its sign. The sweep goes to both signs
+  harmonic (needed): Which harmonic the row is, 1, 2 or 3. Only whoever measured can say it
+  voltage_V (needed): The Hall voltage of that harmonic, rms, with its sign, as it was read: not smoothed, not antisymmetrised
+  device (if known): The name of the device
+  temperature_K (if known): The temperature
+  current_A (if known): The current, rms
+  frequency_Hz (if known): The frequency of the current
+
+A straight line is fitted to each end of the sweep, beyond 0.7 of the largest field. Half the difference of their values at zero field is
+the height of the loop. The scatter of the readings about the two lines gives the noise of one reading and, by least squares, the standard
+error of the height. The signal to noise is the height divided by this error, for each sweep and harmonic.
+
+A sweep whose height is below twice its error still says something: the height is not larger than about the value given. That is a
+result and no reason to throw it away. Much scatter in a large signal is another matter.
+
+`state` is always measured: the report gives numbers and draws no line. There is no `score`.
+
+The error holds only what scatters within one sweep. What changes from one sweep to the next, such as the temperature or a contact, is not
+in it, so repeats often differ by more. A large signal to noise does not say that the signal is the right one: a loop that
+another harmonic or a bad contact brings in has little noise too.
+```
+
 ## symmetry
 
 ```
