@@ -67,8 +67,12 @@ struct AnalysisOfSamples {
         return names.map { Sample(uid: $0.key, name: $0.value) }.sorted { ($0.name, $0.uid) < ($1.name, $1.uid) }
     }
 
-    /// The answer, and each result as it is kept.
+    /// The answer, and each result as it is kept. A result holds the rows of its own series and no others, and `harmonics` and `temperatureK`
+    /// only leave out whole series. So its id is the same with and without them, and publishing, which asks without them, finds it again.
     func run(_ samples: [Sample], counting: ((Int, Int) -> Void)? = nil) throws -> (answer: Answer, kept: [AnalysisToolResult]) {
+        for (name, given) in [("harmonic", !harmonics.isEmpty), ("temperature", temperatureK != nil)] where given && !analysis.columns.contains(where: { $0.name == name && $0.need == .each }) {
+            throw AppError.validation("--\(name) goes with analyses that give each \(name) a result of its own. \(analysis.name) reads all of them at once, and leaving some out by hand would change its answer")
+        }
         let report = try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: samples.map(\.uid)), rootURL: rootURL, service: assets, counting: counting)
         var answer = Answer(tool: analysis.name, library: rootURL.path, samples: samples, results: [], leftOut: [], notes: [])
         for input in report.inputs where !input.reasons.isEmpty {

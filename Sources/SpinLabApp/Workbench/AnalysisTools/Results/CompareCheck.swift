@@ -38,7 +38,7 @@ struct CompareCheck {
         }
 
         var sampleUIDs: [String] = []
-        var datasetToEntry: [String: CompareInput.Entry] = [:]
+        var revisions: [String: Int] = [:]
         for item in flatEntries {
             guard let source = item.entry.source, !source.isEmpty else {
                 throw AnalysisToolRefusal("an entry in group \(item.group.label) names no Dataset in `source`")
@@ -46,11 +46,11 @@ struct CompareCheck {
             guard let uid = item.entry.sampleUID, !uid.isEmpty else {
                 throw AnalysisToolRefusal("an entry in group \(item.group.label) names no `sampleUID`")
             }
-            guard let catalogEntry = try assets.listMeasurementCatalog(query: .init(datasetID: source), includeSourceOnly: false, rootURL: rootURL).datasets.first(where: { $0.datasetID == source }), catalogEntry.sampleUID == uid else {
+            guard let catalogEntry = try entry(source), catalogEntry.sampleUID == uid else {
                 throw AnalysisToolRefusal("Dataset \(source) is not in this Library under Sample \(uid)")
             }
             sampleUIDs.append(uid)
-            datasetToEntry[source] = item.entry
+            revisions[source] = catalogEntry.revision
         }
 
         let uniqueUIDs = Array(Set(sampleUIDs)).sorted()
@@ -89,6 +89,9 @@ struct CompareCheck {
             let sweeps = (sweepsByDataset[source] ?? []).filter { $0.sampleUID == uid }
             guard let selectedSweep = Self.sweep(forHarmonic: harmonic, in: sweeps) else {
                 throw AnalysisToolRefusal("Dataset \(source) has no \(harmonic)ω sweep in this Library")
+            }
+            guard selectedSweep.datasetRevision == revisions[source] else {
+                throw AnalysisToolRefusal("Dataset \(source) changed while it was read. Run the tool again")
             }
             guard let freshValue = Self.value(quantity: quantity, harmonic: harmonic, method: method, in: sweeps) else {
                 throw AnalysisToolRefusal("Dataset \(source) does not provide \(quantity)(\(harmonic)ω)\(method.map { " \($0)" } ?? "") today")
@@ -143,6 +146,11 @@ struct CompareCheck {
             table: (["\(variable),sample,\(quantity)_\(report.input.quantityUnit),device,temperature_K,source"] + rows).joined(separator: "\n"),
             datasets: verifiedSweeps.map { .init(id: $0.sweep.datasetID, revision: $0.sweep.datasetRevision) }.sorted { $0.id < $1.id }
         )
+    }
+
+    /// The one Dataset with this id, nil when the Library has none.
+    private func entry(_ datasetID: String) throws -> MeasurementCatalogEntry? {
+        try assets.listMeasurementCatalog(query: .init(datasetID: datasetID), includeSourceOnly: false, rootURL: rootURL).datasets.first { $0.datasetID == datasetID }
     }
 
     static func isTemperatureVariable(_ name: String) -> Bool {
