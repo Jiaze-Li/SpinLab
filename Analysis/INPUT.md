@@ -41,6 +41,38 @@ It cannot tell a bad contact from a current source at its limit, nor these from 
 from a 3ω of the film itself that does not change with the field. A small D says nothing about noise, a wrong scale of 1ω or swapped leads.
 ```
 
+## compare
+
+```
+compare (对比), version 1
+answers: 按生长参数或条件对比多个样品的趋势、组间差异与范围重叠；compare samples or conditions across a controlled growth parameter or variable
+example: 不同激光能量（或氧气压）下，这几个样品的 3ω R_AHE 怎么变化？
+method:  ρ = 1 − 6Σdᵢ² / (n(n²−1)), OLS slope; Spearman, Am. J. Psychol. 15, 72 (1904), doi:10.2307/1412159
+
+Columns of the table:
+  parameter_<unit> (needed): The controlled growth parameter or variable to compare by, with its unit (e.g. parameter_mJ, parameter_mTorr, parameter_K, or parameter_1)
+  value_<unit> (needed): The measured quantity to compare, with its unit (e.g. value_ohm or value_T)
+  sample (needed): The name of the Sample each row belongs to
+  by (if known; each value gets its own result): The name of the parameter being compared (e.g. frontEnergy, oxygenPressure)
+  substrate (if known; each value gets its own result): The substrate of the Sample; Samples on different substrates are never mixed
+  harmonic (if known; each value gets its own result): Which harmonic this row is (1, 2, or 3)
+  device (if known; each value gets its own result): The name of the device
+  temperature_K (if known; each value gets its own result): The measurement temperature in K
+  current_A (if known; each value gets its own result): The rms current in A
+  frequency_Hz (if known; each value gets its own result): The frequency of the current in Hz
+
+Groups aligned rows that share all conditions by the controlled numeric parameter, summarizes each group, compares every pair of groups, and
+describes the monotonic trend across the group means. At least two distinct parameter values are required in a series; a single group is refused.
+
+`state`:
+  compared  two or more distinct parameter groups were compared.
+`score` is the ordinary least squares R² (from 0 to 1) of the linear fit across group means when defined.
+
+Taken for granted: rows in one series share the same substrate, harmonic, device, excitation current and frequency, and (for growth parameters)
+temperature. Repeated measurements are kept as separate entries and never dropped. A monotonic trend or slope across a few samples is a
+description of the given data, not proof of causation or statistical significance.
+```
+
 ## heating
 
 ```

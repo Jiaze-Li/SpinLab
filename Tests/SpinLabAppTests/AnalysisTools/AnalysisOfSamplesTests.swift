@@ -107,4 +107,117 @@ struct AnalysisOfSamplesTests {
         let stored = try lab.world.update(try lab.save([result.id])).toolResults?.first
         #expect(stored?.quantity == "V(H)" && stored?.summary == result.summary && Set(stored?.datasets?.map(\.id) ?? []) == [good, bad, alone])
     }
+
+    private func addGrowth(_ sampleUID: String, batchID: String, fields: [GrowthRawField], root: URL, store: LibraryStore) throws {
+        let submission = GrowthAppendSubmission(
+            operationID: "op-\(UUID().uuidString.prefix(8))",
+            batchID: batchID,
+            growthTypeID: "pld",
+            fields: fields,
+            sampleUIDs: [sampleUID],
+            origin: .historical(pldConventions: false),
+            orderCheck: .acknowledged
+        )
+        try store.commitGrowthAppend(submission, rootURL: root)
+    }
+
+    private func addSample(batchID: String, substrate: String, root: URL, store: LibraryStore) throws -> String {
+        let made = try AssetTestSupport.makeSample(store: store, root: root, batch: batchID)
+        let uid = try #require(made.sampleUID)
+        if var loaded = store.sampleRecords.listed(in: store.v2SampleDirectoryURL(root, sampleUID: uid)) {
+            loaded.substrateDisplay = substrate
+            loaded.substrateRaw = substrate
+            loaded.substrateTokens = [substrate]
+            try store.writeSampleChecked(loaded, to: store.v2SampleDirectoryURL(root, sampleUID: uid))
+        }
+        return uid
+    }
+
+    @Test("tool compare aligns multiple samples by growth parameter and reports leftOut reasons")
+    func compareGrowthVariableAcrossSamples() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        let store = LibraryStore()
+        let root = lab.world.e.root
+        let uidA = lab.world.e.s.uidA
+        let sampleA = try #require(lab.world.e.service.activeSample(uidA, rootURL: root))
+        let uidB = try addSample(batchID: "PN2", substrate: sampleA.substrateDisplay, root: root, store: store)
+        let uidOtherSub = try addSample(batchID: "PN3", substrate: "STO(111)", root: root, store: store)
+        let uidMissing = try addSample(batchID: "PN4", substrate: sampleA.substrateDisplay, root: root, store: store)
+
+        try addGrowth(uidA, batchID: sampleA.batchId, fields: [.init("frontEnergy", "1.5")], root: root, store: store)
+        try addGrowth(uidB, batchID: "PN2", fields: [.init("frontEnergy", "2.5")], root: root, store: store)
+        try addGrowth(uidOtherSub, batchID: "PN3", fields: [.init("frontEnergy", "3.5")], root: root, store: store)
+
+        typealias T = ThreeOmegaReadOnlyAnalysisTests
+        _ = try lab.measure(0, factor: 1.0, salt: 10, temperature: "30")
+        _ = try T().add(lab.world.e, device: "0deg", csv: ScreeningRunTests.thirdScaled(T.csv(salt: 11, temperature: "30"), by: 2.0), temperature: "30", sampleUID: uidB)
+        _ = try T().add(lab.world.e, device: "0deg", csv: ScreeningRunTests.thirdScaled(T.csv(salt: 12, temperature: "30"), by: 3.0), temperature: "30", sampleUID: uidOtherSub)
+        _ = try T().add(lab.world.e, device: "0deg", csv: ScreeningRunTests.thirdScaled(T.csv(salt: 13, temperature: "30"), by: 4.0), temperature: "30", sampleUID: uidMissing)
+
+        let (answer, exitCode) = try ask(lab, ["--sample", "\(uidA),\(uidB),\(uidOtherSub),\(uidMissing)", "--by", "frontEnergy", "--harmonic", "3"], of: "compare")
+        #expect(exitCode == 0)
+        #expect(answer.results.count == 1)
+        let res = try #require(answer.results.first)
+        #expect(res.id.hasPrefix("com-"))
+        #expect(Set(res.sampleUIDs ?? []) == Set([uidA, uidB]))
+        #expect(res.summary.first?.contains("increasing") == true)
+        #expect(answer.leftOut.contains { $0.sampleUID == uidOtherSub && $0.reason.contains("2") })
+        #expect(answer.leftOut.contains { $0.sampleUID == uidMissing && $0.reason.contains("missing growth parameter") })
+    }
+
+    @Test("tool compare works across temperatures and recomputes by result id")
+    func compareTemperatureAndRecomputeByID() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        _ = try lab.measure(0, factor: 1.0, salt: 1, temperature: "30")
+        _ = try lab.measure(0, factor: 1.8, salt: 2, temperature: "60")
+
+        let (answer, exitCode) = try ask(lab, ["--sample", lab.world.e.s.uidA, "--by", "temperature", "--harmonic", "3"], of: "compare")
+        #expect(exitCode == 0)
+        let res = try #require(answer.results.first)
+        #expect(res.id.hasPrefix("com-"))
+        #expect(res.summary.first?.contains("increasing") == true)
+
+        var environment = InboxAgentCommandLine.Environment()
+        environment.isolation = nil
+        environment.toolResultsFolder = lab.tools.folder
+        let again = try InboxAgentCommandLine.run(
+            command: "tool",
+            arguments: ["SpinLab", "--inbox-agent", "tool", "compare", "--result", res.id],
+            environment: environment
+        )
+        #expect(again.exitCode == 0)
+    }
+
+    @Test("CLI validation for --by and retirement of analyze compare")
+    func compareCLIValidation() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        _ = try lab.measure(0, factor: 1.0, salt: 1, temperature: "30")
+        let uid = lab.world.e.s.uidA
+        let file = lab.world.scratch.appending(path: "cmp.csv")
+        try "parameter_mJ,value_ohm,sample\n1,2,A\n2,4,B\n".write(to: file, atomically: true, encoding: .utf8)
+
+        #expect(throws: AppError.self) { try ask(lab, ["--sample", uid], of: "compare") }
+        #expect(throws: AppError.self) { try ask(lab, ["--sample", uid, "--by", "frontEnergy"], of: "symmetry") }
+        #expect(throws: AppError.self) { try ask(lab, ["--sample", uid, "--by", "temperature", "--temperature", "30"], of: "compare") }
+        #expect(throws: AppError.self) {
+            var environment = InboxAgentCommandLine.Environment()
+            environment.isolation = nil
+            environment.toolResultsFolder = lab.tools.folder
+            _ = try InboxAgentCommandLine.run(
+                command: "tool",
+                arguments: ["SpinLab", "--inbox-agent", "tool", "compare", "--in", file.path, "--by", "frontEnergy"],
+                environment: environment
+            )
+        }
+        #expect(throws: AppError.self) {
+            var environment = InboxAgentCommandLine.Environment()
+            environment.isolation = nil
+            environment.toolResultsFolder = lab.tools.folder
+            _ = try InboxAgentCommandLine.run(
+                command: "analyze",
+                arguments: ["SpinLab", "--inbox-agent", "analyze", "compare", "--help"],
+                environment: environment
+            )
+        }
+    }
 }

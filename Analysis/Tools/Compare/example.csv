@@ -1,0 +1,6 @@
+# Made-up data comparing three synthetic samples across frontEnergy (mJ).
+parameter_mJ,value_ohm,sample,by,substrate,harmonic,device,temperature_K,current_A,frequency_Hz
+1.0,2.0,S1,frontEnergy,LSAT(001),3,0deg,30,0.001,100
+2.0,4.0,S2,frontEnergy,LSAT(001),3,0deg,30,0.001,100
+2.0,4.4,S2,frontEnergy,LSAT(001),3,0deg,30,0.001,100
+3.0,6.0,S3,frontEnergy,LSAT(001),3,0deg,30,0.001,100

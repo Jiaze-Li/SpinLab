@@ -6,7 +6,7 @@ import SpinLabCore
 /// `--inbox-agent tool …`: the analyses beside the screening engine. This command knows none of them by name: it reads the words, runs the
 /// one that was named on a Sample or on a table, and keeps the results under their ids. Without a name it lists them.
 enum AnalysisToolCommand {
-    static let usage = "--inbox-agent tool list; or tool <name> --sample <name, uid or batch,…> | --topic <id>, each with [--harmonic 1,2,3] [--method HFE|WA] [--temperature <K>] [--library <folder>]; or tool <name> --in <table.csv> | --result <id>; each with [--out <file>]; or tool <name> --help"
+    static let usage = "--inbox-agent tool list; or tool <name> --sample <name, uid or batch,…> | --topic <id>, each with [--by <parameter>] [--harmonic 1,2,3] [--method HFE|WA] [--temperature <K>] [--library <folder>]; or tool <name> --in <table.csv> | --result <id>; each with [--out <file>]; or tool <name> --help"
 
     /// The results of a table somebody handed in.
     private struct Given: Encodable {
@@ -15,12 +15,12 @@ enum AnalysisToolCommand {
         var unusedColumns: [String]
     }
 
-    private static let libraryWords = ["--harmonic", "--method", "--temperature", "--library"]
+    private static let libraryWords = ["--by", "--harmonic", "--method", "--temperature", "--library"]
 
     private static let help = """
     For a Sample in the Library use --sample: SpinLab writes the table itself (HFE, or --method WA), and lists in `leftOut` what is in no result and why.
-    Copy no numbers. --topic does it for every Sample of a research topic. --in takes a table of values that are not in the Library; such a
-    result cannot be published as SpinLab's.
+    Copy no numbers. --topic does it for every Sample of a research topic. Analyses that compare Samples take --by <parameter> (e.g. frontEnergy,
+    oxygenPressure, or temperature). --in takes a table of values that are not in the Library; such a result cannot be published as SpinLab's.
     """
 
     /// Exit code: 0 the answer was calculated (also "cannot judge"), 1 a kept result comes out differently today, 3 nothing could be analysed.
@@ -49,7 +49,7 @@ enum AnalysisToolCommand {
             if let kept, kept.report.tool != name { throw AppError.validation("\(kept.id) is a result of \(kept.report.tool), not of \(name)") }
             let table = try kept?.report.table ?? AnalysisTable(csv: String(contentsOf: URL(fileURLWithPath: words["--in"] ?? ""), encoding: .utf8))
             let outcome = try analysis.run(table)
-            let results = outcome.reports.map { AnalysisToolResult($0, sampleUID: kept?.sampleUID, method: kept?.method) }
+            let results = outcome.reports.map { AnalysisToolResult($0, sampleUID: kept?.sampleUID, sampleUIDs: kept?.sampleUIDs, method: kept?.method, parameter: kept?.parameter) }
             try store.keep(results)
             let given = Given(results: results, refused: outcome.refused, unusedColumns: outcome.unusedColumns)
             return try written(given, kept.map { [$0] != results } == true ? 1 : results.isEmpty ? 3 : 0, to: output)
@@ -64,6 +64,15 @@ enum AnalysisToolCommand {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
         func list(_ name: String) -> [String] { (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
         var question = AnalysisOfSamples(analysis: analysis, rootURL: root, assets: assets)
+        if words["--by"] != nil && !AnalysisLibraryTable.takesParameter(analysis) {
+            throw AppError.validation("--by goes with analyses that compare across a parameter; \(analysis.name) does not take --by")
+        }
+        if AnalysisLibraryTable.takesParameter(analysis) {
+            guard let by = words["--by"], !by.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw AppError.validation("tool \(analysis.name) with --sample or --topic needs --by <parameter> (e.g. frontEnergy, oxygenPressure, or temperature)")
+            }
+            question.parameter = by
+        }
         if let method = words["--method"] {
             guard AnalysisLibraryTable.methods.contains(method) else { throw AppError.validation("--method is \(AnalysisLibraryTable.methods.joined(separator: " or "))") }
             question.method = method
@@ -79,6 +88,9 @@ enum AnalysisToolCommand {
         // A choice among conditions gives the same results, only fewer; a choice among the values of one result would change it.
         for (word, column) in [("--harmonic", "harmonic"), ("--temperature", "temperature")] where words[word] != nil && !analysis.columns.contains(where: { $0.name == column && $0.need == .each }) {
             throw AppError.validation("\(word): \(analysis.name) puts every \(column) into one result, so it takes all of them")
+        }
+        if let by = question.parameter, AnalysisLibraryTable.resolveParameter(by)?.canonical == "temperature", words["--temperature"] != nil {
+            throw AppError.validation("--temperature cannot be used together with --by temperature")
         }
         var samples: [AnalysisOfSamples.Sample]
         if let topicID = words["--topic"] {

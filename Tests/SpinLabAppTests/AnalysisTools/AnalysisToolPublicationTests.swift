@@ -100,4 +100,56 @@ struct AnalysisToolPublicationTests {
         _ = try lab.measure(120, factor: 1, salt: 9)
         try lab.expectRefused(report.id, saying: "a Dataset of the Sample was added or corrected")
     }
+
+    @Test("A multi-sample compare result publishes with all participating samples and refuses tampering")
+    func publishMultiSampleCompareResult() throws {
+        let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
+        let uidA = lab.world.e.s.uidA
+        let sampleA = try #require(lab.world.e.service.activeSample(uidA, rootURL: lab.world.e.root))
+        let uidB = lab.world.e.s.uidB
+        let store = LibraryStore()
+        if var sampleB = lab.world.e.service.activeSample(uidB, rootURL: lab.world.e.root) {
+            sampleB.substrateDisplay = sampleA.substrateDisplay
+            sampleB.substrateRaw = sampleA.substrateRaw
+            try store.writeSampleChecked(sampleB, to: store.v2SampleDirectoryURL(lab.world.e.root, sampleUID: uidB))
+        }
+        try store.commitGrowthAppend(GrowthAppendSubmission(
+            operationID: "op-a", batchID: sampleA.batchId, growthTypeID: "pld",
+            fields: [.init("frontEnergy", "1.5")], sampleUIDs: [uidA],
+            origin: .historical(pldConventions: false), orderCheck: .acknowledged
+        ), rootURL: lab.world.e.root)
+        let sampleB = try #require(lab.world.e.service.activeSample(uidB, rootURL: lab.world.e.root))
+        try store.commitGrowthAppend(GrowthAppendSubmission(
+            operationID: "op-b", batchID: sampleB.batchId, growthTypeID: "pld",
+            fields: [.init("frontEnergy", "2.5")], sampleUIDs: [uidB],
+            origin: .historical(pldConventions: false), orderCheck: .acknowledged
+        ), rootURL: lab.world.e.root)
+
+        _ = try T().add(lab.world.e, device: "0deg", csv: ScreeningRunTests.thirdScaled(T.csv(salt: 1, temperature: "30"), by: 1.0), temperature: "30", sampleUID: uidA)
+        _ = try T().add(lab.world.e, device: "0deg", csv: ScreeningRunTests.thirdScaled(T.csv(salt: 2, temperature: "30"), by: 2.0), temperature: "30", sampleUID: uidB)
+
+        let compare = try #require(analyses.first { $0.name == "compare" })
+        let question = AnalysisOfSamples(analysis: compare, rootURL: lab.world.e.root, assets: lab.world.e.service, parameter: "frontEnergy")
+        let kept = try question.run([.init(uid: uidA, name: sampleA.displayName), .init(uid: uidB, name: sampleB.displayName)]).kept
+        try lab.tools.keep(kept)
+        let third = try #require(kept.first { $0.report.conditions.contains("harmonic 3") })
+        #expect(third.id.hasPrefix("com-"))
+        #expect(Set(third.sampleUIDs ?? []) == Set([uidA, uidB]))
+
+        let saved = try lab.save([third.id])
+        let update = try lab.world.update(saved)
+        let stored = try #require(update.toolResults?.first)
+        #expect(stored.id == third.id && stored.tool == "compare")
+        #expect(Set(stored.sampleUIDs ?? []) == Set([uidA, uidB]))
+        #expect(Set(update.samples.map(\.uid)).isSuperset(of: [uidA, uidB]))
+        #expect(stored.datasets?.count == 2)
+
+        // Tampered table produces a different id and is refused against today's Library.
+        let firstLine = try #require(third.report.table.csv.split(separator: "\n").dropFirst().first).split(separator: ",")
+        let tamperedCSV = third.report.table.csv.replacingOccurrences(of: ",\(firstLine[1]),", with: ",0.9999,")
+        let tamperedReport = try #require(compare.run(.init(csv: tamperedCSV)).reports.first)
+        let tampered = AnalysisToolResult(tamperedReport, sampleUID: uidA, sampleUIDs: [uidA, uidB].sorted(), method: "HFE", parameter: "frontEnergy")
+        try lab.tools.keep([tampered])
+        try lab.expectRefused(tampered.id, saying: "does not get this result from the Library today")
+    }
 }

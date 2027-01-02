@@ -25,6 +25,7 @@ struct AnalysisOfSamples {
     struct Result: Codable, Equatable, Sendable {
         var id: String
         var sampleUID: String
+        var sampleUIDs: [String]?
         var sample: String
         var quantity: String
         var method: String
@@ -54,6 +55,8 @@ struct AnalysisOfSamples {
     /// Empty: every harmonic that was measured.
     var harmonics: [Int] = []
     var temperatureK: Double?
+    /// The controlled parameter name (`--by`) for analyses that declare a `parameter` column.
+    var parameter: String?
 
     /// The Samples with this name, uid or Batch, as `analyze list --sample` finds them. A Batch can hold several, on different
     /// substrates; each gets results of its own.
@@ -70,8 +73,25 @@ struct AnalysisOfSamples {
     /// The answer, and each result as it is kept. A result holds the rows of its own series and no others, and `harmonics` and `temperatureK`
     /// only leave out whole series. So its id is the same with and without them, and publishing, which asks without them, finds it again.
     func run(_ samples: [Sample], counting: ((Int, Int) -> Void)? = nil) throws -> (answer: Answer, kept: [AnalysisToolResult]) {
+        let takesParameter = AnalysisLibraryTable.takesParameter(analysis)
+        let resolvedParam: (canonical: String, unit: String, tagIDs: [String])?
+        if takesParameter {
+            guard let parameter, !parameter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw AppError.validation("tool \(analysis.name) with --sample or --topic needs --by <parameter> (e.g. frontEnergy, oxygenPressure, or temperature)")
+            }
+            guard let resolved = AnalysisLibraryTable.resolveParameter(parameter) else {
+                throw AppError.validation("Unknown comparison variable '\(parameter)'. Use 'temperature' or a known Growth tag/field (e.g. frontEnergy, oxygenPressure, growthTemperature, laserVoltage).")
+            }
+            resolvedParam = resolved
+        } else {
+            resolvedParam = nil
+        }
+        let isTempParam = resolvedParam?.canonical == "temperature"
         for (name, given) in [("harmonic", !harmonics.isEmpty), ("temperature", temperatureK != nil)] where given && !analysis.columns.contains(where: { $0.name == name && $0.need == .each }) {
             throw AppError.validation("--\(name) goes with analyses that give each \(name) a result of its own. \(analysis.name) reads all of them at once, and leaving some out by hand would change its answer")
+        }
+        if isTempParam && temperatureK != nil {
+            throw AppError.validation("--temperature cannot be used together with --by temperature")
         }
         // Nothing is extracted from a sweep that goes in as it was read.
         let method = AnalysisLibraryTable.readsSweeps(analysis) ? "as read" : method
@@ -80,42 +100,109 @@ struct AnalysisOfSamples {
         for input in report.inputs where !input.reasons.isEmpty {
             answer.leftOut.append(.init(sampleUID: input.sampleUID ?? "", datasetID: input.datasetID, fileName: input.fileName, device: input.device, reason: input.reasons.joined(separator: " | ")))
         }
+
+        let sampleNames = Dictionary(samples.map { ($0.uid, $0.name) }, uniquingKeysWith: { a, _ in a })
+        var substratesByUID: [String: String] = [:]
+        var growthByUID: [String: (value: Double?, problem: String?)] = [:]
+        if let resolvedParam {
+            let catalog = try assets.listMeasurementCatalog(rootURL: rootURL)
+            let catalogBySample = Dictionary(grouping: catalog.datasets, by: \.sampleUID)
+            for sample in samples {
+                substratesByUID[sample.uid] = assets.activeSample(sample.uid, rootURL: rootURL)?.substrateDisplay.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !isTempParam {
+                    growthByUID[sample.uid] = AnalysisLibraryTable.growthValue(tagIDs: resolvedParam.tagIDs, entries: catalogBySample[sample.uid] ?? [], variableName: resolvedParam.canonical)
+                }
+            }
+        }
+
+        let needsAngle = analysis.columns.contains { $0.name == "angle" && $0.need == .required }
+        let needsSubstrate = analysis.columns.contains { $0.name == "substrate" }
+        let limit = ThreeOmegaSampleComparison.Settings().temperatureToleranceK
         var kept: [AnalysisToolResult] = []
-        for sample in samples {
+
+        func evaluate(_ rawRows: [AnalysisLibraryTable.Row], pooled: Bool, fallbackSample: Sample?) throws {
             func leave(_ row: AnalysisLibraryTable.Row, _ reason: String) {
-                answer.leftOut.append(.init(sampleUID: sample.uid, datasetID: row.sweep.datasetID, device: row.sweep.device, temperatureK: row.sweep.temperatureK, harmonic: row.harmonic, reason: reason))
+                answer.leftOut.append(.init(sampleUID: row.sweep.sampleUID, datasetID: row.sweep.datasetID, device: row.sweep.device, temperatureK: row.sweep.temperatureK, harmonic: row.harmonic, reason: reason))
             }
-            let limit = ThreeOmegaSampleComparison.Settings().temperatureToleranceK
-            let rows = AnalysisLibraryTable.rows(report.sweeps.filter { $0.sampleUID == sample.uid }, method: method).filter { row in
-                (harmonics.isEmpty || harmonics.contains(row.harmonic)) && temperatureK.map { abs($0 - row.temperatureK) <= limit } != false
+            let enriched = rawRows.map { raw -> AnalysisLibraryTable.Row in
+                var row = raw
+                row.sampleName = sampleNames[row.sweep.sampleUID] ?? fallbackSample?.name ?? row.sweep.sampleUID
+                row.substrate = substratesByUID[row.sweep.sampleUID] ?? ""
+                if let resolvedParam {
+                    row.parameterName = resolvedParam.canonical
+                    row.parameterValue = isTempParam ? row.sweep.temperatureK : growthByUID[row.sweep.sampleUID]?.value
+                }
+                return row
             }
-            let needsAngle = analysis.columns.contains { $0.name == "angle" && $0.need == .required }
-            let usable = try rows.flatMap { row -> [AnalysisLibraryTable.Row] in
+            let filtered = enriched.filter { row in
+                (harmonics.isEmpty || harmonics.contains(row.harmonic)) && (isTempParam || temperatureK.map { abs($0 - row.temperatureK) <= limit } != false)
+            }
+            let usable = try filtered.flatMap { row -> [AnalysisLibraryTable.Row] in
                 if AnalysisLibraryTable.readsSweeps(analysis) {
                     let readings = try AnalysisLibraryTable.readings(row, rootURL: rootURL, assets: assets)
                     if readings.isEmpty { leave(row, "the Dataset records no \(row.harmonic)ω signal") }
                     return readings
                 }
-                if row.value == nil { leave(row, "no value by \(method): \(row.absence)") } else if needsAngle, row.sweep.deviceAngleDeg == nil { leave(row, "the device name \"\(row.sweep.device)\" gives no angle") } else { return [row] }
+                if row.value == nil {
+                    leave(row, "no value by \(method): \(row.absence)")
+                } else if needsAngle, row.sweep.deviceAngleDeg == nil {
+                    leave(row, "the device name \"\(row.sweep.device)\" gives no angle")
+                } else if needsSubstrate, row.substrate.isEmpty {
+                    leave(row, "sample has no recorded substrate")
+                } else if resolvedParam != nil, !isTempParam, let problem = growthByUID[row.sweep.sampleUID]?.problem {
+                    leave(row, problem)
+                } else if takesParameter, row.parameterValue == nil {
+                    leave(row, "missing parameter \(resolvedParam?.canonical ?? "")")
+                } else {
+                    return [row]
+                }
                 return []
             }
-            guard !usable.isEmpty else { continue }
-            let outcome = try analysis.run(AnalysisLibraryTable.table(usable, for: analysis))
+            guard !usable.isEmpty else { return }
+            let table = try AnalysisLibraryTable.table(usable, for: analysis, parameterUnit: resolvedParam?.unit ?? "1", omitTemperatureCondition: isTempParam)
+            let outcome = try analysis.run(table)
             for refused in outcome.refused {
                 // A Dataset gives one row for each harmonic, so the two name a row. Every table has both columns (`AnalysisLibraryTable.table`).
                 let refusedRows = Set(zip(refused.table.rows(of: AnalysisTable.source), refused.table.rows(of: "harmonic")).map { "\($0) \($1)" })
-                for row in rows where refusedRows.contains("\(row.sweep.datasetID) \(Double(row.harmonic))") {
+                for row in filtered where refusedRows.contains("\(row.sweep.datasetID) \(Double(row.harmonic))") {
                     leave(row, refused.reason + (refused.conditions.isEmpty ? "" : " (\(refused.conditions.joined(separator: ", ")))"))
                 }
             }
+            let uidByDataset = Dictionary(usable.map { ($0.sweep.datasetID, $0.sweep.sampleUID) }, uniquingKeysWith: { a, _ in a })
             for report in outcome.reports {
-                let result = try AnalysisToolResult(report, sampleUID: sample.uid, method: method), sources = Set(report.table.rows(of: AnalysisTable.source))
+                let sources = Set(report.table.rows(of: AnalysisTable.source))
+                let participatingUIDs: [String]
+                if pooled {
+                    participatingUIDs = Array(Set(sources.compactMap { uidByDataset[$0] })).sorted()
+                } else {
+                    participatingUIDs = [fallbackSample?.uid ?? sources.compactMap { uidByDataset[$0] }.first ?? ""]
+                }
+                let primaryUID = participatingUIDs.first ?? ""
+                let result = AnalysisToolResult(
+                    report,
+                    sampleUID: primaryUID,
+                    sampleUIDs: pooled ? participatingUIDs : nil,
+                    method: method,
+                    parameter: resolvedParam?.canonical
+                )
                 let doubts = Set(usable.filter { $0.harmonic > 1 && sources.contains($0.sweep.datasetID) }.flatMap { row in row.sweep.warnings.map { "\(row.sweep.device), \(row.sweep.datasetID): \($0)" } })
                 kept.append(result)
+                let resultSampleName = pooled
+                    ? participatingUIDs.compactMap { sampleNames[$0] }.joined(separator: ", ")
+                    : (fallbackSample?.name ?? sampleNames[primaryUID] ?? primaryUID)
                 answer.results.append(.init(
-                    id: result.id, sampleUID: sample.uid, sample: sample.name, quantity: AnalysisLibraryTable.quantity(for: analysis), method: method, conditions: report.conditions, state: report.state, score: report.score,
-                    summary: samples.count == 1 ? report.summary : Array(report.summary.prefix(1)), doubts: doubts.sorted()
+                    id: result.id, sampleUID: primaryUID, sampleUIDs: pooled ? participatingUIDs : nil, sample: resultSampleName,
+                    quantity: AnalysisLibraryTable.quantity(for: analysis), method: method, conditions: report.conditions, state: report.state, score: report.score,
+                    summary: samples.count == 1 || pooled ? report.summary : Array(report.summary.prefix(1)), doubts: doubts.sorted()
                 ))
+            }
+        }
+
+        if AnalysisLibraryTable.takesMultipleSamples(analysis) && !isTempParam {
+            try evaluate(AnalysisLibraryTable.rows(report.sweeps, method: method), pooled: true, fallbackSample: nil)
+        } else {
+            for sample in samples {
+                try evaluate(AnalysisLibraryTable.rows(report.sweeps.filter { $0.sampleUID == sample.uid }, method: method), pooled: false, fallbackSample: sample)
             }
         }
         answer.notes = notes(answer)
