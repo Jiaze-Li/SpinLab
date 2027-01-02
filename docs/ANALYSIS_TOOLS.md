@@ -31,6 +31,7 @@ The first part is the tool's answer and nothing else. The second is yours: inter
 **Do not claim:**
 
 - a symmetry as found when `state` is `leaning`, `candidate` or `cannotJudge`: say that it cannot be judged yet, what is likeliest and which angles to measure;
+- an exact symmetry: a conclusion leaves small parts open (`mayHide`), and one that rests on the given errors (`restsOnErrors`) is as good as those errors;
 - a crystal symmetry, point group, space group or inversion from the curve: the curve has the symmetry, the crystal may have another one;
 - a mirror plane because one fold order has mirror axes (`mirror.alwaysThere`);
 - that a suspect is a bad measurement: it is suspected until it is repeated or the same device shows it in another temperature or harmonic.
