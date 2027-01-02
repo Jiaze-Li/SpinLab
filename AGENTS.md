@@ -1,6 +1,6 @@
 # SpinLab agent instructions
 
-SpinLab is a macOS research app. A Sample connects raw measurements, standardized data, analysis and results. Start with the applicable task below. Consult the [document map](docs/DOCS_MAP.md) for the owner of a rule. Follow global personal restrictions and any stricter project limits.
+SpinLab is a macOS research app. A Sample connects raw measurements, standardized data, analysis and results. Find rule owners in the [document map](docs/DOCS_MAP.md). Follow global personal restrictions and any stricter project limits.
 
 ## Scope and permissions
 
@@ -52,7 +52,15 @@ Skip GUI automation for non-GUI tasks. Use [GUI acceptance](scripts/gui_validati
 
 ## Documentation
 
-Maintain project instructions here. Keep `CLAUDE.md` as a one-line import of this file. Give each rule one home. Specs own product, data and UI behavior. Area docs own architecture. Separate targets from implementation. Write in English. Keep task records in issues or PRs and historical references in [History](docs/HISTORY.md). Never publish personal chats, credentials or unpublished data.
+Keep `CLAUDE.md` as a one-line import of this file. Give each rule one home.
+
+| Rule | Where it belongs |
+|---|---|
+| Violations the system can prevent or detect | Code, CI or tests |
+| Knowledge specific to a task | Topic docs, including product, data and UI specs and area architecture docs |
+| Permissions, intent and responsibilities agents cannot infer | `AGENTS.md` |
+
+Separate targets from implementation. Write in English. Keep task records in issues or PRs and historical references in [History](docs/HISTORY.md). Never publish personal chats, credentials or unpublished data.
 
 Update affected docs and links with changes. Run `python3 scripts/check_docs.py` for docs, renames and deletions. Follow the [map](docs/DOCS_MAP.md) for affected code, documenting each unchanged file's reason. Before Ready run `python3 scripts/check_docs_map.py --pr NUMBER` with complete history on clean pushed HEAD. Repeat after changes to head, base or description. A static pass alone cannot verify a PR. Keep goals, acceptance, scientific constraints and behavior changes outside `pr-bot:report`. Put reasons and timings inside it but outside `pr-bot:verification`. Register new docs in the map and justify why existing docs cannot serve.
 
