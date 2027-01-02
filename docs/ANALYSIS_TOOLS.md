@@ -6,7 +6,7 @@ When an AI agent uses a SpinLab analysis, which data it feeds it and how it repo
 
 ## Use
 
-**For a Sample or a topic, one command does it:** `tool <name> --sample <name, uid or batch>` or `--topic <id>`, where needed with `--harmonic`, `--temperature` or `--method WA`. SpinLab reads the values, keeps apart what was measured differently, and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
+**For a Sample or a topic, one command does it:** `tool <name> --sample <name, uid or batch>` or `--topic <id>`, where needed with `--harmonic`, `--temperature` or `--method WA`. SpinLab reads the values, keeps apart what was measured differently (temperature, current and frequency by the tolerances of the sample comparison; a current or frequency is the same one at every temperature of the Sample), and lists in `leftOut` what is in no result and why. Do not export, group or type values yourself. Report `leftOut` and `doubts` when they bear on the answer.
 
 **When somebody asks whether the data of a Sample can be trusted**, run every analysis whose title begins with 数据体检 and read their reports together: each looks for one fault and knows nothing of the others, so one that finds nothing does not clear the data. They read whole sweeps as they were measured, give numbers and draw no line. Which sweeps are set aside is your judgement or the researcher's, and is said with its reason; no data is changed or deleted.
 
