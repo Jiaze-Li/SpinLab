@@ -61,8 +61,8 @@ public struct Analysis: Sendable {
         for (rows, table) in series {
             do {
                 let answer = try calculate(rows)
-                guard let first = answer.summary.first, !first.isEmpty, answer.score.map({ (0...1).contains($0) }) != false else {
-                    throw AnalysisRefusal("\(name) gave no answer in words, or a score outside 0 to 1. That is a mistake in the analysis")
+                guard !answer.summary.isEmpty, answer.summary.allSatisfy({ !$0.isEmpty }), answer.score.map({ (0...1).contains($0) }) != false else {
+                    throw AnalysisRefusal("\(name) gave no answer in words, an empty line, or a score outside 0 to 1. That is a mistake in the analysis")
                 }
                 outcome.reports.append(AnalysisReport(
                     tool: name, toolVersion: version, conditions: Self.conditions(rows), state: answer.state, score: answer.score, summary: answer.summary, methods: methods, table: table
