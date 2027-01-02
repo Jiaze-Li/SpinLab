@@ -41,7 +41,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 5 | Checkup | The checkup looks for silent fallbacks, swallowed errors and guessed values |
 | 6a | Enforced | `scripts/check_unused_code.py` (types, functions and properties that no product code uses, including code only tests call, found by Periphery; Controls Contract Guard runs it; the baseline only shrinks) |
 | 6b | Enforced | `scripts/check_docs.py` (no task material in the repository; the grandfathered-docs list only shrinks; every only-shrinks baseline is registered with an open issue that clears it) |
-| 7a | Enforced | `scripts/check_architecture.py` (every Swift file sits in an owning area's folder) |
+| 7a | Enforced | `scripts/check_architecture.py` (every Swift file sits in an owning area's folder; the app's old folder for analyses takes no new one) |
 | 7b | Enforced | `scripts/check_docs.py` (docs in allowed places, real links and code paths, and this table's statuses) |
 | 7c | Enforced | `scripts/check_docs_map.py` (every document is in [docs/DOCS_MAP.md](../DOCS_MAP.md) with its role and the code it describes; a PR that changes that code updates the document or says why it is still true) |
 

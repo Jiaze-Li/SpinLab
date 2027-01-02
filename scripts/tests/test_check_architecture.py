@@ -78,6 +78,23 @@ class GuardTests(unittest.TestCase):
         self.git("commit", "-qm", "base")
         self.git("tag", "base")
 
+    def test_a_closed_folder_takes_no_new_file_and_what_it_holds_only_shrinks(self):
+        folder = f"{APP}/Core/"
+        self.rules["closed_folders"] = [{"folder": folder, "instead": "Make it in Analysis/.", "files": {"Log.swift": 1}}]
+        self.assert_passes()
+        self.rules["closed_folders"] *= 2
+        self.assert_fails("names " + folder + " twice")
+        self.rules["closed_folders"].pop()
+        self.write(folder + "Seebeck.swift", "struct Seebeck {}\n")
+        self.assert_fails("takes no new file. Make it in Analysis/.")
+        (self.root / folder / "Seebeck.swift").unlink()
+        self.write(folder + "Log.swift", "struct Log {}\n\n")
+        self.assert_fails("2 lines, and it may only shrink from 1")
+        self.write(folder + "Log.swift", "struct Log {}\n")
+        # Beside it in the same area the refusal says the same.
+        self.write(f"{APP}/Core/Seebeck/Seebeck.swift", "struct Seebeck {}\n")
+        self.assert_fails("Make it in Analysis/.")
+
     def test_clean_tree_passes(self):
         self.assert_passes()
 
@@ -406,6 +423,14 @@ class InAreaLayerTests(GuardTests):
         del library["sublayers"], library["shared_dirs"]
         library["unlayered_reason"] = "escape"
         self.assert_fails("Library (whole area)", "--base-ref", "base")
+
+    def test_letting_more_into_a_closed_folder_needs_the_label(self):
+        closed = [{"folder": "a/", "instead": "", "files": {"Old.swift": 5, "Side.swift": None}}]
+        old = {"closed_folders": closed}
+        for files, loosened in (({"Old.swift": 4, "Side.swift": None}, False), ({"Side.swift": None}, False), ({"Old.swift": 6}, True), ({"Old.swift": None}, True), ({"Old.swift": 5, "New.swift": 3}, True)):
+            self.assertEqual(bool(guard.loosened_folders(old, {"closed_folders": [{"folder": "a/", "instead": "", "files": files}]})), loosened, files)
+        self.assertTrue(guard.loosened_folders(old, {}))
+        self.assertFalse(guard.loosened_folders({}, old))
 
     def test_a_new_folder_needs_no_label(self):
         self.commit_base()
