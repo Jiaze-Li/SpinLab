@@ -37,9 +37,9 @@ struct AnalysisToolCommandTests {
         #expect(try results([name, "--result", id]) == [first[0]])
         // A kept answer somebody changed is not repeated but calculated again, and the exit code says so.
         let file = folder.appending(path: "\(id).json")
-        try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: first[0].report.state, with: "certain").write(to: file, atomically: true, encoding: .utf8)
+        try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: first[0].report.state, with: "forged").write(to: file, atomically: true, encoding: .utf8)
         let again = try run([name, "--result", id])
-        #expect(again.exitCode == 1 && again.output?.contains("certain") == false)
+        #expect(again.exitCode == 1 && again.output?.contains("forged") == false)
         #expect(throws: AppError.self) { try run([name, "--result", "\(name.prefix(3))-00000000"]) }
     }
 
