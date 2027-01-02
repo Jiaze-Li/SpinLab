@@ -121,7 +121,7 @@ def test_every_test_runs_in_at_least_one_place():
 
 @pytest.mark.parametrize("changed,mac_py_files,mobile_files", [
     (["Sources/SpinLabApp/Publish/Logic/WebLibraryPublishRun.swift", "scripts/validate_web_library.py",
-      "Resources/WebLibraryTemplate/topics.js", "Resources/WebLibraryTemplate/compare.js",
+      "Resources/WebLibraryTemplate/topics.js",
       "docs/PHONE_WRITEBACK_CONTRACT.md"], set(), set()),
     (["Resources/WebLibraryTemplate/app-photos.js"], set(), {"browser_e2e", "note_e2e", "result_e2e"}),
     (["Sources/SpinLabApp/Library/Phone/PhoneNoteApplier.swift"], set(), {"browser_e2e", "note_e2e", "result_e2e"}),
@@ -143,8 +143,8 @@ def test_everything_the_phone_tests_load_calls_for_them():
     root = mod.TESTS.parents[1]
     template = root / "Resources/WebLibraryTemplate"
     pages = "".join((template / page).read_text() for page in ("index.html", "new-sample.html"))
-    # Shared with the other pages, which the tests on GitHub cover: topics, comparison and research links.
-    shared = {"topics-core.js", "compare.js", "research-link.js"}
+    # Shared with the other pages, which the tests on GitHub cover: topics and research links.
+    shared = {"topics-core.js", "research-link.js"}
     loaded = [f"Resources/WebLibraryTemplate/{name}" for name in re.findall(r'src="\./([\w-]+\.js)', pages) if name not in shared]
     loaded += [f"scripts/tests/{p.name}" for p in mod.TESTS.glob("mobile_*harness.mjs")]
     loaded += [

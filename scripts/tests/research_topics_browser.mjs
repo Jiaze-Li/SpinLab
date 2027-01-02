@@ -199,8 +199,8 @@ try {
       await active(label);
     };
     await follow('Research', '.rs-cards:not(.rs-news-list) > li');
-    await follow('Library', '#table-count:not(:empty)');
-    assert.ok(await run(`document.querySelector('#table-count').innerText === '6 of 6' && !location.search.includes('sample=')`));
+    await follow('Library', '#ov-count:not(:empty)');
+    assert.ok(await run(`document.querySelectorAll('.ov-card').length === 6 && !location.search.includes('sample=')`));
     await send('Page.navigate', { url: `${base}/pages/new-sample.html` }, sessionId);
     await until(async () => await run(`!!document.querySelector('.new-sample-back') && document.readyState === 'complete'`), 'New sample');
     await follow('News', '.rs-news-list > li');
@@ -215,6 +215,9 @@ try {
       const scheme = await run(`({ meta: document.querySelector('meta[name="color-scheme"]')?.content || '', rootScheme: getComputedStyle(document.documentElement).colorScheme })`);
       assert.equal(scheme.meta, 'light', `${sizeName} ${checkPath}: meta color-scheme must be light`);
       assert.doesNotMatch(scheme.rootScheme, /dark/, `${sizeName} ${checkPath}: computed color-scheme must stay light`);
+      if (checkPath === '/growth.html') {
+        assert.equal(await run(`!!document.querySelector('.site-nav')`), true, `${sizeName} /growth.html: must load unified site-nav`);
+      }
     }
     await send('Emulation.setEmulatedMedia', { features: [] }, sessionId);
     await run(`localStorage.clear()`);
@@ -640,13 +643,12 @@ try {
     const chips = await run(`[...document.querySelectorAll('.rs-sample')].filter((x) => x.textContent.startsWith('PN4-a')).map((x) => x.getAttribute('href'))`);
     assert.ok(chips.length && chips.every((href) => href === `./index.html${older}`), `the report links PN4-a to the Library (${JSON.stringify(chips)})`);
     await send('Page.navigate', { url: `${base}/index.html${older}` }, sessionId);
-    await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN4||STO|111' && !!document.querySelector('[data-research-updates] a')`), 'Library opens a Sample with an older ID and lists its research');
+    await until(async () => await run(`!!document.querySelector('.ov-card[data-open]') && !!document.querySelector('[data-research-for] a[href*="PN4%7C%7CSTO%7C111"]') && !!document.querySelector('[data-research-updates] a')`), 'Library opens a Sample with an older ID and lists its research');
     await open(await run(`new URL(document.querySelector('[data-research-for] a[href*="?sample="]').href).search`));
     assert.equal(await run(`document.querySelector('a[href^="./index.html?sample="]')?.getAttribute('href')`), `./index.html${older}`, 'its research page opens and links back');
     assert.ok(await run(`document.querySelectorAll('[data-section="updates"] .rs-card').length`) >= 1, 'its research page lists updates');
     await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a` }, sessionId);
-    await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'Library opens the linked Sample');
-    assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), 'PN3-a');
+    await until(async () => await run(`!!document.querySelector('.ov-card[data-open]') && !!document.querySelector('[data-research-for] a[href*="PN3-a"]')`), 'Library opens the linked Sample');
     // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
     await until(async () => await run(`!!document.querySelector('[data-research-updates]')`), 'Library shows the Research section');
     assert.equal(await run(`!!document.querySelector('[data-research-topics] a[href*="topic="]') && !!document.querySelector('[data-research-updates] a[href*="update="]')`), true, 'Library lists the Sample\'s topics and updates separately');
@@ -872,11 +874,11 @@ try {
       await shotOf('10d-compare-not-comparable', '#rs-viewer');
       await nav('Compare two temperatures', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=temperature`, `document.querySelector('[data-align]') !== null`);
       // E. Library: Sample record, its topics and its updates separately, and the way back.
-      await nav('Library keeps the Sample record', '/index.html?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a' && !!document.querySelector('#search') && !!document.querySelector('#chart-only') && !!document.querySelector('a[href="./new-sample.html"]')`);
+      await nav('Library keeps the Sample record', '/index.html?sample=PN3-a', `!!document.querySelector('.ov-card[data-open]') && !!document.querySelector('#search') && !!document.querySelector('#chart-only') && !!document.querySelector('a[href="./new-sample.html"]') && !!document.querySelector('a[href="./growth.html"]')`);
       await until(async () => await run(`!!document.querySelector('[data-research-updates] a')`), 'Library research lists');
       assert.equal(await run(`document.querySelectorAll('[data-research-topics] li').length`), 2, 'both topics');
       assert.ok((await run(`document.querySelectorAll('[data-research-updates] li').length`)) >= 3, 'its updates, listed separately');
-      const names = await run(`[...document.querySelectorAll('.sample-row .sample-row-name')].map((x) => x.innerText.trim())`);
+      const names = await run(`[...document.querySelectorAll('.ov-card .ov-row-name, .ov-card .ov-open-id')].map((x) => x.innerText.trim())`);
       assert.ok(names.length >= 4 && names.every((n) => n && !/undefined/i.test(n)), `every Library Sample has a name (${JSON.stringify(names)})`);
       await shot('10e-library');
       await click('Library to an update', '[data-research-updates] a', `/update=/.test(location.search)`);
@@ -888,8 +890,8 @@ try {
         ['old update link', `/topics.html?topic=${A}&update=upd_a2_next_ten#claim-c3`, `document.getElementById('topics-root').dataset.state === 'ready' && /PN7 is not an outlier/.test(document.body.innerText)`, '#claim-c3'],
         ['old figure link', `/topics.html?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn01&t=30&d=30deg&h=3&v=processed#figures`, `document.querySelectorAll('#rs-viewer img').length === 1`, '#figures'],
         ['old Sample link', '/topics.html?sample=PN3-a', `document.querySelectorAll('[data-section="topics"] .rs-card').length === 2`, null],
-        ['old Library Sample link', '/?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a'`, null],
-        ['old bookmark of the Library home (index.html)', '/index.html', `!!document.querySelector('#sample-list') && !!document.querySelector('.site-nav')`, null],
+        ['old Library Sample link', '/?sample=PN3-a', `!!document.querySelector('.ov-card[data-open]')`, null],
+        ['old bookmark of the Library home (index.html)', '/index.html', `!!document.querySelector('#ov-list') && !!document.querySelector('.site-nav')`, null],
       ]) {
         await nav(what, url, expect);
         if (hashTarget) await checkScrollClear(hashTarget, what);

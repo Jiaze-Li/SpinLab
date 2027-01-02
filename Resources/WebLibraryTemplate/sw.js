@@ -17,7 +17,6 @@ const SHELL_URLS = [
   "./app-photos.js?v=__ASSET_VERSION__",
   "./raw-plots.js?v=__ASSET_VERSION__",
   "./raw-plots.css?v=__ASSET_VERSION__",
-  "./compare.js?v=__ASSET_VERSION__",
   "./growth-form.js?v=__ASSET_VERSION__",
   "./op-crypto.js?v=__ASSET_VERSION__",
   "./mobile-store.js?v=__ASSET_VERSION__",

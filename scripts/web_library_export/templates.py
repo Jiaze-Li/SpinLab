@@ -26,9 +26,6 @@ WEB_TEMPLATE_FILES = [
     "growth.html",
     "growth.js",
     "new-sample.js",
-    "compare.js",
-    "compare.css",
-    "compare-overview.css",
     "topics.html",
     "topics.css",
     "topics-core.js",
@@ -54,7 +51,7 @@ WEB_TEMPLATE_FILES = [
 ]
 
 # Template files that no longer exist. Removed from the output so an old published copy cannot linger.
-RETIRED_WEB_TEMPLATE_FILES = ["compare-overview.js", "compare-scope.js"]
+RETIRED_WEB_TEMPLATE_FILES = ["compare-overview.js", "compare-scope.js", "compare.js", "compare.css", "compare-overview.css"]
 
 
 def clean_generated_output(output_dir: Path) -> None:

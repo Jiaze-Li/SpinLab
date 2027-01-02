@@ -32,7 +32,7 @@ const state = {
 
 const els = {};
 
-// Extension points. A feature (e.g. compare.js) registers an object whose methods wrap the page's own
+// Extension points. A feature (e.g. overview.js) registers an object whose methods wrap the page's own
 // functions; each wrapper receives the original function first. Features never reassign page functions.
 // Hooks: renderSampleList, renderChartsNav, stepSelectedSample, renderMetadataPanel, renderMetadata,
 // renderChartsPanel, attachEvents, reRender.
@@ -76,7 +76,7 @@ function formatReadableTimestamp(value) {
   return `${year}${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-// Central trash filter (#947): every Library view, search, Compare, and count reads live samples only.
+// Central trash filter (#947): every Library view, search, and count reads live samples only.
 function liveSamples() {
   return (state.library?.samples ?? []).filter((sample) => !sample.deletedAt);
 }
@@ -160,6 +160,7 @@ function batchPrefixOf(sample) {
 }
 
 function baseRenderSampleList() {
+  if (!els.sampleList || !els.tableCount) return;
   const samples = filteredSamples();
   els.tableCount.textContent = `${samples.length} of ${liveSamples().length}`;
   const searching = Boolean(els.search.value.trim())
