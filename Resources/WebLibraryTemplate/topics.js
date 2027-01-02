@@ -161,10 +161,7 @@
       <div class="rs-analysis-list">
         ${R.screeningSection(all)}
         ${R.symmetrySection(ctx, all.updates)}
-        <section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare" data-empty="true" hidden>
-          <div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="cmp-h">Compare</h2><span class="rs-prov rs-prov-spinlab" data-provenance="spinlab">SpinLab Computed</span></div><span class="rs-analysis-engine">Comparison Tool</span></div>
-          <p class="rs-empty">No comparison analyses published for this topic yet.</p>
-        </section>
+        ${R.compareSection(ctx, all.updates)}
         ${historySection}
       </div>
     </div>`;
@@ -376,7 +373,7 @@
     ${prev ? `<section aria-labelledby="chg-h"><h2 id="chg-h">What changed</h2>
       <a href="${esc(R.updateHref(topicId, prev.id))}">Previous report · ${esc(prev.data?.title || prev.id)}</a>
       ${notNew.length ? `<ul class="rs-changes">${notNew.map((c) => `<li>${chip(c.state, R.CHANGE[c.change] || c.change)} <a href="#claim-${esc(c.id)}">${esc(c.text)}</a></li>`).join("")}</ul>` : ""}</section>` : ""}
-    ${(d.toolResults || []).length ? R.symmetrySection(ctx, [update], { anchor: true }) : ""}
+    ${(d.toolResults || []).length ? R.symmetrySection(ctx, [update], { anchor: true }) + R.compareSection(ctx, [update], { anchor: true }) : ""}
     <section aria-labelledby="cl-h"><h2 id="cl-h">Findings</h2>${R.aiMark(update)}
       ${(d.claims || []).length ? d.claims.map((c) => R.renderClaim(ctx, update, c, { openCounter: true })).join("") : `<p class="rs-empty">No findings recorded.</p>`}</section>
     <details class="rs-details rs-source"${skipped.length ? " open" : ""}><summary>Data and authorship</summary>
@@ -417,6 +414,7 @@
     root.innerHTML = `${header(update.data.title, [["Research", RESEARCH_HREF], [loaded.topic.title, topicHref]], R.resultsMeta(update), "Calculated by SpinLab · no judgement")}
       ${statusNotice(loaded)}<p class="rs-summary">${esc(update.data.summary)}</p>
       ${R.symmetrySection(ctx, [update], { anchor: true })}
+      ${R.compareSection(ctx, [update], { anchor: true })}
       <div class="rs-jumps"><a href="${esc(topicHref)}">View research →</a></div>`;
     state("ready");
   }

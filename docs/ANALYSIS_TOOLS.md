@@ -5,6 +5,7 @@ When an AI agent uses a SpinLab analysis tool, which data it feeds it and how it
 | The researcher asks | Tool |
 |---|---|
 | How many-fold an angle dependence is, which rotation or mirror symmetry it shows (几重, 对称性, 对折轴, mirror), for AHE of any order, an xy rotation or anything else measured over angle | `symmetry` |
+| How aligned samples or conditions differ across a controlled growth or measurement variable (e.g., laser energy, oxygen pressure, temperature) | `analyze compare` |
 | Which samples show something | not a tool here: [the screening engine](SCIENCE_OPERATIONS.md#which-samples) |
 
 **These answers come from the tool and from nothing else.** Never fit, count folds or judge a symmetry by eye, with a script or in your head, also when the researcher does not name the tool. When the tool cannot run, say so and stop. Tools do not call each other: you pass the output of one to the next.
@@ -47,6 +48,12 @@ The first part is the tool's answer and nothing else. The second is yours: inter
 - a crystal symmetry, point group, space group or inversion from the curve: the curve has the symmetry, the crystal may have another one;
 - a mirror plane because one fold order has mirror axes (`mirror.alwaysThere`);
 - that a suspect is a bad measurement: it is suspected until it is repeated or the same device shows it in another temperature or harmonic.
+
+## Compare
+
+**For Samples or a topic:** `SpinLab --inbox-agent analyze compare --sample <name, uid or batch,…> | --topic <id> --by <variable>` (e.g. `frontEnergy`, `oxygenPressure`, `temperature`), optionally with `--harmonic`, `--method HFE|WA`, `--quantity R_AHE|Hc`, `--temperature <K>`, `--device <name>`, and `--figures <folder>`. SpinLab verifies comparability (same substrate, harmonic, excitation current and frequency, and temperature when comparing a growth variable), computes deterministic group summaries, pairwise differences and trends with a stable `cmp-…` id, and lists what was excluded in `leftOut`.
+
+**For values outside the Library:** use `--in <compare.json>` or re-check a kept result with `--result <cmp-id>`. Publish a Library-backed result through `toolResults` or `topics submit --tool-result <cmp-…> --topic <id>`; SpinLab recalculates it and verifies every point against its Dataset before showing it under `SpinLab Computed` in the Research `Analyses` tab.
 
 ## Adding a Tool
 

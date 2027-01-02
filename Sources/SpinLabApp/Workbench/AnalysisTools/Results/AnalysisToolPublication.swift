@@ -5,7 +5,7 @@ import Foundation
 /// every tool is checked here, whatever the tool's own check does.
 struct AnalysisToolPublication {
     /// Every tool whose results can be published. The one place a new tool is added to.
-    static let checks: [any AnalysisToolCheck] = [SymmetryCheck()]
+    static let checks: [any AnalysisToolCheck] = [SymmetryCheck(), CompareCheck()]
 
     var store = AnalysisToolResults()
     let library: AnalysisToolLibrary
@@ -40,9 +40,14 @@ struct AnalysisToolPublication {
         let result = try check.checked(report, in: library)
         // A mistake in the check of a tool may not publish a value without its Dataset, or under another tool's name.
         guard result.id == id, result.tool == check.tool, !result.points.isEmpty else { throw AnalysisToolRefusal("the check of \(check.tool) gave the result of something else") }
-        for dataset in Set(result.points.map(\.dataset)).sorted(by: { $0.id < $1.id }) {
-            guard let entry = try library.entry(dataset.id), entry.sampleUID == result.sampleUID, entry.revision == dataset.revision else {
-                throw AnalysisToolRefusal("Dataset \(dataset.id) is not in this Library under Sample \(result.sampleUID) at the revision it was read from")
+        let allowedUIDs = result.sampleUIDs.map(Set.init) ?? [result.sampleUID]
+        for point in result.points {
+            let expectedUID = point.sampleUID ?? result.sampleUID
+            guard allowedUIDs.contains(expectedUID),
+                  let entry = try library.entry(point.dataset.id),
+                  entry.sampleUID == expectedUID,
+                  entry.revision == point.dataset.revision else {
+                throw AnalysisToolRefusal("Dataset \(point.dataset.id) is not in this Library under Sample \(expectedUID) at the revision it was read from")
             }
         }
         return result

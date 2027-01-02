@@ -54,4 +54,39 @@
       ? `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry">${head}${results.map(([u, r]) => result(ctx, u, r, anchor)).join("")}</section>`
       : `<section class="rs-analysis-section" aria-labelledby="sym-h" data-section="symmetry" data-empty="true" hidden>${head}<p class="rs-empty">No symmetry analyses published for this topic yet.</p></section>`;
   };
+
+  function compareResult(ctx, update, r, anchor) {
+    const conditions = [
+      r.comparisonVariable ? `by ${r.comparisonVariable}${r.comparisonVariableUnit ? ` (${r.comparisonVariableUnit})` : ""}` : "",
+      r.substrate || "",
+      r.comparisonVariable && String(r.comparisonVariable).toLowerCase() === "temperature" ? "" : R.num(r.temperatureK, "K"),
+      R.num(Number(r.currentRmsA) * 1000, "mA"),
+      r.frequencyHz ? R.num(r.frequencyHz, "Hz") : "",
+    ].filter(Boolean);
+    const [answer, ...rest] = list(r.summary);
+    const sampleMap = new Map(list(update.data.samples).map((x) => [x.uid, x]));
+    return `<article class="rs-tool"${anchor ? ` id="tool-${esc(r.id)}"` : ""} data-tool="${esc(r.id)}">
+      <p class="rs-origin">${esc(r.id)}</p>
+      <h3>${esc(r.quantity)}(${esc(r.harmonic)}ω) ${esc(r.method)} · ${conditions.map(esc).join(" · ")}</h3>
+      <p class="rs-tool-answer">${esc(answer)}</p>
+      <ul class="rs-limits">${rest.concat(list(r.notes)).map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
+      <details class="rs-details"><summary>Values used (${list(r.points).length})</summary><div class="rs-screen-at"><table class="rs-screen-values">
+        <thead><tr><th scope="col">Group</th><th scope="col">Sample</th><th scope="col">${esc(r.quantity)} (${esc(r.unit)})</th><th scope="col">Dataset</th></tr></thead>
+        <tbody>${list(r.points).map((p) => {
+          const sample = sampleMap.get(p.sampleUID) || { uid: p.sampleUID || r.sampleUID, name: p.sample || r.sample };
+          const state = R.datasetMark(ctx.status, p.dataset || {});
+          return `<tr><th scope="row">${esc(p.groupLabel || (p.variableValue !== null && p.variableValue !== undefined ? String(p.variableValue) : ""))}</th><td>${R.sampleChip(sample)}</td><td>${esc(R.num(p.value))}</td><td>${esc(p.dataset?.id)} r${esc(p.dataset?.revision)}${state ? ` · ${R.chip("warn", state.text)}` : ""}</td></tr>`;
+        }).join("")}</tbody></table></div></details></article>`;
+  }
+
+  // The results of `analyze compare` in these updates, the newest first and each id once.
+  R.compareSection = (ctx, updates, { anchor = false } = {}) => {
+    const head = `<div class="rs-analysis-head"><div class="rs-analysis-title"><h2 id="cmp-h">Compare</h2>${mark("spinlab", "SpinLab Computed")}</div><span class="rs-analysis-engine">Comparison Tool</span></div>`;
+    const seen = new Set();
+    const results = [...updates].reverse().filter((u) => u.data).flatMap((u) => list(u.data.toolResults).map((r) => [u, r]))
+      .filter(([, r]) => r.tool === "compare" && !seen.has(r.id) && seen.add(r.id));
+    return results.length
+      ? `<section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare">${head}${results.map(([u, r]) => compareResult(ctx, u, r, anchor)).join("")}</section>`
+      : `<section class="rs-analysis-section" aria-labelledby="cmp-h" data-section="compare" data-empty="true" hidden>${head}<p class="rs-empty">No comparison analyses published for this topic yet.</p></section>`;
+  };
 })();
