@@ -17,8 +17,8 @@ example: 这批数据的 3ω 里，发热可能贡献多少？
 method:  R3 = -½ ΔT dR1/dT; Furuta et al., Phys. Rev. B 110, 174402 (2024), Eq. 9, doi:10.1103/PhysRevB.110.174402
 
 Columns of the table:
-  temperature_K (needed): The temperature of the film. At least three different ones
-  harmonic (needed): 1 or 3: which harmonic this row is. Each temperature needs both
+  temperature_K (needed): The temperature of the film. At least three different ones. Only whoever measured can say them
+  harmonic (needed): 1 or 3: which harmonic this row is. Each temperature needs both. Only whoever measured can say it. Never tell it from the size of the values: a 2ω taken for the 3ω gives a number that means nothing
   R_AHE_ohm (needed): The Hall resistance of that harmonic, V/I: rms voltage by rms current. The 3ω one is the part in phase with the current (lock-in X), with its sign
   R_xx_ohm (if known): The longitudinal resistance of that harmonic of the same device, V/I in the same way. With it the heating is predicted and not fitted
   device (if known; each value gets its own result): The name of the device

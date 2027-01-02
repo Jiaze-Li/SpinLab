@@ -6,8 +6,8 @@ public let analysis = Analysis(
     answers: "3ω（三阶）里有多少可能是电流发热，热贡献、热效率贡献有多大，剩下多少，在哪个温度；how much of the third harmonic Hall resistance Joule heating can explain",
     example: "这批数据的 3ω 里，发热可能贡献多少？",
     columns: [
-        .number("temperature", unit: "K", .required, "The temperature of the film. At least three different ones"),
-        .number("harmonic", unit: "", .required, "1 or 3: which harmonic this row is. Each temperature needs both"),
+        .number("temperature", unit: "K", .required, "The temperature of the film. At least three different ones. Only whoever measured can say them"),
+        .number("harmonic", unit: "", .required, "1 or 3: which harmonic this row is. Each temperature needs both. Only whoever measured can say it. Never tell it from the size of the values: a 2ω taken for the 3ω gives a number that means nothing"),
         .number("R_AHE", unit: "ohm", .required, "The Hall resistance of that harmonic, V/I: rms voltage by rms current. The 3ω one is the part in phase with the current (lock-in X), with its sign"),
         .number("R_xx", unit: "ohm", .optional, "The longitudinal resistance of that harmonic of the same device, V/I in the same way. With it the heating is predicted and not fitted"),
         .text("device", .each, "The name of the device"),
