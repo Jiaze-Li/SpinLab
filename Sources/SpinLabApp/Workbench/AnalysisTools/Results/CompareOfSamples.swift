@@ -213,7 +213,6 @@ struct CompareOfSamples {
                     sampleUID: uid,
                     sampleName: sampleName,
                     substrate: substrate,
-                    harmonic: harmonic,
                     value: val,
                     sweep: sweep,
                     groupLabel: label,
@@ -601,7 +600,6 @@ private extension CompareOfSamples {
         var sampleUID: String
         var sampleName: String
         var substrate: String
-        var harmonic: Int
         var value: Double
         var sweep: ThreeOmegaReadOnlyAnalysis.Sweep
         var groupLabel: String
