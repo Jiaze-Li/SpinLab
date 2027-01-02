@@ -44,13 +44,15 @@ def dataset_id(n: int, harmonic: int, temp: int) -> str:
 
 
 def tool_result(n: int, temp: int) -> dict:
-    """A result of `tool symmetry` as SpinLab stores it, with every field a result can have."""
-    points = [{"angleDeg": a, "value": round(0.002 + 0.0005 * math.cos(math.radians(3 * a)), 7), "error": 0.00002, "device": f"{a}deg",
-               "dataset": {"id": f"dst_pn{n:02d}_h3_{temp}k_{a}", "revision": 1}} for a in range(0, 360, 30)]
+    """A result of `tool symmetry` as SpinLab stores it, with every field the result of an analysis can have."""
+    ids = [f"dst_pn{n:02d}_h3_{temp}k_{a}" for a in range(0, 360, 30)]
+    rows = [f"{a}.0,{round(0.002 + 0.0005 * math.cos(math.radians(3 * a)), 7)},{a}deg,3.0,{temp}.0,0.002,17.0,{uid}" for a, uid in zip(range(0, 360, 30), ids)]
     s = sample(n)
-    return {"id": "sym-1a2b3c4d", "tool": "symmetry", "toolVersion": 1, "sampleUID": s["uid"], "sample": s["name"], "quantity": "R_AHE",
-            "harmonic": 3, "method": "HFE", "unit": "Ω", "temperatureK": temp, "currentRmsA": 0.002, "frequencyHz": 17.0, "state": "conclusion",
-            "summary": ["结论：3 重，可信度 99%", "3 重成分：幅度 0.0005，第一个峰在 0°"], "points": points, "notes": ["误差是提交时给的，SpinLab 没有核对"]}
+    return {"id": "sym-1a2b3c4d", "tool": "symmetry", "title": "对称性", "toolVersion": 4, "sampleUID": s["uid"], "sample": s["name"], "quantity": "R_AHE", "method": "HFE",
+            "conditions": ["harmonic 3", f"temperature {temp} K", "current 0.002 A", "frequency 17 Hz"], "state": "conclusion",
+            "summary": ["结论：3 重，可信度 99%", "3 重成分：幅度 0.0005，第一个峰在 0°"], "sources": ["R(θ) = a₀ + Σ（Liang et al. (2008)，doi:10.1198/016214507000001337）"],
+            "table": "\n".join(["angle_deg,value_ohm,device,harmonic,temperature_K,current_A,frequency_Hz,source", *rows]) + "\n",
+            "datasets": [{"id": uid, "revision": 1} for uid in ids]}
 
 
 def digest(payload: dict) -> str:
@@ -456,13 +458,13 @@ def build_results(out: Path) -> None:
     folder = out / "research" / TOPIC_A
     topic = json.loads((folder / "topic.json").read_text(encoding="utf-8"))
     latest = json.loads((folder / "updates" / topic["updateIDs"][-1] / "update.json").read_text(encoding="utf-8"))
-    b = UpdateBuilder(TOPIC_A, UPD_R1, latest["id"], "2026-12-29T09:00:00Z", "recomputation", "Symmetry: PN9-a, R_AHE(3ω), 30 K",
+    b = UpdateBuilder(TOPIC_A, UPD_R1, latest["id"], "2026-12-29T09:00:00Z", "recomputation", "Symmetry: PN9-a, R_AHE, harmonic 3, temperature 30 K",
                       "1 result calculated by SpinLab and added as it is. No judgement was written and none was changed.")
     b.u["author"] = {"kind": "spinlab", "name": "SpinLab, added by an AI"}
     b.u["synthesis"] = latest["synthesis"]
     b.u["samples"] = [sample(9)]
     result = tool_result(9, 30)
-    b.u["toolResults"] = [{**result, "id": "sym-5e6f7a8b", "toolVersion": 3, "state": "cannotJudge", "notes": [], "points": result["points"][:3],
+    b.u["toolResults"] = [{**result, "id": "sym-5e6f7a8b", "state": "cannotJudge", "table": "\n".join(result["table"].split("\n")[:4]) + "\n", "datasets": result["datasets"][:3],
                            "summary": ["判断不了几重对称。最像 2 重（可信度 41%），不能当结论。", "先补测这几个角度：90°、120°、150°。"]}]
     write_update(folder, b)
     topic["updateIDs"].append(UPD_R1)

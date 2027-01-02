@@ -263,7 +263,7 @@ def check_rule_rows(root: Path, rel: str, rows: list[list[str]], files: list[str
             if not checks:
                 problems.append(f"{rel}: rule {rule_id}: Enforced names no check in backticks")
             for check in checks:
-                if check.startswith("scripts/"):
+                if check.startswith(("scripts/", "Analysis/")):
                     exists = (root / check).is_file()
                 elif TEST_CLASS.match(check):
                     exists = any(f.startswith(("Tests/", "Analysis/")) and f.endswith("/" + check + ".swift")

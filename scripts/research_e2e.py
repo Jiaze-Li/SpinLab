@@ -821,7 +821,7 @@ def tool_result_alone(w: World, fx: dict, topic_id: str, week1_files: dict[str, 
     rc, answer, _ = w.spin("tool-symmetry-sample", "tool", "symmetry", "--sample", batch["name"], "--harmonic", "3", "--temperature", "70", "--library", str(w.lib))
     results = (answer or {}).get("results") or []
     check("tool result: a Sample is analysed by its name, and three angles are not enough to judge", rc == 0 and len(results) == 1
-          and results[0]["state"] == "cannotJudge" and results[0]["halfTurn"] == "same" and results[0]["sampleUID"] == batch["uid"], json.dumps(answer, ensure_ascii=False)[:500])
+          and results[0]["state"] == "cannotJudge" and "harmonic 3" in results[0]["conditions"] and results[0]["sampleUID"] == batch["uid"], json.dumps(answer, ensure_ascii=False)[:500])
     tool_id = results[0]["id"] if results else ""
     before = read_update(w.lib, topic_id, latest_update(w, topic_id))
     words = ["topics", "submit", "--topic", topic_id, "--tool-result", tool_id, "--library", str(w.lib)]
