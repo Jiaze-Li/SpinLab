@@ -131,7 +131,7 @@ final class AHEWorkspaceStore {
         )
     }
 
-    var minGapFraction: Double = 0
+    var minGapFraction: Double = 0.3
     /// Cached per-sample numericDisplay from library index, populated by WorkbenchFeatureStore.
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
 

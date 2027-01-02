@@ -45,7 +45,7 @@ final class XYRotationWorkspaceStore {
 
     // MARK: - Plot controls (workflow-specific)
 
-    var minGapFraction: Double = 0
+    var minGapFraction: Double = 0.3
     var centerBaseline: Bool = false
     var linearDetrend: Bool = false
     var showAuxiliaryLine180: Bool = false

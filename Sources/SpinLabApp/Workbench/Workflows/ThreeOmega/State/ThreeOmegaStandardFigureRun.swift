@@ -303,7 +303,7 @@ enum ThreeOmegaStandardFigureRun {
         }
         switch offset {
         case nil, "none": break
-        case "gap": request.offsetGapFraction = 0.15
+        case "gap": request.offsetGapFraction = 0.3
         default: throw AppError.validation("--offset takes none or gap")
         }
         return request

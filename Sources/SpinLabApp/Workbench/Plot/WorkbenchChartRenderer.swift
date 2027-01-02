@@ -56,9 +56,14 @@ struct WorkbenchChartRenderer {
         CGColor(red: 0.090, green: 0.745, blue: 0.812, alpha: 1), // C9 cyan
     ]
 
-    /// The palette colour of a series, in its shade.
+    /// The palette colour of a series, in its shade (honors explicit `colorHex` when present).
     static func color(of series: WorkbenchPlotSeries, at index: Int) -> CGColor {
-        let base = seriesColors[(series.colorSlot ?? index) % seriesColors.count]
+        let base: CGColor
+        if let hex = series.colorHex, let parsed = PlotColorPalette.cgColor(fromHex: hex) {
+            base = parsed
+        } else {
+            base = seriesColors[(series.colorSlot ?? index) % seriesColors.count]
+        }
         guard let shade = series.colorShade, shade != 0, let c = base.components, c.count == 4 else { return base }
         let toward: CGFloat = shade > 0 ? 1 : 0, amount = CGFloat(min(abs(shade), 1))
         let mixed = c[0..<3].map { $0 + (toward - $0) * amount }
@@ -240,8 +245,7 @@ struct WorkbenchChartRenderer {
             }
             if drawDots {
                 let r = CGFloat(style.pointRadius ?? 3.5)
-                ctx.setFillColor(color)
-                drawMarkers(in: ctx, series: series, radius: r, pointToScreen: pt) { k, center in
+                drawMarkers(in: ctx, series: series, color: color, radius: r, pointToScreen: pt) { k, center in
                     if k < series.pointLabels.count {
                         let hidden = options.hiddenPointLabelsBySeries[i]
                         if hidden?.contains(k) != true {
@@ -305,6 +309,12 @@ struct WorkbenchChartRenderer {
         drawRotated90Markup(ctx, text: payload.axisMapping.yField,
                             at: layout.yLabelCenter, size: style.axisTitleFontSize, color: axisTitleColor, style: style)
 
+        // Right-end curve labels (replaces legend box for temperature-varying plots)
+        for lbl in layout.curveEndLabels {
+            drawRightAligned(ctx, text: lbl.text, rightEdge: lbl.rightAnchor,
+                             size: style.legendFontSize, bold: false, color: PlotTextPolicy.black, style: style)
+        }
+
         // Legend — box rect from layout (single source of truth, no local duplication)
         if let boxRect = layout.legendBoxRect {
             drawLegend(ctx, rows: layout.legendRows, boxRect: boxRect, series: payload.series, style: style)
@@ -326,8 +336,10 @@ struct WorkbenchChartRenderer {
         })
         for overlay in payload.seriesOverlays {
             guard let parentIndex = baseLookup[overlay.parentSeriesIdentityKey] else { continue }
-            let color = Self.seriesColors[parentIndex % Self.seriesColors.count]
             let series = overlay.displaySeries ?? overlay.series
+            let color = series.colorHex != nil
+                ? Self.color(of: series, at: parentIndex)
+                : Self.color(of: payload.series[parentIndex], at: parentIndex)
             guard series.x.count == series.y.count, !series.x.isEmpty else { continue }
             let drawDots = series.renderMode == .scatter || series.renderMode == .lineAndScatter
             let drawLine = series.renderMode == .line || series.renderMode == .lineAndScatter
@@ -336,8 +348,7 @@ struct WorkbenchChartRenderer {
             }
             if drawDots {
                 let r = CGFloat(style.pointRadius ?? 3.5)
-                ctx.setFillColor(color)
-                drawMarkers(in: ctx, series: series, radius: r, pointToScreen: pt)
+                drawMarkers(in: ctx, series: series, color: color, radius: r, pointToScreen: pt)
             }
         }
     }
@@ -418,10 +429,24 @@ struct WorkbenchChartRenderer {
     private func drawMarkers(
         in ctx: CGContext,
         series: WorkbenchPlotSeries,
+        color: CGColor,
         radius r: CGFloat,
         pointToScreen pt: (Double, Double) -> CGPoint,
         collectLabel: ((Int, CGPoint) -> Void)? = nil
     ) {
+        if series.hollowMarkers {
+            ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(1.2)
+            for (k, center) in Self.finitePoints(x: series.x, y: series.y, pointToScreen: pt) {
+                let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+                ctx.fillEllipse(in: rect)
+                ctx.strokeEllipse(in: rect)
+                collectLabel?(k, center)
+            }
+            return
+        }
+        ctx.setFillColor(color)
         for (k, center) in Self.finitePoints(x: series.x, y: series.y, pointToScreen: pt) {
             ctx.fillEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
             collectLabel?(k, center)
@@ -531,9 +556,17 @@ struct WorkbenchChartRenderer {
                 let mid = CGPoint(x: (row.lineStart.x + row.lineEnd.x) / 2,
                                   y: (row.lineStart.y + row.lineEnd.y) / 2)
                 let r: CGFloat = 4.0
-                ctx.setFillColor(color)
-                ctx.fillEllipse(in: CGRect(x: mid.x - r, y: mid.y - r,
-                                           width: r * 2, height: r * 2))
+                let rect = CGRect(x: mid.x - r, y: mid.y - r, width: r * 2, height: r * 2)
+                if s.hollowMarkers {
+                    ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+                    ctx.setStrokeColor(color)
+                    ctx.setLineWidth(1.2)
+                    ctx.fillEllipse(in: rect)
+                    ctx.strokeEllipse(in: rect)
+                } else {
+                    ctx.setFillColor(color)
+                    ctx.fillEllipse(in: rect)
+                }
             }
             drawLeftAlignedMarkup(ctx, text: s.label, leftEdge: row.labelAnchor,
                             size: fontSize, color: labelColor, style: style)

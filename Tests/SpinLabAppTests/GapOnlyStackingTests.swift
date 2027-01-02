@@ -355,9 +355,9 @@ struct GapOnlyPackCompatibilityTests {
 
         let fresh = makeWorkbenchStore()
         fresh.restoreInteraction(selectedArchivedRecordID: nil, workbenchResultDraft: "")
-        #expect(fresh.aheWorkspace.minGapFraction == 0 && fresh.ivWorkspace.minGapFraction == 0
-                && fresh.rtWorkspace.minGapFraction == 0 && fresh.xyRotationWorkspace.minGapFraction == 0)
-        #expect(fresh.threeOmegaWorkspace.minGapFraction == 0.15)
+        #expect(fresh.aheWorkspace.minGapFraction == 0.3 && fresh.xyRotationWorkspace.minGapFraction == 0.3
+                && fresh.threeOmegaWorkspace.minGapFraction == 0.3)
+        #expect(fresh.ivWorkspace.minGapFraction == 0 && fresh.rtWorkspace.minGapFraction == 0)
     }
 
     @Test("Loaded old state draws with the Gap rule only: Stack never re-enables stacking")

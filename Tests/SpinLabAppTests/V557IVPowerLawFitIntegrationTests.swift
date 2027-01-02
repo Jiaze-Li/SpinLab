@@ -20,9 +20,9 @@ struct V557IVPowerLawFitIntegrationTests {
         )
     }
 
-    // MARK: - None: mA/mV, no overlay, no transform
+    // MARK: - None: mA/mV, linear-fit overlay on 1st / I, no power-law overlay
 
-    @Test("Fit mode .none plots plain current (mA) vs voltage (mV) and emits no overlay")
+    @Test("Fit mode .none plots plain current (mA) vs voltage (mV) with linear fit and no power-law overlay")
     func noneModeIsUntransformedMAAndMV() throws {
         var renderer = IVPlotRenderer()
         renderer.fitMode = .none
@@ -32,7 +32,10 @@ struct V557IVPowerLawFitIntegrationTests {
         let result = renderer.makeFirstHarmonicPayload(sweeps: [sweep], device: "d")
         let manifest = try #require(result)
 
-        #expect(manifest.seriesOverlays.isEmpty)
+        #expect(!manifest.seriesOverlays.contains { $0.overlayIdentityKey.hasSuffix("#powerLawFit") })
+        let fit = try #require(manifest.seriesOverlays.first { $0.overlayIdentityKey.hasSuffix("#ivLinearFit") })
+        #expect(fit.series.dashed == true)
+        #expect(fit.series.colorHex == "#000000")
         let base = try #require(manifest.series.first)
         #expect(base.x == [0, 1000, 2000])
         #expect(base.y == [0, 2000, 4000])

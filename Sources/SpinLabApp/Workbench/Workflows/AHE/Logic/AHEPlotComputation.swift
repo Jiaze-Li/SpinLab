@@ -162,7 +162,7 @@ enum AHEPlotComputation {
         title: String,
         seriesOrder: [String]? = nil,
         hiddenSeriesKeys: [String] = [],
-        minGapFraction: Double = 0,
+        minGapFraction: Double = 0.3,
         displayUnits: [WorkbenchPhysicalQuantity: String] = [:],
         correctedSeries: [WorkbenchPlotSeries]? = nil
     ) -> AHEPlotPayloads {

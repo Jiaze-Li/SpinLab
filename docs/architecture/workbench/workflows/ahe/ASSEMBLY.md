@@ -53,7 +53,7 @@ Late results and errors cannot replace a newer run or a pack loading error.
 
 Single tab (`AHEWorkbenchTab.ahe`), Cartesian XY path, shared Cartesian XY controls (no tab
 picker). Specific controls: Hc and R_AHE manual overrides (`AHESpecificPlotControls`).
-Default title template `#tab #device #sample`; Gap default `minGapFraction` 0.
+Default title template `#tab #device #sample`; Gap default `minGapFraction` 0.3.
 
 ## Results and Save
 

@@ -48,7 +48,9 @@ changing it. A component change re-renders; it never re-parses.
   `LegendDimensionResolver`. IV never sets `legendDimension` and has no local legend or
   reorder logic.
 - Default title template `#tab #device #sample`. Gap only (`minGapFraction`, default 0);
-  legacy Stack values are ignored on restore (specs/06 CS-35a).
+  legacy Stack values are ignored on restore (specs/06 CS-35a). `1st / I` defaults to scatter
+  with hollow markers and attaches an automatic black dashed OLS linear-fit overlay
+  (`#ivLinearFit`, reusing `RawPlotLoop.ivLinearFit`) when `fitMode == .none`.
 - Specific controls (`IVSpecificPlotControls`): Input (Peak/RMS), Channel Assignment
   (component and confidence), Fitting (power-law mode, Zero at I=0), Angular Analysis.
 

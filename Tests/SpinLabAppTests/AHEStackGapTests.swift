@@ -50,8 +50,8 @@ struct AHEStackGapTests {
     @MainActor
     func storeDefaultsMatchConvention() {
         let store = makeStore()
-        // Gap-only stacking: a new session is unstacked (Gap 0) and uses the Gap-only meaning.
-        #expect(store.minGapFraction == 0.0)
+        // Plot standard (specs/05_PLOT_RULES.md): a new AHE session starts stacked at Gap 0.3.
+        #expect(store.minGapFraction == 0.3)
     }
 
     // MARK: - 2. Display-only offset, extraction/manifest stays raw

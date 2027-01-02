@@ -111,6 +111,13 @@ struct WorkbenchPlotLayout: Sendable {
         }
     }
 
+    struct CurveEndLabel: Sendable, Equatable {
+        let seriesIndex: Int
+        let text: String
+        /// Right-aligned anchor in CG renderer pixel space (origin bottom-left).
+        let rightAnchor: CGPoint
+    }
+
     struct PointHitTarget: Sendable {
         let seriesIndex: Int
         let pointIndex:  Int
@@ -161,12 +168,15 @@ struct WorkbenchPlotLayout: Sendable {
     /// Explicit legend sizing and font metrics.
     let legendStyle:    LegendStyle
     let legendRows:     [LegendRow]
+    /// Right-end curve labels (used instead of a legend box for temperature-varying plots).
+    let curveEndLabels: [CurveEndLabel]
 
     /// Bounding box of the rendered legend in CG renderer pixel space (origin bottom-left).
     /// Single source of truth for both the renderer box and canvas drag preview geometry.
-    /// `nil` when there are no legend rows.
+    /// `nil` when there are no legend rows or when right-end curve labels replace the legend box.
     var legendBoxRect: CGRect? {
-        legendStyle.boxRect(for: legendRows)
+        guard curveEndLabels.isEmpty else { return nil }
+        return legendStyle.boxRect(for: legendRows)
     }
 
     /// Shared legend drag geometry adapter for Plot System interaction code.
@@ -215,8 +225,10 @@ struct WorkbenchPlotLayout: Sendable {
         let legendStyle = LegendStyle.default(fontSize: style.legendFontSize, fontName: style.fontName)
 
         // Default legend position (no dragged point, no chosen anchor): keep it clear of the data.
+        // Skip legend placement when right-end curve labels replace the legend box.
+        let useCurveEndLabels = payload.styleParams["curveEndLabels"] == "true" && legendPoint == nil
         var legendStyleParams = payload.styleParams
-        if legendPoint == nil, (payload.styleParams["legendAnchor"] ?? "").isEmpty {
+        if !useCurveEndLabels, legendPoint == nil, (payload.styleParams["legendAnchor"] ?? "").isEmpty {
             let decision = PlotLegendPlacement.resolve(
                 payload: payload, options: options, plotRect: plan.plotRect, bounds: bounds,
                 markerRadius: CGFloat(style.pointRadius ?? 3.5), legendStyle: legendStyle
@@ -248,7 +260,7 @@ struct WorkbenchPlotLayout: Sendable {
         let xTickHitRect = plan.xTickHitRect
         let yTickHitRect = plan.yTickHitRect
 
-        // Legend rows
+        // Legend rows (retained in canonical identity order even when right-end curve labels replace the legend box).
         let legendRows = computeLegendRows(
             series:             payload.series,
             plotRect:           plotRect,
@@ -258,6 +270,16 @@ struct WorkbenchPlotLayout: Sendable {
             labelOverrides:     seriesLabelOverrides,
             legendSeriesOrder:  legendSeriesOrder
         )
+
+        let curveEndLabels = useCurveEndLabels
+            ? computeCurveEndLabels(
+                series: payload.series,
+                plotRect: plotRect,
+                bounds: bounds,
+                legendStyle: legendStyle,
+                labelOverrides: seriesLabelOverrides
+            )
+            : []
 
         // Axis range — canonical resolved bounds, single source of truth shared with
         // PlotAxisLayoutPlan (tick pixel mapping) and WorkbenchChartRenderer (data-point
@@ -310,6 +332,7 @@ struct WorkbenchPlotLayout: Sendable {
             yTicks:        plan.yTicks,
             legendStyle:   legendStyle,
             legendRows:    legendRows,
+            curveEndLabels: curveEndLabels,
             pointDotHitTargets: pointDotHitTargets,
             xAxisLabel:    xAxisLabel,
             yAxisLabel:    yAxisLabel,
@@ -399,6 +422,63 @@ struct WorkbenchPlotLayout: Sendable {
         // This corrects free-position origins near edges (where the box extends beyond the boundary)
         // and acts as a safety net for anchor mode. Applied after all per-row positions are set.
         return clampRowsToPlotRect(rawRows, plotRect: plotRect)
+    }
+
+    private static func computeCurveEndLabels(
+        series: [WorkbenchPlotSeries],
+        plotRect: CGRect,
+        bounds: PlotAxisBounds,
+        legendStyle: LegendStyle,
+        labelOverrides: [Int: String]
+    ) -> [CurveEndLabel] {
+        let xSpan = bounds.xMax - bounds.xMin
+        let ySpan = bounds.yMax - bounds.yMin
+        guard xSpan > 0, ySpan > 0 else { return [] }
+
+        let lineHeight = max(legendStyle.fontMetrics.lineHeight, legendStyle.fontSize)
+        let rightCut = bounds.xMin + 0.72 * xSpan
+        let anchorX = plotRect.maxX - 6
+
+        var pending: [(index: Int, text: String, desiredY: CGFloat)] = []
+        for (i, s) in series.enumerated() {
+            let text = labelOverrides[i] ?? s.label
+            guard !text.isEmpty, s.metadata["legendHidden"] != "1" else { continue }
+            var topRight = -Double.infinity
+            var fallbackMax = -Double.infinity
+            for k in 0..<min(s.x.count, s.y.count) {
+                let x = s.x[k]
+                let y = s.y[k]
+                guard x.isFinite, y.isFinite else { continue }
+                if y > fallbackMax { fallbackMax = y }
+                if x >= rightCut, y > topRight { topRight = y }
+            }
+            let targetY = topRight.isFinite ? topRight : fallbackMax
+            guard targetY.isFinite else { continue }
+            let screenY = plotRect.minY + CGFloat((targetY - bounds.yMin) / ySpan) * plotRect.height
+            let desiredY = screenY + lineHeight * 0.5 + 3
+            pending.append((index: i, text: text, desiredY: desiredY))
+        }
+
+        guard !pending.isEmpty else { return [] }
+        pending.sort { $0.desiredY < $1.desiredY }
+
+        let minY = plotRect.minY + lineHeight * 0.5 + 4
+        let maxY = plotRect.maxY - lineHeight * 0.5 - 4
+        let minSpacing = lineHeight + 2
+        var lastY = -CGFloat.infinity
+        var result: [CurveEndLabel] = []
+        result.reserveCapacity(pending.count)
+        for item in pending {
+            let clampedY = max(minY, min(maxY, item.desiredY))
+            let placedY = min(maxY, max(clampedY, lastY + minSpacing))
+            result.append(CurveEndLabel(
+                seriesIndex: item.index,
+                text: item.text,
+                rightAnchor: CGPoint(x: anchorX, y: placedY)
+            ))
+            lastY = placedY
+        }
+        return result
     }
 
     /// Computes dx/dy needed to keep the bounding box of `rows` inside `plotRect`, then offsets

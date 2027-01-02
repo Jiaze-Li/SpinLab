@@ -173,6 +173,20 @@ enum WorkbenchRenderPipeline {
         //     at different points instead of one combined call.
         pipelineWarnings.append(contentsOf: Self.applyLegendDimensionResolution(to: &renderPayload))
 
+        // 4g. Temperature-varying figures use the blue-to-red gradient and right-end curve labels
+        //     instead of a legend box (specs/05_PLOT_RULES.md#combined-figures).
+        if let tempColors = PlotColorPalette.resolveTemperatureStyling(
+            for: renderPayload.series,
+            legendDimension: renderPayload.legendDimension
+        ) {
+            for (index, hex) in tempColors where renderPayload.series[index].colorHex == nil {
+                renderPayload.series[index].colorHex = hex
+            }
+            if renderPayload.styleParams["curveEndLabels"] == nil, input.legendPoint == nil {
+                renderPayload.styleParams["curveEndLabels"] = "true"
+            }
+        }
+
         // 5. Merge chart style overrides into styleParams
         for (k, v) in input.chartStyleOverrides {
             renderPayload.styleParams[k] = v

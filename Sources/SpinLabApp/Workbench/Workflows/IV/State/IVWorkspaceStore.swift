@@ -28,7 +28,7 @@ final class IVWorkspaceStore {
 
     // MARK: - Tab render state
 
-    var tabs = TabRenderManager<IVWorkbenchTab>(defaultTab: .voltage)
+    var tabs = TabRenderManager<IVWorkbenchTab>(defaultTab: .voltage, seriesRenderMode: .scatter)
     var globalPlotDefaults: [String: String] = [:]
     var displayUnitSettings = WorkbenchDisplayUnitSettings()
 
