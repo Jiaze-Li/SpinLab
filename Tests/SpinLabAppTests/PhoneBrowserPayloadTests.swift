@@ -62,7 +62,7 @@ struct PhoneBrowserPayloadTests {
             create: { _ in .failure(error: .missingLibraryRoot) }
         )
         #expect(summary.created == 2 && summary.held.isEmpty && transport.acked == .applied)
-        let record = try LibraryStore().loadGrowthRecord(batchID: "PN820", rootURL: root)
+        let record = try LibraryStore().growth.loadGrowthRecord(batchID: "PN820", rootURL: root)
         #expect(record.growths.count == 1 && record.growths[0].sampleUIDs.count == 2)
         #expect(record.growths[0].parameters["oxygenPressure"] == .double(100))
     }

@@ -109,7 +109,7 @@ struct AHESemanticWorkflowTests {
         // Semantic consumer refuses codec v1 unmapped dataset.
         let refused = try IngestAHESelectionsUseCase().executeResolvingInputs(
             selections: [selection],
-            resolveStandardInput: AHEWorkspaceStore.defaultStandardInputResolver(rootPath: e.root.path)
+            resolveStandardInput: AHESelectionBuilder.defaultStandardInputResolver(rootPath: e.root.path)
         )
         #expect(refused.result.series.isEmpty)
         #expect(refused.result.warnings.contains { $0.contains("Correct Data") })
@@ -137,7 +137,7 @@ struct AHESemanticWorkflowTests {
         // Now V2 semantic consumer succeeds and binds to revision 2.
         let upgraded = try IngestAHESelectionsUseCase().executeResolvingInputs(
             selections: [selection],
-            resolveStandardInput: AHEWorkspaceStore.defaultStandardInputResolver(rootPath: e.root.path)
+            resolveStandardInput: AHESelectionBuilder.defaultStandardInputResolver(rootPath: e.root.path)
         )
         #expect(upgraded.result.series.count == 1)
         #expect(upgraded.resolvedInputs[datasetID]?.revision == 2)
@@ -162,7 +162,7 @@ struct AHESemanticWorkflowTests {
         )
         let res = try IngestAHESelectionsUseCase().executeResolvingInputs(
             selections: [staleSelection],
-            resolveStandardInput: AHEWorkspaceStore.defaultStandardInputResolver(rootPath: e.root.path)
+            resolveStandardInput: AHESelectionBuilder.defaultStandardInputResolver(rootPath: e.root.path)
         )
         #expect(res.result.series.count == 1)
         #expect(res.result.warnings.contains { $0.contains("conditions or channels changed after the search") })
@@ -180,7 +180,7 @@ struct AHESemanticWorkflowTests {
         )
         let wrongWf = try IngestAHESelectionsUseCase().executeResolvingInputs(
             selections: [rtSel],
-            resolveStandardInput: AHEWorkspaceStore.defaultStandardInputResolver(rootPath: e.root.path)
+            resolveStandardInput: AHESelectionBuilder.defaultStandardInputResolver(rootPath: e.root.path)
         )
         #expect(wrongWf.result.series.isEmpty)
         #expect(wrongWf.result.warnings.contains { $0.contains("not confirmed as an AHE measurement") })

@@ -62,7 +62,7 @@ struct GrowthCommitBoundaryTests {
 
     private func append(_ w: World, op: String, type: String = GrowthTypeID.pld, fields: [GrowthRawField]? = nil,
                         uids: [String], order: GrowthOrderCheck = .observedTail(nil)) throws -> GrowthCommitReceipt {
-        try w.store.commitGrowthAppend(
+        try w.store.growth.commitGrowthAppend(
             GrowthAppendSubmission(operationID: op, batchID: w.batch, growthTypeID: type, fields: fields ?? (type == GrowthTypeID.pld ? sro : cobalt),
                                    sampleUIDs: uids, origin: .interactive, orderCheck: order),
             rootURL: w.root)
@@ -70,7 +70,7 @@ struct GrowthCommitBoundaryTests {
 
     private func edit(_ w: World, op: String, growth: LibraryGrowth, based: String? = nil, fields: [GrowthRawField],
                       uids: [String]? = nil, confirmed: Bool = false, type: String? = nil) throws -> GrowthCommitReceipt {
-        try w.store.commitGrowthEdit(
+        try w.store.growth.commitGrowthEdit(
             GrowthEditSubmission(operationID: op, batchID: w.batch, growthID: growth.id, basedOnFingerprint: based ?? growth.fingerprint,
                                  growthTypeID: type ?? growth.growthTypeId, fields: fields, sampleUIDs: uids ?? growth.sampleUIDs,
                                  confirmedParticipantChange: confirmed, origin: .interactive),
@@ -78,7 +78,7 @@ struct GrowthCommitBoundaryTests {
     }
 
     private func record(_ w: World, store: LibraryStore? = nil) throws -> GrowthBatchRecord {
-        try (store ?? w.store).loadGrowthRecord(batchID: w.batch, rootURL: w.root)
+        try (store ?? w.store).growth.loadGrowthRecord(batchID: w.batch, rootURL: w.root)
     }
 
     // MARK: AC4 relation
@@ -132,7 +132,7 @@ struct GrowthCommitBoundaryTests {
         #expect(try Data(contentsOf: w.batchJSON) == bytes)
         #expect(try record(w).growths.count == 1)
         #expect(throws: GrowthCommitError.operationConflict("dup")) { try append(w, op: "dup", uids: [w.uidA]) }
-        #expect(first.growth.id == LibraryStore.deterministicGrowthID(batchID: "PN140", operationID: "dup"))
+        #expect(first.growth.id == LibraryGrowthStore.deterministicGrowthID(batchID: "PN140", operationID: "dup"))
     }
 
     // MARK: Target validation
@@ -151,7 +151,7 @@ struct GrowthCommitBoundaryTests {
         _ = try w.store.moveSampleToTrash(sample: w.c, rootURL: w.root)
         #expect(throws: GrowthCommitError.sampleTrashed(w.uidC)) { try append(w, op: "t4", uids: [w.uidA, w.uidC]) }
         #expect(throws: GrowthCommitError.batchNotFound("PN999")) {
-            try w.store.commitGrowthAppend(GrowthAppendSubmission(operationID: "t5", batchID: "PN999", growthTypeID: "pld", fields: sro, sampleUIDs: [w.uidA],
+            try w.store.growth.commitGrowthAppend(GrowthAppendSubmission(operationID: "t5", batchID: "PN999", growthTypeID: "pld", fields: sro, sampleUIDs: [w.uidA],
                                                                   origin: .interactive, orderCheck: .acknowledged), rootURL: w.root)
         }
         #expect(try Data(contentsOf: w.batchJSON) == before)
@@ -290,7 +290,7 @@ struct GrowthCommitBoundaryTests {
 
         let trashed = try w.store.moveSampleToTrash(sample: w.a, rootURL: w.root)
         #expect(try Data(contentsOf: w.batchJSON) == batchBytes)
-        #expect(w.store.growthParticipantStates(of: g1.growth, batchID: w.batch, rootURL: w.root)[w.uidA] == .trashed)
+        #expect(w.store.growth.growthParticipantStates(of: g1.growth, batchID: w.batch, rootURL: w.root)[w.uidA] == .trashed)
         // a trashed Sample is not a target for new Growths
         #expect(throws: GrowthCommitError.sampleTrashed(w.uidA)) { try append(w, op: "g2", uids: [w.uidA], order: .acknowledged) }
 
@@ -300,14 +300,14 @@ struct GrowthCommitBoundaryTests {
         let afterRestore = try record(w)
         #expect(afterRestore.layers(forSampleUID: w.uidA).map(\.id) == [g1.growth.id])
         #expect(!(afterRestore.growths.last?.sampleUIDs.contains(w.uidA) ?? true))
-        #expect(w.store.growthParticipantStates(of: g1.growth, batchID: w.batch, rootURL: w.root)[w.uidA] == .live)
+        #expect(w.store.growth.growthParticipantStates(of: g1.growth, batchID: w.batch, rootURL: w.root)[w.uidA] == .live)
 
         // permanent delete: sample gone, UID kept as a tombstone, Growth intact and still readable after restart
         try w.trashAndDelete(w.c)
         let restarted = LibraryStore()
         let rec = try record(w, store: restarted)
         #expect(rec.growths[0].sampleUIDs == [w.uidA, w.uidB, w.uidC] && rec.growths.count == 2)
-        #expect(restarted.growthParticipantStates(of: rec.growths[0], batchID: w.batch, rootURL: w.root)[w.uidC] == .deleted)
+        #expect(restarted.growth.growthParticipantStates(of: rec.growths[0], batchID: w.batch, rootURL: w.root)[w.uidC] == .deleted)
         #expect(throws: GrowthCommitError.sampleNotFound(w.uidC)) { try append(w, op: "g4", uids: [w.uidC], order: .acknowledged) }
         _ = g2
     }
@@ -341,7 +341,7 @@ struct GrowthCommitBoundaryTests {
         let after = try JSONSerialization.jsonObject(with: Data(contentsOf: w.batchJSON)) as! [String: Any]
         #expect(after["displayName"] as? String == "Renamed by a stale editor")
         #expect((after["futureField"] as? [String: Any])?["keep"] as? String == "me")
-        #expect(after[LibraryStore.growthSchemaKey] as? Int == 1)
+        #expect(after[LibraryGrowthStore.growthSchemaKey] as? Int == 1)
         let rec = try record(w, store: LibraryStore())
         #expect(rec.growths == [g1.growth])
     }
@@ -418,20 +418,20 @@ struct GrowthCommitBoundaryTests {
         let original = try Data(contentsOf: w.batchJSON)
         var object = try JSONSerialization.jsonObject(with: original) as! [String: Any]
 
-        object[LibraryStore.growthSchemaKey] = 2
+        object[LibraryGrowthStore.growthSchemaKey] = 2
         try JSONSerialization.data(withJSONObject: object).write(to: w.batchJSON)
         let future = try Data(contentsOf: w.batchJSON)
         #expect(throws: GrowthCommitError.unsupportedGrowthSchema(found: 2, supported: 1)) { try append(w, op: "g2", uids: [w.uidB], order: .acknowledged) }
         #expect(try Data(contentsOf: w.batchJSON) == future)
 
-        object[LibraryStore.growthSchemaKey] = 1
-        object[LibraryStore.growthsKey] = [["id": "grw_broken"]]
+        object[LibraryGrowthStore.growthSchemaKey] = 1
+        object[LibraryGrowthStore.growthsKey] = [["id": "grw_broken"]]
         try JSONSerialization.data(withJSONObject: object).write(to: w.batchJSON)
         let broken = try Data(contentsOf: w.batchJSON)
         #expect(throws: GrowthCommitError.batchUnreadable("PN140")) { try append(w, op: "g3", uids: [w.uidB], order: .acknowledged) }
         #expect(try Data(contentsOf: w.batchJSON) == broken)
 
-        object.removeValue(forKey: LibraryStore.growthSchemaKey)
+        object.removeValue(forKey: LibraryGrowthStore.growthSchemaKey)
         try JSONSerialization.data(withJSONObject: object).write(to: w.batchJSON)
         #expect(throws: GrowthCommitError.batchUnreadable("PN140")) { try append(w, op: "g4", uids: [w.uidB], order: .acknowledged) }
     }
@@ -444,15 +444,15 @@ struct GrowthCommitBoundaryTests {
         let store = LibraryStore()
         let submission = GrowthAppendSubmission(operationID: "v1", batchID: "PN1", growthTypeID: "pld", fields: sro, sampleUIDs: ["smp_x"],
                                                 origin: .interactive, orderCheck: .acknowledged)
-        #expect(throws: LibraryLayoutError.legacyLibrary) { try store.commitGrowthAppend(submission, rootURL: root) }
-        #expect(throws: LibraryLayoutError.legacyLibrary) { try store.loadGrowthRecord(batchID: "PN1", rootURL: root) }
+        #expect(throws: LibraryLayoutError.legacyLibrary) { try store.growth.commitGrowthAppend(submission, rootURL: root) }
+        #expect(throws: LibraryLayoutError.legacyLibrary) { try store.growth.loadGrowthRecord(batchID: "PN1", rootURL: root) }
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["batches"])
     }
 
     @Test("Historical (Registry-style) input commits through the same boundary, keeps raw text, and records default sources")
     func historicalInputThroughSameBoundary() throws {
         let w = try makeWorld(); defer { cleanup(w) }
-        let receipt = try w.store.commitGrowthAppend(
+        let receipt = try w.store.growth.commitGrowthAppend(
             GrowthAppendSubmission(
                 operationID: "reg-1", batchID: w.batch, growthTypeID: GrowthTypeID.pld,
                 fields: [GrowthRawField("氧压", "100mT"), GrowthRawField("能量", "镜前60mJ，激光252mJ (22.1kV)"), GrowthRawField("厚度", "2000 ps"),

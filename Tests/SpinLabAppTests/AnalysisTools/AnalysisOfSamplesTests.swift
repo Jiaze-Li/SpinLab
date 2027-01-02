@@ -163,7 +163,7 @@ struct AnalysisOfSamplesTests {
             origin: .historical(pldConventions: false),
             orderCheck: .acknowledged
         )
-        try store.commitGrowthAppend(submission, rootURL: root)
+        try store.growth.commitGrowthAppend(submission, rootURL: root)
     }
 
     private func addSample(batchID: String, substrate: String, root: URL, store: LibraryStore) throws -> String {

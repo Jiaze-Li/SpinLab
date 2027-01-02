@@ -73,7 +73,7 @@ struct PR191SaveAndSwitchOutcomeTests {
         let f = try makeDirtyEditOnA()
         defer { try? FileManager.default.removeItem(at: f.root) }
         let lib = f.appState.library
-        let history = lib.libraryStore.sampleChangeLogURL(sampleURL: f.sampleAFile.deletingLastPathComponent())
+        let history = lib.libraryStore.changeLogs.sampleChangeLogURL(sampleURL: f.sampleAFile.deletingLastPathComponent())
         try Data("not json".utf8).write(to: history)
 
         f.appState.saveAndContinuePendingLibrarySelectionChange()

@@ -1,10 +1,13 @@
 import Foundation
 import SpinLabCore
 
-extension LibraryStore {
+/// Reads and appends Sample and Batch change-history JSON logs inside a Library.
+struct LibraryChangeLogStore {
+    let store: LibraryStore
+
     /// The Sample's history, newest first. A history that cannot be read is an error, never an empty one.
     func sampleChangeLog(for sample: LibrarySample, rootURL: URL) throws -> [LibrarySampleChangeLogEntry] {
-        let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
+        let sampleURL = store.drawerRootURL(for: sample, rootURL: rootURL)
         return try readChangeLog(at: sampleChangeLogURL(sampleURL: sampleURL)).sorted { $0.changedAt > $1.changedAt }
     }
 
@@ -20,12 +23,12 @@ extension LibraryStore {
         var failures: [String] = []
         for (name, url) in [
             ("Sample history", sampleChangeLogURL(sampleURL: sampleURL)),
-            ("Batch history", batchEditLogURL(batchURL: resolvedBatchDirectoryURL(rootURL, batchID: updated.batchId)))
+            ("Batch history", batchEditLogURL(batchURL: store.resolvedBatchDirectoryURL(rootURL, batchID: updated.batchId)))
         ] {
             do {
-                try writeJSONChecked(try readChangeLog(at: url) + [entry], to: url)
+                try store.writeJSONChecked(try readChangeLog(at: url) + [entry], to: url)
             } catch {
-                logger.error(.library, "Failed to record a saved change", metadata: ["path": url.path, "reason": error.localizedDescription])
+                store.logger.error(.library, "Failed to record a saved change", metadata: ["path": url.path, "reason": error.localizedDescription])
                 failures.append("\(name): \(error.localizedDescription)")
             }
         }
@@ -33,7 +36,7 @@ extension LibraryStore {
     }
 
     private func readChangeLog(at url: URL) throws -> [LibrarySampleChangeLogEntry] {
-        guard fileManager.fileExists(atPath: url.path) else { return [] }
+        guard store.fileManager.fileExists(atPath: url.path) else { return [] }
         let decoder = LibraryJSON.decoder()
         return try decoder.decode([LibrarySampleChangeLogEntry].self, from: Data(contentsOf: url))
     }

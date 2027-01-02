@@ -113,13 +113,13 @@ struct AnalysisToolPublicationTests {
             sampleB.substrateRaw = sampleA.substrateRaw
             try store.writeSampleChecked(sampleB, to: store.v2SampleDirectoryURL(lab.world.e.root, sampleUID: uidB))
         }
-        try store.commitGrowthAppend(GrowthAppendSubmission(
+        try store.growth.commitGrowthAppend(GrowthAppendSubmission(
             operationID: "op-a", batchID: sampleA.batchId, growthTypeID: "pld",
             fields: [.init("frontEnergy", "1.5")], sampleUIDs: [uidA],
             origin: .historical(pldConventions: false), orderCheck: .acknowledged
         ), rootURL: lab.world.e.root)
         let sampleB = try #require(lab.world.e.service.activeSample(uidB, rootURL: lab.world.e.root))
-        try store.commitGrowthAppend(GrowthAppendSubmission(
+        try store.growth.commitGrowthAppend(GrowthAppendSubmission(
             operationID: "op-b", batchID: sampleB.batchId, growthTypeID: "pld",
             fields: [.init("frontEnergy", "2.5")], sampleUIDs: [uidB],
             origin: .historical(pldConventions: false), orderCheck: .acknowledged

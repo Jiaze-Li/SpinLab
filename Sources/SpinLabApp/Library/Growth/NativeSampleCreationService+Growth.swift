@@ -111,7 +111,7 @@ extension NativeSampleCreationService {
             do {
                 if let batchChange, try !libraryStore.batchRecords.undo(batchChange, in: batchDirectory), let addedGrowthID {
                     // Somebody else saved this Batch since: keep theirs, take back only this Growth.
-                    try libraryStore.removeGrowthOfFailedCreation(addedGrowthID, batchID: canonicalBatchID, rootURL: rootURL)
+                    try libraryStore.growth.removeGrowthOfFailedCreation(addedGrowthID, batchID: canonicalBatchID, rootURL: rootURL)
                 }
                 if !batchExistedBefore { try libraryStore.batchRecords.removeEmptyFolder(batchDirectory) }
             } catch { failures.append("Could not restore Batch \(canonicalBatchID): \(error.localizedDescription)") }
@@ -145,7 +145,7 @@ extension NativeSampleCreationService {
 
         let receipt: GrowthCommitReceipt
         do {
-            receipt = try libraryStore.commitGrowthAppend(
+            receipt = try libraryStore.growth.commitGrowthAppend(
                 GrowthAppendSubmission(operationID: growth.operationID, batchID: canonicalBatchID, growthTypeID: growth.growthTypeID,
                                        fields: growth.fields, sampleUIDs: uids, origin: growth.origin, orderCheck: .acknowledged),
                 rootURL: rootURL, rules: rules, batchChanged: noteBatchChange)

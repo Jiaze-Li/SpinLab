@@ -26,4 +26,6 @@ final class LibraryStore {
     var directoryEntriesCache: [String: DirectoryEntriesCacheEntry] = [:]
     var decodedBatchCache: [String: DecodedBatchCacheEntry] = [:]
     var decodedSampleCache: [String: DecodedSampleCacheEntry] = [:]
+
+    var changeLogs: LibraryChangeLogStore { LibraryChangeLogStore(store: self) }
 }

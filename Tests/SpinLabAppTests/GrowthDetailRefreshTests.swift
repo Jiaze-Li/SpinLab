@@ -26,13 +26,13 @@ struct GrowthDetailRefreshTests {
         guard case .success = created else { Issue.record("\(created)"); return }
         #expect(state.library.growthRevision == before + 1)
 
-        let tail = try LibraryStore().loadGrowthRecord(batchID: "PN700", rootURL: root).growths.last?.id
+        let tail = try LibraryStore().growth.loadGrowthRecord(batchID: "PN700", rootURL: root).growths.last?.id
         let appended = state.appendGrowth(GrowthAppendSubmission(operationID: "r-2", batchID: "PN700", growthTypeID: "pld",
             fields: [GrowthRawField("material", "LSMO")], sampleUIDs: [uid], origin: .interactive, orderCheck: .observedTail(tail)), rules: rules)
         guard case let .success(receipt) = appended else { Issue.record("\(appended)"); return }
         #expect(state.library.growthRevision == before + 2)
 
-        let record = try LibraryStore().loadGrowthRecord(batchID: "PN700", rootURL: root)
+        let record = try LibraryStore().growth.loadGrowthRecord(batchID: "PN700", rootURL: root)
         let growth = try #require(record.growths.first { $0.id == receipt.growth.id })
         let edited = state.editGrowth(GrowthEditSubmission(operationID: "r-3", batchID: "PN700", growthID: growth.id,
             basedOnFingerprint: growth.fingerprint, growthTypeID: "pld", fields: [GrowthRawField("material", "SRO")],

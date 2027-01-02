@@ -171,10 +171,10 @@ struct NewSampleBatches {
         if let batch = index.batches.first(where: { folder($0.id) == folder(planned.batchID) }) {
             let present = Set(index.samples.filter { $0.batchId == batch.id }.map { $0.sampleUID ?? $0.id })
             guard !present.isDisjoint(with: uids) else { throw Refusal("Batch \(batch.id) is already in the Library.") }
-            let growths = try store.loadGrowthRecord(batchID: batch.id, rootURL: rootURL).growths
+            let growths = try store.growth.loadGrowthRecord(batchID: batch.id, rootURL: rootURL).growths
             if !growths.isEmpty {
                 // Throws when the plan's Growth is not the one that was created from this submission.
-                let receipt = try store.checkGrowthAppend(
+                let receipt = try store.growth.checkGrowthAppend(
                     GrowthAppendSubmission(operationID: prepared.growth.operationID, batchID: batch.id, growthTypeID: prepared.growth.growthTypeID,
                                            fields: prepared.growth.fields, sampleUIDs: uids, origin: prepared.growth.origin, orderCheck: .acknowledged),
                     rootURL: rootURL, rules: rules)

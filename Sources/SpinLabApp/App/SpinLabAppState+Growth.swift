@@ -18,12 +18,12 @@ extension SpinLabAppState {
 
     func loadGrowthRecord(batchID: String) -> GrowthBatchRecord? {
         guard let root = growthRootURL else { return nil }
-        return try? libraryFeatureStore.libraryStore.loadGrowthRecord(batchID: batchID, rootURL: root)
+        return try? libraryFeatureStore.libraryStore.growth.loadGrowthRecord(batchID: batchID, rootURL: root)
     }
 
     func growthParticipantStates(_ growth: LibraryGrowth, batchID: String) -> [String: GrowthParticipantState] {
         guard let root = growthRootURL else { return [:] }
-        return libraryFeatureStore.libraryStore.growthParticipantStates(of: growth, batchID: batchID, rootURL: root)
+        return libraryFeatureStore.libraryStore.growth.growthParticipantStates(of: growth, batchID: batchID, rootURL: root)
     }
 
     @discardableResult
@@ -50,7 +50,7 @@ extension SpinLabAppState {
     func appendGrowth(_ submission: GrowthAppendSubmission, rules: GrowthRules) -> Result<GrowthCommitReceipt, GrowthCommitError> {
         guard let root = growthRootURL else { return .failure(.requiresV2Library) }
         do {
-            let receipt = try libraryFeatureStore.libraryStore.commitGrowthAppend(submission, rootURL: root, rules: rules)
+            let receipt = try libraryFeatureStore.libraryStore.growth.commitGrowthAppend(submission, rootURL: root, rules: rules)
             libraryFeatureStore.growthRevision += 1
             loadExistingDrawers()
             libraryFeatureStore.libraryDrawerMessage = "Added growth layer."
@@ -66,7 +66,7 @@ extension SpinLabAppState {
     func editGrowth(_ submission: GrowthEditSubmission, rules: GrowthRules) -> Result<GrowthCommitReceipt, GrowthCommitError> {
         guard let root = growthRootURL else { return .failure(.requiresV2Library) }
         do {
-            let receipt = try libraryFeatureStore.libraryStore.commitGrowthEdit(submission, rootURL: root, rules: rules)
+            let receipt = try libraryFeatureStore.libraryStore.growth.commitGrowthEdit(submission, rootURL: root, rules: rules)
             libraryFeatureStore.growthRevision += 1
             loadExistingDrawers()
             libraryFeatureStore.libraryDrawerMessage = "Saved growth changes."

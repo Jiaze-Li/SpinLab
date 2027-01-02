@@ -24,7 +24,7 @@ struct NewSampleBatchesTests {
 
         func index() throws -> LibraryIndex { try LibraryStore().readOnlyCompleteIndex(rootURL: root) }
         func samples(_ batch: String) throws -> [LibrarySample] { try index().samples.filter { $0.batchId == batch } }
-        func growths(_ batch: String) throws -> [LibraryGrowth] { try LibraryStore().loadGrowthRecord(batchID: batch, rootURL: root).growths }
+        func growths(_ batch: String) throws -> [LibraryGrowth] { try LibraryStore().growth.loadGrowthRecord(batchID: batch, rootURL: root).growths }
 
         /// Every record file with its bytes.
         func records() throws -> [String: Data] {
@@ -132,7 +132,7 @@ struct NewSampleBatchesTests {
         #expect(try w.records() == after)
 
         let growth = try #require(try w.growths("ZZ3").first)
-        try w.store.removeGrowthOfFailedCreation(growth.id, batchID: "ZZ3", rootURL: w.root)
+        try w.store.growth.removeGrowthOfFailedCreation(growth.id, batchID: "ZZ3", rootURL: w.root)
         #expect(try w.growths("ZZ3").isEmpty)
         #expect(try w.run(plan, write: true).batches.map(\.state) == ["alreadyCreated", "created"])
         #expect(try w.growths("ZZ3").map(\.id) == [growth.id] && w.samples("ZZ3").count == 1)

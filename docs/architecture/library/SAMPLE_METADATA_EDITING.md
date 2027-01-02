@@ -54,7 +54,7 @@ Start with `V543LibraryFieldOwnershipBoundaryTests.swift` and `SaveLibrarySample
 ## Code Map
 
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+SampleEdit.swift` — runs the sample edit use case and refreshes state
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — reads and writes the Sample and Batch histories
+- `Sources/SpinLabApp/Library/Storage/LibraryChangeLogStore.swift` — reads and writes the Sample and Batch histories
 - `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — stale check, apply and store write for one edit
 - `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — the sample-edit entry; rejects fields the Sample does not own
 - `Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift` — the only owner of `sample.json`: location, read, change, create, remove
