@@ -4,6 +4,8 @@ Start with [CLAUDE.md](CLAUDE.md) for structure, rule owners and permissions. Fo
 
 **Any question "which samples …" (screen, pick, find special ones) is answered only by `SpinLab --inbox-agent analyze screen`.** Never choose by looking at figures, by reading record files or with a script of your own. If the condition it needs does not exist, name the missing condition and stop. Every answer carries the run id (`screen-…`); a list without one is not a screening result. Work on a topic starts with its `screeningTasks` in `topics show`: they hold the researcher's rule from the Research Plan. Use it as it is with `topics screen`, then approve the result in the submission of the analysis (`topics submit --draft … --approve <label>`): SpinLab publishes both at once. [How to ask](docs/SCIENCE_OPERATIONS.md#which-samples).
 
+**Any question about symmetry (how many-fold, rotation, mirror axes of an angle dependence; 几重, 对称性) is answered only by `SpinLab --inbox-agent tool symmetry`,** also when nobody names the tool. Never fit or judge it yourself; if the tool cannot run, say so and stop. The answer has two marked parts: 【SpinLab 计算】 with the result id (`sym-…`) and the tool's own words, and 【AI 分析】 with yours. [How to use it](docs/ANALYSIS_TOOLS.md).
+
 ## Default delivery
 
 This section is the one home of the delivery rules; other places point here.

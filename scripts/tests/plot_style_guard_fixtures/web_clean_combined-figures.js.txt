@@ -1,0 +1,8 @@
+// Clean Web combined-figures fixture: Arial font, pure black text, colored curve path.
+const FONT = "Arial, Liberation Sans, sans-serif";
+function sample(d) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Synthetic">` +
+    `<path d="M0 0L10 10" stroke="#1F77B4" fill="none"/>` +
+    `<text x="10" y="10" font-family="${FONT}" fill="#000000">μ₀H (mT)</text>` +
+    `</svg>`;
+}

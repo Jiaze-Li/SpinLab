@@ -67,6 +67,8 @@ enum InboxAgentCommandLine {
         var afterSaveBeforeSyncHook: (() throws -> Void)? = nil
         /// Where screening runs are kept (nil: SpinLab's own data folder).
         var screeningFolder: URL? = nil
+        /// Where the results of the analysis tools are kept (nil: SpinLab's own data folder).
+        var toolResultsFolder: URL? = nil
     }
 
     /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
@@ -78,8 +80,9 @@ enum InboxAgentCommandLine {
         if command == "topics" { return try topics(arguments: arguments, environment: environment) }
         if command == "growths" { return try growths(arguments: arguments, environment: environment) }
         if command == "new-samples" { return try newSamples(arguments: arguments, environment: environment) }
+        if command == "tool" { return try AnalysisToolCommand.run(arguments: arguments, environment: environment) }
         guard let usage = usages[command] else {
-            throw AppError.validation("Use --inbox-agent preview, apply, plot, raw-plots, relay, analyze, topics, growths, new-samples, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, plot, raw-plots, relay, analyze, tool, topics, growths, new-samples, samples or archive-folders")
         }
         let words = try StrictArguments.parse(
             arguments, after: commandIndex(arguments), values: usage.values, usage: usage.line
