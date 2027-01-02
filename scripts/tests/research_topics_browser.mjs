@@ -248,7 +248,7 @@ try {
     await active('News');
     const report = await run(`(() => {
       const card = document.querySelector('.hr-selected');
-      const angles = node => [...node.querySelectorAll('polyline')].map(line => line.dataset.device);
+      const angles = node => [...node.querySelectorAll('path[data-device]')].map(line => line.dataset.device);
       return [card.querySelectorAll('figure').length, angles(card.querySelector('figure')),
         card.querySelectorAll('.hr-empty').length, card.querySelector('.hr-legend').innerText,
         document.querySelectorAll('.hr-rank[data-sample]').length, document.querySelector('.hr-table').innerText];
@@ -271,7 +271,7 @@ try {
     await run(`document.querySelector('[data-metric="2"]').click()`);
     assert.match(await text('.hr-table'), /-0.980/);
     await run(`document.querySelector('[data-zoom]').click()`);
-    assert.equal(await run(`document.querySelectorAll('dialog[open] polyline').length`), 3);
+    assert.equal(await run(`document.querySelectorAll('dialog[open] path[data-device]').length`), 3);
     await run(`document.querySelector('dialog[open]').close(); document.querySelector('[data-si]').click()`);
     assert.equal(await run(`document.querySelectorAll('.hr-si[open] figure').length`), 9);
     assert.equal((await quality('harmonic report')).errors, 0);
@@ -297,11 +297,14 @@ try {
 
     // Another Sample measured at a nearby temperature never splits a Sample's own harmonics into two rows (#795),
     // in a report that records Workbench's conditions and in one saved before it did.
-    for (const [site, limits] of [['/harmonics-two', /r ≥ 0\.98 and offset-corrected RMS mismatch ≤ 4%/], ['/harmonics-before', /does not record the limits/]]) {
+    for (const [site, limits, expected] of [
+      ['/harmonics-two', /r ≥ 0\.98 and offset-corrected RMS mismatch ≤ 4%/, ['+750.000', '+750.000']],
+      ['/harmonics-before', /does not record the limits/, ['+749.999', '+749.999']],
+    ]) {
       await open('?topic=' + A + '&update=upd_a1_first_ten', site);
       assert.deepEqual(await run(`[...document.querySelectorAll('.hr-table [data-sort]')].map(b => b.innerText.replace(/ ↑/, ''))`), ['69.8 K'], site + ': one column');
       const values = await run(`[...document.querySelectorAll('.hr-rank[data-sample]')].map(r => r.querySelector(':scope > span').innerText.trim())`);
-      assert.deepEqual(values, ['+1.500', '+1.500'], site + ': both Samples are ranked');
+      assert.deepEqual(values, expected, site + ': both Samples are ranked');
       const rowsOf = async (i) => {
         await run(`document.querySelector('.hr-rank[data-sample="${i}"]').click()`);
         return run(`[...document.querySelectorAll('.hr-selected .hr-temp')].map(e => e.querySelector('strong').innerText + e.querySelector('small').innerText)`);

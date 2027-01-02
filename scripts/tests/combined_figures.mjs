@@ -496,6 +496,36 @@ const tests = {
       }
     }
   },
+  "deviceColor locks 0deg first, repeatShade shades repeats, and harmonicsByAngle renders single panel"() {
+    assert.equal(F.deviceColor("0deg", ["-30deg", "30deg", "0deg"]), F.SERIES[0]);
+    assert.equal(F.deviceColor("30deg", ["0deg", "30deg", "60deg"]), F.SERIES[1]);
+    const base = F.SERIES[0].toUpperCase();
+    assert.equal(F.repeatShade(base, 0), base);
+    assert.equal(F.repeatShade(base, 1), base);
+    assert.notEqual(F.repeatShade(base, 2), base);
+    assert.notEqual(F.repeatShade(base, 3), base);
+    assert.notEqual(F.repeatShade(base, 2), F.repeatShade(base, 3));
+
+    const entries = [
+      { id: "r1", device: "0deg", repeat: 1, harmonic: 3, component: "x", currentMA: 2 },
+      { id: "r2", device: "0deg", repeat: 2, harmonic: 3, component: "x", currentMA: 2 },
+      { id: "r3", device: "60deg", repeat: 0, harmonic: 3, component: "x", currentMA: 2 },
+    ];
+    const curves = {
+      r1: { x: [-1, 0, 1], y: [-1e-6, 0, 1e-6] },
+      r2: { x: [-1, 0, 1], y: [-1.2e-6, 0, 1.2e-6] },
+      r3: { x: [-1, 0, 1], y: [-0.8e-6, 0, 0.8e-6] },
+    };
+    const fig = F.harmonicsByAngle(entries, curves, { harmonics: [3], allDevices: ["0deg", "30deg", "60deg"] });
+    assert.equal(fig.panels.length, 1);
+    assert.equal(fig.panels[0], 3);
+    assert.equal(fig.unit, "μΩ");
+    assert.ok(fig.svg.includes("3ω R_xy (μΩ)"));
+    assert.ok(fig.svg.includes('data-device="0deg" data-repeat="1"'));
+    assert.ok(fig.svg.includes('data-device="0deg" data-repeat="2"'));
+    assert.ok(fig.svg.includes('data-device="60deg" data-repeat="0"'));
+    assert.ok(fig.svg.includes('fill="#000000"'));
+  },
 };
 
 let passed = 0;

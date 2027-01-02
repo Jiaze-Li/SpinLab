@@ -1,6 +1,5 @@
 {
   "legacy_web_plot_drawers": [
-    "Resources/WebLibraryTemplate/overview-draw.js",
-    "Resources/WebLibraryTemplate/topics-harmonics.js"
+    "Resources/WebLibraryTemplate/overview-draw.js"
   ]
 }
