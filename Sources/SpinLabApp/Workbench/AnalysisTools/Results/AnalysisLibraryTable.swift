@@ -117,7 +117,7 @@ struct AnalysisLibraryTable {
     /// Rows that differ in one of these may not be mixed without the analysis knowing.
     private static let conditions = ["harmonic", "device", "temperature", "current", "frequency"]
 
-    /// The rows one Sample has, with a value or the reason why not.
+    /// The rows of these sweeps, with a value or the reason why not. Of several Samples they still need `bySeries`.
     static func rows(_ sweeps: [Sweep], method: String) -> [Row] {
         let datasets = Dictionary(grouping: sweeps, by: \.datasetID).sorted { $0.key < $1.key }.compactMap { _, all in all.min { $0.harmonic < $1.harmonic }.map { (first: $0, all: all) } }
         let limits = ThreeOmegaSampleComparison.Settings()
@@ -144,6 +144,29 @@ struct AnalysisLibraryTable {
                 }
             }
         }
+    }
+
+    /// Rows of several Samples, each with the temperature, current and frequency of its own series: of the rows that agree in every other
+    /// condition of this analysis and take part. Of all chosen Samples together, one that is in no result with them would move these numbers.
+    /// Where temperatures follow each other more closely than the tolerance, another Sample can still move the border between two groups. They
+    /// are then other comparisons, and publishing refuses the one that the Samples in it do not give alone.
+    static func bySeries(_ rows: [Row], for analysis: Analysis, takesPart: (Row) -> Bool) -> [Row] {
+        let measured = ["temperature", "current", "frequency"]
+        let others = analysis.columns.filter { $0.need == .each && !measured.contains($0.name) }.compactMap { columns[$0.name]?.cell }
+        var result = rows
+        for series in Dictionary(grouping: rows.indices.filter { takesPart(rows[$0]) }, by: { index in others.map { $0(rows[index], true) } }).values {
+            for group in ThreeOmegaSampleComparison.clusterByCondition(series, settings: .init(), key: {
+                .init(temperatureK: rows[$0].sweep.temperatureK, currentA: abs(rows[$0].sweep.currentRmsA), frequencyHz: rows[$0].sweep.frequencyHz, tieBreaker: rows[$0].sweep.datasetID)
+            }) {
+                let sweeps = group.map { rows[$0].sweep }
+                for index in group {
+                    result[index].temperatureK = rounded(sweeps.map(\.temperatureK).reduce(0, +) / Double(sweeps.count))
+                    result[index].currentRmsA = rounded(sweeps.map { abs($0.currentRmsA) }.min() ?? 0)
+                    result[index].frequencyHz = sweeps.compactMap(\.frequencyHz).min().map { rounded($0) }
+                }
+            }
+        }
+        return result
     }
 
     /// The readings of the sweep this row stands for, each as a row; none where that harmonic was not recorded, which the answer then says.

@@ -23,14 +23,15 @@ public let analysis = Analysis(
 
     `state`:
       compared  two or more distinct parameter groups were compared.
-    `score` is the ordinary least squares R² (from 0 to 1) of the linear fit across group means when defined.
+    `score` is the ordinary least squares R² (from 0 to 1) of the linear fit across the group means. There is none for two groups, since a line
+    goes through any two points, and none when all means are equal.
 
     Taken for granted: rows in one series share the same substrate, harmonic, device, excitation current and frequency, and (for growth parameters)
     temperature. Repeated measurements are kept as separate entries and never dropped. A monotonic trend or slope across a few samples is a
     description of the given data, not proof of causation or statistical significance.
     """,
     methods: [.init(formula: "ρ = 1 − 6Σdᵢ² / (n(n²−1)), OLS slope", paper: "Spearman, Am. J. Psychol. 15, 72 (1904)", doi: "10.2307/1412159")],
-    version: 1
+    version: 2
 ) { rows in
     let result = try CompareCalculation.run(rows)
     return .init(state: "compared", score: result.score, summary: result.summary)

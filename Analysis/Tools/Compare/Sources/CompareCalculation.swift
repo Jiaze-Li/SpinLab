@@ -162,16 +162,10 @@ enum CompareCalculation {
             syy += dy * dy
         }
         let slope = sxx > 0 ? sxy / sxx : nil
-        let rSquared: Double?
-        if sxx > 0 && syy > 0 {
-            rSquared = (sxy * sxy) / (sxx * syy)
-        } else if sxx > 0 {
-            rSquared = 1.0
-        } else {
-            rSquared = nil
-        }
-
-        let rho = xs.count >= 3 ? spearman(xs, ys) : nil
+        // A line goes through any two points, and equal means have nothing for a line to explain: neither says how well it fits.
+        let hasFit = xs.count >= 3 && direction != "flat"
+        let rSquared = hasFit && sxx > 0 && syy > 0 ? (sxy * sxy) / (sxx * syy) : nil
+        let rho = hasFit ? spearman(xs, ys) : nil
         return Trend(direction: direction, spearmanRho: rho, slopePerUnit: slope, rSquared: rSquared, spanDelta: spanDelta)
     }
 
