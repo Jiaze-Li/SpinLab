@@ -258,6 +258,17 @@ struct ScreeningReferenceTests {
         try compare(lines.joined(separator: "\n") + "\n", with: "questions.txt")
     }
 
+    @Test("big")
+    func big() throws {
+        for seed: UInt64 in 1...8 {
+            let samples = Self.mixed(1000, seed: seed)
+            for question in Self.questions {
+                print("\n[test-record] BIG \(seed) \(question) \(SHA256.hash(data: Data(try Self.answers(question, samples).text.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined())")
+            }
+        }
+        print("")
+    }
+
     @Test("The conditions, their settings and every refusal read as before")
     func words() throws {
         let settings = try Self.questions.map { "\($0) -> \(try ScreeningQuestion.parse($0).conditions.joined(separator: "; "))" }
