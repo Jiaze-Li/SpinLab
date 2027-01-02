@@ -36,7 +36,7 @@ struct AnalysisToolPublication {
         let kept: SymmetryReport
         do { kept = try store.load(id) } catch { return refuse(error.localizedDescription) }
         let report = try SymmetryTool.run(kept.input)
-        guard report == kept else { return refuse("it does not come out the same today. Run the tool again on the same points and use the new id") }
+        guard report == kept else { return refuse("the tool gives another answer for the same points today: its version changed, or the kept file was edited. Run the tool again and use the new id") }
         let points = report.input.points
         let sources = points.compactMap(\.source)
         guard sources.count == points.count else {
@@ -56,7 +56,7 @@ struct AnalysisToolPublication {
             }
         }
         guard let kind = kinds.first else {
-            return refuse("its values are not the R_AHE (in Ω, one harmonic, HFE or WA) that SpinLab reads from the Datasets it names. SpinLab can check only these so far; describe another result in the text")
+            return refuse("its values are not the R_AHE (in Ω, one harmonic, HFE or WA) that SpinLab reads today from the Datasets it names. If a Dataset was corrected since, run the tool again on today's values. SpinLab can check only R_AHE so far; describe another result in the text")
         }
         let used = points.compactMap { sweeps[$0.source ?? ""]?.min { $0.harmonic < $1.harmonic } }
         for (point, sweep) in zip(points, used) {
@@ -74,6 +74,8 @@ struct AnalysisToolPublication {
         }.keys.sorted()
         var notes: [String] = []
         if !unused.isEmpty { notes.append("同样条件下还有 \(unused.count) 个值没有用：\(unused.joined(separator: "、"))") }
+        // Equal numbers cannot tell which of them was meant.
+        if kinds.count > 1 { notes.append("\(kinds.dropFirst().map { "\($0.harmonic)ω \($0.method)" }.joined(separator: "、")) 的值和这里的相同") }
         if report.errorsGiven { notes.append("误差是提交时给的，SpinLab 没有核对") }
         return .success(ResearchToolResult(
             id: report.id, tool: "symmetry", toolVersion: report.toolVersion, sampleUID: uid, sample: assets.activeSample(uid, rootURL: rootURL)?.displayName,

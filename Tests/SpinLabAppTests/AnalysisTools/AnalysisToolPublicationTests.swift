@@ -60,7 +60,9 @@ struct AnalysisToolPublicationTests {
         #expect(kept.sampleUID == lab.world.e.s.uidA && kept.harmonic == 3 && kept.method == "HFE" && kept.temperatureK == 30)
         #expect(kept.points.map(\.dataset) == report.input.points.map { .init(id: $0.source ?? "", revision: 1) })
         #expect(kept.points.first?.device == "0deg" && kept.points.allSatisfy { $0.error == nil })
-        #expect(kept.notes.count == 1 && kept.notes.first?.contains(again.source ?? "-") == true, "\(kept.notes)")
+        #expect(kept.notes.contains { $0.contains("1 个值没有用") && $0.contains(again.source ?? "-") }, "\(kept.notes)")
+        // The loops of this test have the same value by both methods.
+        #expect(kept.notes.contains("3ω WA 的值和这里的相同"), "\(kept.notes)")
         #expect(update.samples.map(\.uid) == [lab.world.e.s.uidA])
         let topicID = try #require(result.topicID)
         let status = try lab.world.service.show(topicID: topicID)?.datasets ?? []
@@ -90,7 +92,7 @@ struct AnalysisToolPublicationTests {
         var edited = report
         edited.summary = ["3 重对称"]
         try lab.tools.keep(edited)
-        try lab.expectRefused(report.id, saying: "does not come out the same")
+        try lab.expectRefused(report.id, saying: "the tool gives another answer")
         try AnalysisToolResults.encode(report).write(to: lab.tools.folder.appending(path: "sym-12345678.json"))
         try lab.expectRefused("sym-12345678", saying: "holds another one")
 

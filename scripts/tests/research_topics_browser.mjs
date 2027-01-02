@@ -850,7 +850,8 @@ try {
     }
 
     // Screening results (#1115): a section of their own in front; the rest of the topic reads as it does without them.
-    const below = `[...document.querySelectorAll('[data-section]')].filter((x) => x.dataset.section !== 'screening').map((x) => x.innerText).join('\\n')`;
+    // The copy with screening results has no Library beside it, so it cannot tell which Samples are on the site.
+    const below = `[...document.querySelectorAll('[data-section]')].filter((x) => x.dataset.section !== 'screening').map((x) => x.innerText.replaceAll(' (not on this site)', '')).join('\\n')`;
     // Images below the fold load only when they are scrolled to, so they are asked for here.
     const allImages = async () => {
       await run(`document.querySelectorAll('img').forEach((x) => { x.loading = 'eager'; })`);
