@@ -50,6 +50,13 @@ public struct AnalysisTable: Codable, Equatable, Sendable {
 
     public init(csv: String) { self.csv = csv }
 
+    /// The cells of one column, as text; empty when the table has none of this name.
+    public func rows(of name: String) -> [String] {
+        let lines = csv.split(separator: "\n").map { $0.split(separator: ",", omittingEmptySubsequences: false).map(String.init) }
+        guard let place = lines.first?.firstIndex(where: { $0 == name || $0.hasPrefix("\(name)_") }) else { return [] }
+        return lines.dropFirst().map { $0[place] }
+    }
+
     /// How a table is written, for whoever has to write one.
     public static let specification = """
     The table is a text file. The first line names the columns, every further line is one reading. Cells are separated by commas (semicolons or

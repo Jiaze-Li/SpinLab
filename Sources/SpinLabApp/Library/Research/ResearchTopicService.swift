@@ -49,7 +49,7 @@ struct ResearchTopicService {
         var current: [String: Int?] = [:]
         var rows: [ResearchDatasetStatus] = []
         for update in updates {
-            let used = update.evidence.map { ($0.id, $0.datasets) } + (update.toolResults ?? []).map { ($0.id, $0.points.map(\.dataset)) }
+            let used = update.evidence.map { ($0.id, $0.datasets) } + (update.toolResults ?? []).map { ($0.id, $0.datasets ?? []) }
             for (owner, datasets) in used {
                 for dataset in datasets {
                     if current[dataset.id] == nil {

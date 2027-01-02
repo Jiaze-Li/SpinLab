@@ -1,17 +1,16 @@
-import AnalysisCommon
+import AnalysisFramework
 import Foundation
 import SpinLabCore
 
-/// `tool <name> --sample | --topic`: an analysis of what SpinLab has measured, without anybody copying a number. It reads the values
-/// the tool takes as `analyze run` gives them, puts the Datasets of one Sample that were measured alike together, asks the tool about
-/// each group and lists every value that did not go in, with the reason. Read-only for the Library.
+/// `tool <name> --sample | --topic`: an analysis of what SpinLab has measured, without anybody copying a number. It hands the values of each
+/// Sample to the analysis as a table (`AnalysisLibraryTable`), keeps the results under their ids and lists every value that is in none,
+/// with the reason. Read-only for the Library.
 struct AnalysisOfSamples {
     struct Answer: Codable, Equatable, Sendable {
         var schema = "spinlab.analysis-samples/v1"
         var tool: String
         var library: String
         var samples: [Sample]
-        var method: String
         var results: [Result]
         /// Values and files that are in no result, each with why.
         var leftOut: [LeftOut]
@@ -27,14 +26,9 @@ struct AnalysisOfSamples {
         var id: String
         var sampleUID: String
         var sample: String
-        var quantity = AnalysisValues.quantity
-        var harmonics: [Int]
+        var quantity = AnalysisLibraryTable.quantity
         var method: String
-        /// The condition the analysis follows is not here: the values have it.
-        var temperatureK: Double?
-        var device: String?
-        var currentRmsA: Double
-        var frequencyHz: Double?
+        var conditions: [String]
         var state: String
         var score: Double?
         /// The tool's own words; with several Samples only the answer, and the rest under the id.
@@ -53,12 +47,11 @@ struct AnalysisOfSamples {
         var reason: String
     }
 
-    let tool: AnalysisTool
-    var store = AnalysisToolResults()
+    let analysis: Analysis
     let rootURL: URL
     let assets: LibraryAssetService
     var method = "HFE"
-    /// Empty: every harmonic the tool takes and that was measured.
+    /// Empty: every harmonic that was measured.
     var harmonics: [Int] = []
     var temperatureK: Double?
 
@@ -74,72 +67,51 @@ struct AnalysisOfSamples {
         return names.map { Sample(uid: $0.key, name: $0.value) }.sorted { ($0.name, $0.uid) < ($1.name, $1.uid) }
     }
 
-    func run(_ samples: [Sample], counting: ((Int, Int) -> Void)? = nil) throws -> Answer {
+    /// The answer, and each result as it is kept.
+    func run(_ samples: [Sample], counting: ((Int, Int) -> Void)? = nil) throws -> (answer: Answer, kept: [AnalysisToolResult]) {
         let report = try ThreeOmegaReadOnlyAnalysis.run(selection: .init(sampleUIDs: samples.map(\.uid)), rootURL: rootURL, service: assets, counting: counting)
-        var answer = Answer(tool: tool.name, library: rootURL.path, samples: samples, method: method, results: [], leftOut: [], notes: [])
+        var answer = Answer(tool: analysis.name, library: rootURL.path, samples: samples, results: [], leftOut: [], notes: [])
         for input in report.inputs where !input.reasons.isEmpty {
             answer.leftOut.append(.init(sampleUID: input.sampleUID ?? "", datasetID: input.datasetID, fileName: input.fileName, device: input.device, reason: input.reasons.joined(separator: " | ")))
         }
-        let values = tool.values
+        var kept: [AnalysisToolResult] = []
         for sample in samples {
-            let datasets = Dictionary(grouping: report.sweeps.filter { $0.sampleUID == sample.uid }, by: \.datasetID).sorted { $0.key < $1.key }.map(\.value)
-            for group in AnalysisValues.series(datasets, along: values.along) {
-                let measured = Set(group.joined().map(\.harmonic)).union([1]).intersection(values.harmonics).sorted()
-                for taken in values.together ? [values.harmonics] : (harmonics.isEmpty ? measured : harmonics).map({ [$0] }) {
-                    try add(taken, of: group, sample: sample, whole: samples.count == 1, to: &answer)
-                }
+            func leave(_ row: AnalysisLibraryTable.Row, _ reason: String) {
+                answer.leftOut.append(.init(sampleUID: sample.uid, datasetID: row.sweep.datasetID, device: row.sweep.device, temperatureK: row.sweep.temperatureK, harmonic: row.harmonic, reason: reason))
+            }
+            let limit = ThreeOmegaSampleComparison.Settings().temperatureToleranceK
+            let rows = AnalysisLibraryTable.rows(report.sweeps.filter { $0.sampleUID == sample.uid }, method: method).filter { row in
+                (harmonics.isEmpty || harmonics.contains(row.harmonic)) && temperatureK.map { abs($0 - row.temperatureK) <= limit } != false
+            }
+            let needsAngle = analysis.columns.contains { $0.name == "angle" && $0.need == .required }
+            let usable = rows.filter { row in
+                if row.value == nil { leave(row, "no value by \(method): \(row.absence)") } else if needsAngle, row.sweep.deviceAngleDeg == nil { leave(row, "the device name \"\(row.sweep.device)\" gives no angle") } else { return true }
+                return false
+            }
+            guard !usable.isEmpty else { continue }
+            let outcome = try analysis.run(AnalysisLibraryTable.table(usable, for: analysis))
+            for refused in outcome.refused {
+                let conditions = Set(refused.conditions), sources = Set(refused.table.rows(of: AnalysisTable.source)), harmonic = refused.table.rows(of: "harmonic").compactMap(Double.init)
+                for row in usable where sources.contains(row.sweep.datasetID) && (harmonic.isEmpty || harmonic.contains(Double(row.harmonic))) { leave(row, "\(refused.reason)\(conditions.isEmpty ? "" : " (\(refused.conditions.joined(separator: ", ")))")") }
+            }
+            for report in outcome.reports {
+                let result = try AnalysisToolResult(report, sampleUID: sample.uid, method: method), sources = Set(report.table.rows(of: AnalysisTable.source))
+                let doubts = Set(usable.filter { $0.harmonic > 1 && sources.contains($0.sweep.datasetID) }.flatMap { row in row.sweep.warnings.map { "\(row.sweep.device), \(row.sweep.datasetID): \($0)" } })
+                kept.append(result)
+                answer.results.append(.init(
+                    id: result.id, sampleUID: sample.uid, sample: sample.name, method: method, conditions: report.conditions, state: report.state, score: report.score,
+                    summary: samples.count == 1 ? report.summary : Array(report.summary.prefix(1)), doubts: doubts.sorted()
+                ))
             }
         }
-        answer.results.sort { ($0.sample, $0.harmonics[0], $0.temperatureK ?? 0, $0.device ?? "", $0.currentRmsA) < ($1.sample, $1.harmonics[0], $1.temperatureK ?? 0, $1.device ?? "", $1.currentRmsA) }
         answer.notes = notes(answer)
-        return answer
-    }
-
-    private func add(_ harmonics: [Int], of group: [[AnalysisValues.Sweep]], sample: Sample, whole: Bool, to answer: inout Answer) throws {
-        let axis = tool.values.along
-        var points: [AnalysisPoint] = [], used: [AnalysisValues.Sweep] = []
-        func leave(_ sweep: AnalysisValues.Sweep, _ harmonic: Int?, _ reason: String) {
-            answer.leftOut.append(.init(sampleUID: sample.uid, datasetID: sweep.datasetID, device: sweep.device, temperatureK: sweep.temperatureK, harmonic: harmonic, reason: reason))
-        }
-        for sweeps in group {
-            guard let first = AnalysisValues.first(sweeps) else { continue }
-            if let wanted = temperatureK, abs(first.temperatureK - wanted) > ThreeOmegaSampleComparison.Settings().temperatureToleranceK { continue }
-            if let missing = harmonics.first(where: { AnalysisValues.value($0, method, in: sweeps) == nil }) {
-                leave(first, missing, "no value by \(method): \(AnalysisValues.absence(missing, method, in: sweeps))")
-                continue
-            }
-            guard axis != .angle || first.deviceAngleDeg != nil else {
-                leave(first, harmonics.count == 1 ? harmonics[0] : nil, "the device name \"\(first.device)\" gives no angle")
-                continue
-            }
-            points += harmonics.compactMap { harmonic in
-                AnalysisValues.value(harmonic, method, in: sweeps).map {
-                    .init(quantity: AnalysisValues.quantity, harmonic: harmonic, method: method, value: $0, angleDeg: first.deviceAngleDeg, temperatureK: first.temperatureK,
-                          currentRmsA: abs(first.currentRmsA), frequencyHz: first.frequencyHz, device: first.device, source: first.datasetID)
-                }
-            }
-            used.append(sweeps.first { $0.harmonic == harmonics.last } ?? first)
-        }
-        guard let first = used.min(by: { $0.temperatureK < $1.temperatureK }) else { return }
-        guard axis.places(of: points) >= tool.values.atLeast else {
-            for sweep in used { leave(sweep, harmonics.count == 1 ? harmonics[0] : nil, "fewer than \(tool.values.atLeast) \(axis.rawValue)s were measured with everything else the same") }
-            return
-        }
-        let result = try store.keep(tool.run(.init(points: points))), report = result.report
-        func mean(_ values: [Double]) -> Double { values.reduce(0, +) / Double(values.count) }
-        answer.results.append(.init(
-            id: result.id, sampleUID: sample.uid, sample: sample.name, harmonics: harmonics, method: method,
-            temperatureK: axis == .temperature ? nil : mean(used.map(\.temperatureK)), device: axis == .angle ? nil : first.device,
-            currentRmsA: mean(used.map { abs($0.currentRmsA) }), frequencyHz: first.frequencyHz, state: report.state, score: report.score,
-            summary: whole ? report.summary : Array(report.summary.prefix(1)),
-            doubts: harmonics == [1] ? [] : used.flatMap { sweep in sweep.warnings.map { "\(sweep.device), \(sweep.datasetID): \($0)" } }
-        ))
+        return (answer, kept)
     }
 
     private func notes(_ answer: Answer) -> [String] {
         var notes: [String] = []
         if answer.results.count > 1 { notes.append("一共看了 \(answer.results.count) 组。看得多了，个别一组碰巧像有规律并不奇怪；别的条件也给出同样的答案才可靠") }
-        if answer.samples.count > 1 { notes.append("这里每组只给出答案那一行，完整结果用 tool \(tool.name) --result <编号>") }
+        if answer.samples.count > 1 { notes.append("这里每组只给出答案那一行，完整结果用 tool \(analysis.name) --result <编号>") }
         if answer.results.isEmpty { notes.append("没有一组能分析，原因在 leftOut") }
         return notes
     }

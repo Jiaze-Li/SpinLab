@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import Analyses
-import AnalysisCommon
+import AnalysisFramework
+import AnalysisList
 @testable import SpinLabApp
 @testable import SpinLabCore
 
@@ -35,25 +35,24 @@ struct AnalysisOfSamplesTests {
         let uid = lab.world.e.s.uidA
         let (answer, exitCode) = try ask(lab, ["--sample", uid])
         #expect(exitCode == 0 && answer.samples.map(\.uid) == [uid])
-        #expect(answer.results.flatMap(\.harmonics) == [1, 1, 2, 2, 3, 3] && answer.results.map { $0.temperatureK?.rounded() } == [30, 60, 30, 60, 30, 60])
+        #expect(answer.results.map { Array($0.conditions.prefix(2)) } == [1, 2, 3].flatMap { [["harmonic \($0)", "temperature 30 K"], ["harmonic \($0)", "temperature 60 K"]] }, "\(answer.results.map(\.conditions))")
         // Each harmonic with its own rule for half a turn.
         #expect(answer.results.map { $0.summary.contains { $0.contains("数值相同") } } == [true, true, false, false, true, true])
-        let third = try #require(answer.results.first { $0.harmonics == [3] && ($0.temperatureK ?? 99) < 40 })
+        let third = try #require(answer.results.first { $0.conditions.starts(with: ["harmonic 3", "temperature 30 K"]) })
         let report = try lab.tools.load(third.id).report
         #expect(report.state == "conclusion" && report.summary[0].hasPrefix("结论：2 重") && third.summary == report.summary && third.state == report.state && third.score == report.score, "\(report.summary)")
         // Every value with its Dataset and device; 180° is a second device of the direction 0°.
-        #expect(Set(report.input.points.compactMap(\.source)) == Set((before + [other]).compactMap(\.source)))
-        #expect(report.input.points.map(\.device) == ["0deg", "30deg", "60deg", "90deg", "120deg", "150deg", "180deg"])
-        #expect(report.input.points.allSatisfy { $0.quantity == "R_AHE" && $0.harmonic == 3 && $0.method == "HFE" && $0.currentRmsA != nil && $0.temperatureK != nil })
-        #expect(answer.results.contains { Set((try? lab.tools.load($0.id))?.report.input.points.compactMap(\.source) ?? []) == Set(warm.compactMap(\.source)) })
+        #expect(Set(report.table.rows(of: "source")) == Set(before + [other]))
+        #expect(Set(report.table.rows(of: "device")) == ["0deg", "30deg", "60deg", "90deg", "120deg", "150deg", "180deg"])
+        #expect(answer.results.contains { Set((try? lab.tools.load($0.id))?.report.table.rows(of: "source") ?? []) == Set(warm) })
         // The only device at 90 K is in no result, and the answer says so for each harmonic.
-        #expect(answer.leftOut.filter { $0.datasetID == alone.source }.map(\.reason) == Array(repeating: "fewer than 2 angles were measured with everything else the same", count: 3))
+        #expect(answer.leftOut.filter { $0.datasetID == alone }.map { $0.reason.contains("Only one direction was measured") } == [true, true, true])
         #expect(try ThreeOmegaReadOnlyAnalysisTests().snapshot(lab.world.e.root) == unchanged)
 
         // What it gives can go into a research update, each harmonic, also when nothing can be judged.
         let ids = answer.results.map(\.id)
         let stored = try lab.world.update(try lab.save(ids))
-        #expect(stored.toolResults?.map(\.id) == ids && stored.toolResults?.map(\.harmonic) == [1, 1, 2, 2, 3, 3])
+        #expect(stored.toolResults?.map(\.id) == ids && stored.toolResults?.map(\.conditions) == answer.results.map(\.conditions))
         #expect(stored.toolResults?.contains { $0.state == "cannotJudge" } == true)
 
         // Of a topic: its Samples, by the same way.
@@ -65,7 +64,7 @@ struct AnalysisOfSamplesTests {
     func names() throws {
         let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
         _ = try lab.measure(0, factor: 1, salt: 1)
-        let question = AnalysisOfSamples(tool: try #require(Analyses.all.first { $0.name == "symmetry" }), store: lab.tools, rootURL: lab.world.e.root, assets: lab.world.e.service)
+        let question = AnalysisOfSamples(analysis: try #require(analyses.first { $0.name == "symmetry" }), rootURL: lab.world.e.root, assets: lab.world.e.service)
         let named = try #require(try question.samples(named: lab.world.e.s.uidA).first)
         #expect(try question.samples(named: named.name.lowercased()).contains(named))
         for wrong in ["nobody", ""] { #expect(throws: AppError.self, "\(wrong)") { try question.samples(named: wrong) } }

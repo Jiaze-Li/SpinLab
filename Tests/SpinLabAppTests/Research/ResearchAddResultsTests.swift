@@ -35,8 +35,8 @@ struct ResearchAddResultsTests {
         let first = try lab.world.save(draft)
         let topicID = try #require(first.topicID, "\(first.problems)")
         lab.world.lease.release()
-        let report = try lab.run(points)
-        #expect(report.state == .cannotJudge, "\(report.summary)")
+        let report = try lab.run()
+        #expect(report.report.state == "cannotJudge", "\(report.report.summary)")
 
         let before = try #require(try lab.world.service.show(topicID: topicID))
         let result = try submit(lab, ["--topic", topicID, "--tool-result", report.id])
@@ -47,8 +47,8 @@ struct ResearchAddResultsTests {
         #expect(update.onlyAddsResults && update.claims.isEmpty && update.author.kind == "spinlab")
         #expect(update.synthesis == before.updates.last?.synthesis, "the topic's judgement stays as it was")
         let kept = try #require(update.toolResults?.first)
-        #expect(kept.id == report.id && kept.state == "cannotJudge" && kept.summary == report.summary && kept.points.map(\.dataset.id) == points.compactMap(\.source))
-        #expect(update.title.contains("R_AHE(3ω)") && update.title.contains("30 K") && !update.title.contains("判断不了"), "\(update.title)")
+        #expect(kept.id == report.id && kept.state == "cannotJudge" && kept.summary == report.report.summary && kept.datasets?.map(\.id) == points.sorted())
+        #expect(update.title.contains("R_AHE, harmonic 3, temperature 30 K") && !update.title.contains("判断不了"), "\(update.title)")
         #expect(update.samples.map(\.uid) == [lab.world.e.s.uidA])
         // The short form an agent continues from names it as a result without a judgement.
         #expect(ResearchTopicBrief(after).updates.map(\.addsResults) == [nil, [report.id]])
@@ -56,7 +56,7 @@ struct ResearchAddResultsTests {
         let again = try submit(lab, ["--topic", topicID, "--tool-result", report.id])
         #expect(again.save?.state == "alreadyStored" && again.updateID == update.id)
         // Of two, only the one that is not there yet is added.
-        let other = try lab.run(Array(points.prefix(2)))
+        let other = try lab.run(harmonic: 1)
         let both = try submit(lab, ["--topic", topicID, "--tool-result", "\(report.id),\(other.id)"])
         let all = try #require(try lab.world.service.show(topicID: topicID))
         #expect(both.save?.state == "saved" && all.updates.map { $0.toolResults?.map(\.id) ?? [] } == [[], [report.id], [other.id]])
@@ -78,11 +78,10 @@ struct ResearchAddResultsTests {
     func refused() throws {
         let lab = Lab(world: try .make()); defer { lab.world.cleanup() }
         let points = try [1, 1.4, 0.8].enumerated().map { try lab.measure($0 * 30, factor: $1, salt: $0) }
-        let report = try lab.run(points)
-        var wrong = points
-        wrong[1].value *= 1.1
-        let changed = try lab.run(wrong)
-        let first = try lab.world.save(lab.world.draft([try lab.world.pick(#require(points[0].source))]))
+        let report = try lab.run()
+        let typed = AnalysisToolResult(report.report)
+        try lab.tools.keep([typed])
+        let first = try lab.world.save(lab.world.draft([try lab.world.pick(points[0])]))
         let topicID = try #require(first.topicID, "\(first.problems)")
         lab.world.lease.release()
         let before = try ThreeOmegaReadOnlyAnalysisTests().snapshot(lab.world.e.root)
@@ -92,7 +91,7 @@ struct ResearchAddResultsTests {
         }
         // A result calculated on another Mac: the id alone is known here, and the answer says how to get it.
         try expectRefused("sym-00000000", topic: topicID, saying: "--sample")
-        try expectRefused(changed.id, topic: topicID, saying: "its values are not the R_AHE")
+        try expectRefused(typed.id, topic: topicID, saying: "do not come from a Sample of this Library")
         try expectRefused(report.id, topic: "top_20270101_00000000", saying: "does not exist")
         for words in [["--tool-result", report.id], ["--topic", topicID, "--tool-result", report.id, "--approve", "A"], ["--topic", topicID, "--tool-result", report.id, "--draft", "x.json"]] {
             #expect(throws: AppError.self, "\(words)") { try submit(lab, words) }

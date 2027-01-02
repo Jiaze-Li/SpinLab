@@ -1,46 +1,28 @@
 import Foundation
 
-/// The result of an analysis tool in a research update: SpinLab's own calculation, apart from everything an agent writes. A
-/// draft names only the result's id (`toolResults`). SpinLab writes every field here from the values of the Datasets and its
-/// own recalculation, so the page can say which part was calculated and which part an AI wrote.
+/// The result of an analysis in a research update: SpinLab's own calculation, apart from everything an agent writes. A draft names only
+/// the result's id (`toolResults`). SpinLab writes every field here from its own run on the values of the Datasets, so the page can
+/// say which part was calculated and which part an AI wrote. It is the same for every analysis.
 struct ResearchToolResult: Codable, Equatable, Sendable {
-    struct Point: Codable, Equatable, Sendable {
-        /// nil for a device whose name gives no angle.
-        var angleDeg: Double?
-        /// For a result that follows the temperature; otherwise the result has it.
-        var temperatureK: Double? = nil
-        /// For a result of several harmonics; otherwise the result has it.
-        var harmonic: Int? = nil
-        var value: Double
-        var error: Double?
-        var device: String
-        var dataset: ResearchDatasetRef
-    }
-
-    /// The id the tool gave; the same points and tool version always have the same one.
+    /// The same values and version of the analysis always have the same one.
     var id: String
     var tool: String
-    /// The name of the analysis on a page; nil in results saved before v7.92.
-    var title: String? = nil
+    /// The name on a page.
+    var title: String?
     var toolVersion: Int
     var sampleUID: String
     var sample: String?
     var quantity: String
-    /// nil when the points are of several harmonics.
-    var harmonic: Int?
     var method: String
-    var unit: String
-    /// nil when the points follow the temperature.
-    var temperatureK: Double?
-    var currentRmsA: Double
-    var frequencyHz: Double?
-    /// One word of the tool for how much its answer is worth.
+    /// What all its values share, for example "harmonic 3" and "temperature 30 K".
+    var conditions: [String]?
+    /// One word of the analysis for how much its answer is worth.
     var state: String
-    /// The tool's own words.
+    /// The analysis's own words.
     var summary: [String]
-    var points: [Point]
-    /// What a reader has to know about the points: values of the same kind that were not used, errors nobody can check.
-    var notes: [String]
-    /// The formula and the paper of the method; nil in results saved before v7.92.
-    var sources: [String]? = nil
+    /// The formula and the paper of the method.
+    var sources: [String]?
+    /// The values that went in, as the analysis got them: the columns in the first line, `source` the Dataset of each row.
+    var table: String?
+    var datasets: [ResearchDatasetRef]?
 }

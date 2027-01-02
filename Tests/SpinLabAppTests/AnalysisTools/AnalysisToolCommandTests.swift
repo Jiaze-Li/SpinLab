@@ -1,5 +1,5 @@
-import Analyses
-import AnalysisCommon
+import AnalysisFramework
+import AnalysisList
 import Foundation
 import Testing
 @testable import SpinLabApp
@@ -9,7 +9,7 @@ import Testing
 @Suite("Analysis tool command")
 struct AnalysisToolCommandTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: "tool-results-\(UUID().uuidString)", directoryHint: .isDirectory)
-    static let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../../Analysis/Examples").standardizedFileURL
+    static let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../../Analysis/Tools").standardizedFileURL
 
     func run(_ words: [String]) throws -> (output: String?, exitCode: Int32) {
         var environment = InboxAgentCommandLine.Environment()
@@ -21,14 +21,16 @@ struct AnalysisToolCommandTests {
     }
 
     func results(_ words: [String]) throws -> [AnalysisToolResult] {
-        try JSONDecoder().decode([AnalysisToolResult].self, from: Data(try #require(try run(words).output).utf8))
+        struct Given: Decodable { var results: [AnalysisToolResult] }
+        return try JSONDecoder().decode(Given.self, from: Data(try #require(try run(words).output).utf8)).results
     }
 
-    @Test("SpinLab gives the report somebody without SpinLab gets, under an id, and the id gives it again", arguments: Analyses.all.map(\.name))
+    @Test("SpinLab gives the report somebody without SpinLab gets, under an id, and the id gives it again", arguments: analyses.map(\.name))
     func resultByID(name: String) throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let first = try results([name, "--in", Self.examples.appending(path: "\(name).csv").path])
-        let alone = try String(contentsOf: Self.examples.appending(path: "\(name).txt"), encoding: .utf8)
+        let example = Self.examples.appending(path: name.capitalized)
+        let first = try results([name, "--in", example.appending(path: "example.csv").path])
+        let alone = try String(contentsOf: example.appending(path: "example.txt"), encoding: .utf8)
         #expect(first.map(\.report.text).joined(separator: "\n\n") + "\n" == alone)
         let id = try #require(first.first?.id)
         #expect(id.hasPrefix("\(name.prefix(3))-") && id.count == 12 && Set(first.map(\.id)).count == first.count)
@@ -45,15 +47,16 @@ struct AnalysisToolCommandTests {
     func words() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for words in [[], ["list"]] { #expect(try run(words).output?.hasPrefix(Analyses.list) == true) }
-        #expect(Analyses.list.contains("几重对称"))
+        for words in [[], ["list"]] { #expect(try run(words).output?.contains("几重对称") == true) }
         let file = folder.appending(path: "table.csv")
-        try "angle_deg,value\n0,1\n30,2\n".write(to: file, atomically: true, encoding: .utf8)
-        #expect(try run(["symmetry", "--help"]).output?.contains(AnalysisTool.tableHelp) == true)
-        #expect(try results(["symmetry", "--in", file.path])[0].report.input.options.isEmpty)
-        #expect(try results(["symmetry", "--in", file.path, "--half-turn", "opposite"])[0].report.input.options == ["half-turn": "opposite"])
-        for wrong in [["symmetry", "--in", file.path, "--half-turn", "even"], ["symmetry", "--in", file.path, "--harmonic", "3"], ["symmetry", "--sample", "a", "--in", file.path],
-                      ["symmetry", "--sample", "a", "--half-turn", "same"], ["fold"], ["symmetry"], ["list", "all"], ["symmetry", "--points", "0:1"]] {
+        try "angle_deg,value_ohm\n0,1\n30,2\n".write(to: file, atomically: true, encoding: .utf8)
+        #expect(try run(["symmetry", "--help"]).output?.contains(AnalysisTable.specification) == true)
+        #expect(try results(["symmetry", "--in", file.path]).map(\.sampleUID) == [nil])
+        let bad = folder.appending(path: "bad.csv")
+        try "angle_rad,value_ohm\n0,1\n30,2\n".write(to: bad, atomically: true, encoding: .utf8)
+        #expect { try run(["symmetry", "--in", bad.path]) } throws: { $0.localizedDescription.contains("convert its values to deg") }
+        for wrong in [["symmetry", "--in", file.path, "--harmonic", "3"], ["symmetry", "--sample", "a", "--in", file.path],
+                      ["fold"], ["symmetry"], ["list", "all"], ["symmetry", "--points", "0:1"]] {
             #expect(throws: (any Error).self, "\(wrong)") { try run(wrong) }
         }
     }

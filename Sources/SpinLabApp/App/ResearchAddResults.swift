@@ -29,7 +29,7 @@ enum ResearchAddResults {
             var seen = Set<String>()
             return results.map(of).filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ", ")
         }
-        let of = [names { $0.sample ?? $0.sampleUID }, names { "\($0.quantity)\($0.harmonic.map { "(\($0)ω)" } ?? "")" }, names { $0.temperatureK.map { String(format: "%g K", ($0 * 10).rounded() / 10) } ?? "" }]
+        let of = [names { $0.sample ?? $0.sampleUID }, names { $0.quantity }, names { ($0.conditions ?? []).joined(separator: ", ") }]
         let what = "\(names { $0.tool.capitalized }): \(of.filter { !$0.isEmpty }.joined(separator: ", "))"
         return ResearchDraft(
             topic: .init(id: topic.topic.id, title: nil, question: nil), kind: .recomputation, title: what,
