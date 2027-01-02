@@ -3,16 +3,10 @@
 (function () {
   "use strict";
   const R = window.Research;
+  const CF = window.SpinLabCombinedFigures;
   const { esc } = R;
-  const channels = [null, ["1ω X", "mV", 1e3], ["2ω Y", "nV", 1e9], ["3ω X", "μV", 1e6]];
-  const palette = ["#2878d0", "#d76623", "#168573", "#9657ca", "#c44c85", "#8c7627", "#4b67bc", "#538235", "#ad5260", "#658798"];
+  const channels = [null, ["1ω X", "x"], ["2ω Y", "y"], ["3ω X", "x"]];
   const label = device => device.replace(/deg$/, "°");
-  // Repeated sweeps of a device: the colour itself, then lighter and darker by turns, as SpinLab's own figures draw them.
-  const shades = [["#fff", 0], ["#fff", 50], ["#000", 40], ["#fff", 25], ["#000", 20]];
-  function shade(color, number) {
-    const [toward, percent] = shades[(Math.max(number, 1) - 1) % shades.length];
-    return percent ? `color-mix(in srgb, ${toward} ${percent}%, ${color})` : color;
-  }
   const number = value => Number(value.toPrecision(4));
   const values = v => Array.isArray(v) && v.length > 1 && v.every(Number.isFinite);
   const key = (sample, t, current, frequency) => JSON.stringify([sample, t, current, frequency]);
@@ -94,7 +88,7 @@
     });
     const rows = [...groups.values()].sort((a, b) => b.temp - a.temp || a.current - b.current || a.frequency - b.frequency);
     const devices = [...allDevices].sort(byAngle);
-    const colors = new Map(devices.map((d, i) => [d, palette[i % palette.length]]));
+    const colors = new Map(devices.map(d => [d, CF.deviceColor(d, devices)]));
     // Two temperatures of one Sample never share a cell of the table.
     const cells = new Set();
     for (const row of rows) {
@@ -144,34 +138,45 @@
     if (!p) return null;
     const v = harmonic === 2 ? p.correlation : p.deltaVolts;
     if (!Number.isFinite(v) || (harmonic === 2 && Math.abs(v) > 1)) return null;
-    return harmonic === 3 ? v * 1e6 : v;
+    // Resistance difference in Ω (R_xy = V / I); ranking scales all finite values together.
+    return harmonic === 3 ? v / row.current : v;
   }
 
   function graph(model, row, h, index, big = false) {
-    const [title, unit, factor] = channels[h];
+    const [title, component] = channels[h];
     const traces = row.plots[h]?.traces || [];
-    const caption = `<figcaption>${title} <small>${unit}</small></figcaption>`;
+    const caption = `<figcaption>${title}</figcaption>`;
     if (row.plots[h]?.unloaded) return `<figure>${caption}<p class="hr-empty">Could not load</p></figure>`;
     if (row.plots[h]?.ambiguous) return `<figure>${caption}<p class="hr-empty">Several figures at these conditions, see Standard plots</p></figure>`;
     if (!traces.length) return `<figure>${caption}<p class="hr-empty">Unavailable</p></figure>`;
-    let xmax = 0, ymax = 0;
+    let xmax = 0;
     for (const trace of traces) {
       for (const x of trace.fieldT) xmax = Math.max(xmax, Math.abs(x));
-      for (const y of trace.volts) ymax = Math.max(ymax, Math.abs(y));
     }
     if (!xmax) return `<figure>${caption}<p class="hr-empty">No field range</p></figure>`;
-    const lines = traces.map(c => {
-      const points = c.fieldT.map((x, i) => `${(196 + 140 * x / xmax).toFixed(2)},${(92 - 74 * c.volts[i] / (ymax || 1)).toFixed(2)}`).join(" ");
-      return `<polyline data-device="${esc(c.device)}" data-repeat="${c.repeat}" stroke="${shade(model.colors.get(c.device), c.repeat)}" points="${points}"/>`;
-    }).join("");
+    const entries = [];
+    const curves = {};
+    traces.forEach((c, i) => {
+      const id = `${c.datasetID || i}_${c.device}_${c.repeat}`;
+      entries.push({ id, device: c.device, repeat: c.repeat, harmonic: h, component, currentMA: row.current * 1e3 });
+      curves[id] = { x: c.fieldT, y: c.volts };
+    });
+    const fig = CF.renderFigure({
+      type: "harmonicsByAngle",
+      entries,
+      curves,
+      options: {
+        harmonics: [h],
+        allDevices: model.devices,
+        size: "full",
+        panelWidth: big ? 520 : 380,
+        height: big ? 360 : 260,
+        tickFontSize: 14,
+        labelFontSize: 14,
+      },
+    });
     const missing = [...row.devices].filter(d => !traces.some(c => c.device === d));
-    const ticks = [-1, 0, 1].map(i => `<text x="${196 + i * 140}" y="193">${number(i * xmax)}</text>
-      ${i && !ymax ? "" : `<text x="49" y="${97 - 74 * i}" text-anchor="end">${number(i * ymax * factor)}</text>`}`).join("");
-    const svg = `<svg role="img" aria-label="${title} at ${degrees(row.temp)} K" viewBox="-14 0 370 200">
-      <path d="M56 18H336V166H56Z M196 18V166 M56 92H336" stroke="var(--line-strong)" fill="none"/>
-      <g fill="currentColor" text-anchor="middle" font-size="14">${ticks}</g>
-      <g stroke-width="2.4" stroke-linejoin="round" fill="none">${lines}</g></svg>`;
-    return `<figure>${caption}${big ? svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${degrees(row.temp)} K">${svg}</button>`}
+    return `<figure>${caption}${big ? fig.svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${degrees(row.temp)} K">${fig.svg}</button>`}
       ${missing.length ? `<small>No usable ${title} signal for ${esc(missing.map(label).join(", "))}</small>` : ""}</figure>`;
   }
 
@@ -179,7 +184,7 @@
     const traces = rows.flatMap(r => Object.values(r.plots)).flatMap(p => p?.traces || []);
     const entries = model.devices.filter(d => rows.some(r => r.devices.has(d))).flatMap(d => {
       const numbers = [...new Set(traces.filter(c => c.device === d).map(c => c.repeat))].sort((a, b) => a - b);
-      return (numbers.length ? numbers : [0]).map(n => [n ? `${label(d)} #${n}` : label(d), shade(model.colors.get(d), n)]);
+      return (numbers.length ? numbers : [0]).map(n => [n ? `${label(d)} #${n}` : label(d), CF.repeatShade(model.colors.get(d), n)]);
     });
     return `<div class="hr-legend">Device angle ${entries.map(([name, color]) =>
       `<span style="--trace:${color}">${esc(name)}</span>`).join("")}</div>`;
@@ -227,7 +232,7 @@
       e.sampleUID === uid && (c.evidence || []).includes(e.id))).map(c => `<p>${esc(c.text)} <a href="#claim-${esc(c.id)}">Evidence</a></p>`).join("");
     return `${box}${full ? analysis || '<p class="rs-muted">No finding recorded for this sample.</p>' : ""}
       ${plots || '<p>No comparable loops.</p>'}${alone}
-      ${plots ? '<p class="hr-axis">μ₀H (T) · Constant offset only · Independent panel scales</p>' : ""}
+      ${plots ? '<p class="hr-axis">Independent panel scales · R_xy = V / I</p>' : ""}
       ${full ? `${notes ? `<ul>${notes}</ul>` : ""}${R.sampleChip(sample)}` : ""}`;
   }
 
@@ -252,17 +257,20 @@
       const second = harmonic === 2, metric = e => result(e, sort, harmonic);
       const entries = [...model.series].sort((a, b) => (Number.isFinite(metric(a)) ? metric(a) : Infinity) -
         (Number.isFinite(metric(b)) ? metric(b) : Infinity) || model.names.get(a.sample).localeCompare(model.names.get(b.sample)));
-      const max = second ? 1 : entries.reduce((m, e) => model.temps.reduce((n, t) => Math.max(n, Math.abs(result(e, t, harmonic) || 0)), m), 0);
+      const maxOhms = second ? 1 : entries.reduce((m, e) => model.temps.reduce((n, t) => Math.max(n, Math.abs(result(e, t, harmonic) || 0)), m), 0);
+      const unitInfo = second ? { factor: 1, unit: "" } : CF.formatSignalUnit(maxOhms, "Ω");
+      const max = second ? 1 : maxOhms * unitInfo.factor;
       const cell = v => {
         if (!Number.isFinite(v)) return `<span>${v === false ? "—" : v === undefined ? "Not loaded" : "N/A"}</span>`;
-        const width = Math.abs(v) / (max || 1) * 50;
-        return `<span class="hr-value"><i><b style="width:${width}%;left:${v < 0 ? 50 - width : 50}%;background:var(--hr-${v < 0 ? "neg" : "pos"})"></b></i>${v > 0 ? "+" : ""}${v.toFixed(3)}</span>`;
+        const scaled = v * unitInfo.factor;
+        const width = Math.abs(scaled) / (max || 1) * 50;
+        return `<span class="hr-value"><i><b style="width:${width}%;left:${scaled < 0 ? 50 - width : 50}%;background:var(--hr-${scaled < 0 ? "neg" : "pos"})"></b></i>${scaled > 0 ? "+" : ""}${scaled.toFixed(3)}</span>`;
       };
       const scroll = host.querySelector(".hr-scroll")?.scrollLeft || 0;
       host.innerHTML = `<div class="hr-card">
         <div class="hr-head"><h3>${second ? "2ω Y correlation" : "Δ3ω X"}</h3><div>${[3, 2].map(h =>
           `<button data-metric="${h}" aria-pressed="${h === harmonic}">${channels[h][0]}</button>`).join("")}</div></div>
-        <p>${second ? "Loop correlation (r) vs 0°" : "Device − 0° · Zero-field window (μV)"}</p>
+        <p>${second ? "Loop correlation (r) vs 0°" : `Device − 0° · Zero-field window (${unitInfo.unit})`}</p>
         <div class="hr-legend"><span style="--trace:var(--hr-neg)">${second ? "Opposite" : "Lower"}</span>
           <span style="--trace:var(--hr-pos)">${second ? "Aligned" : "Higher"}</span></div>
         <div class="hr-scroll"><div class="hr-table" style="--count:${model.temps.length}">
