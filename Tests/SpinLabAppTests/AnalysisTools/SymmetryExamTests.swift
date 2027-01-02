@@ -134,7 +134,18 @@ struct SymmetryExamTests {
     }
 
     /// Least right and most wrong answers of each group, for 4 seeds.
-    static let marks: [String: (right: Int, wrong: Int)] = [:]
+    static let marks: [String: (right: Int, wrong: Int)] = [
+        "every 15°": (80, 0),
+        "every 30°": (76, 0),
+        "every 60°": (26, 0),
+        "8 of 12 angles": (64, 0),
+        "one wrong repeat": (63, 0),
+        "one bad point": (6, 0),
+        "trap: 3 to 5 angles": (5, 0),
+        "trap: no angle dependence": (14, 0),
+        "trap: only noise": (0, 0),
+        "trap: two mixed": (41, 0),
+    ]
 
     @Test("The tool reaches its marks and claims nothing in the traps")
     func exam() throws {
@@ -147,6 +158,7 @@ struct SymmetryExamTests {
         }
         var table: [String: [Mark: Int]] = [:]
         for (question, mark) in zip(questions, results) { table[question.group, default: [:]][try #require(mark), default: 0] += 1 }
+        #expect(Set(table.keys) == Set(Self.marks.keys))
         for (group, counts) in table.sorted(by: { $0.key < $1.key }) {
             let (right, wrong) = (counts[.right] ?? 0, counts[.wrong] ?? 0)
             print("[symmetry-exam] \(group): \(counts.values.reduce(0, +)) questions, right \(right), wrong \(wrong), cannot judge \(counts[.cannotJudge] ?? 0), leaning right \(counts[.leansRight] ?? 0), leaning wrong \(counts[.leansWrong] ?? 0)")

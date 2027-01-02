@@ -151,8 +151,9 @@ struct SymmetryToolTests {
 
     @Test("Errors smaller than the scatter are not believed")
     func errorsTooSmall() throws {
-        let report = try SymmetryTool.run(points("0:100, 120:90, 240:110, 60:60, 180:70, 300:45", error: 0.5))
+        let report = try SymmetryTool.run(.init(points: curve([(1, 3, 10)], every: 15, error: 0.001)))
         #expect((report.errorsTooSmallBy ?? 0) > 5 && report.errorsGiven)
+        #expect(report.state == .conclusion && report.fold == 3)
     }
 
     @Test("Input that cannot be calculated is refused")

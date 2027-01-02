@@ -12,27 +12,30 @@ enum SymmetryStatistics {
     private static let grid = (0..<nodes).map { Double($0) * step }
     private static let decay = grid.map { exp(-$0) }
 
-    /// ln of Simpson's integral over the grid of exp(`log`).
-    private static func integral(_ log: (Int) -> Double) -> Double {
-        let values = (0..<nodes).map(log)
-        let largest = values.max() ?? 0
+    /// ln of Simpson's integral over the grid of exp(`logs`).
+    private static func integral(_ logs: [Double]) -> Double {
+        let largest = logs.max() ?? 0
         var sum = 0.0
         for index in 0..<nodes {
-            sum += (index == 0 || index == nodes - 1 ? 1 : index % 2 == 1 ? 4 : 2) * exp(values[index] - largest)
+            sum += (index == 0 || index == nodes - 1 ? 1 : index % 2 == 1 ? 4 : 2) * exp(logs[index] - largest)
         }
-        return largest + Foundation.log(step / 3 * sum)
+        return largest + log(step / 3 * sum)
     }
 
     /// The noise is unknown: `count` values, `parameters` beside the mean, `explained` the share of the scatter they explain.
     static func logEvidence(count: Int, parameters: Int, explained: Double) -> Double {
         let rest = 1 - explained, power = Double(count - 1) / 2, falloff = Double(parameters + 1) / 2
-        return Foundation.log(0.5) + integral { -grid[$0] * falloff - power * Foundation.log(rest + explained * decay[$0]) }
+        var logs = grid
+        for index in 0..<nodes { logs[index] = -logs[index] * falloff - power * log(rest + explained * decay[index]) }
+        return log(0.5) + integral(logs)
     }
 
     /// The errors are known: `chiSquare` is what the parameters explain in units of the errors.
     static func logEvidence(parameters: Int, chiSquare: Double) -> Double {
         let falloff = Double(parameters + 1) / 2
-        return Foundation.log(0.5) + integral { -grid[$0] * falloff + (1 - decay[$0]) * chiSquare / 2 }
+        var logs = grid
+        for index in 0..<nodes { logs[index] = -logs[index] * falloff + (1 - decay[index]) * chiSquare / 2 }
+        return log(0.5) + integral(logs)
     }
 
     /// How often chance alone gives at least this chi square (Wilson and Hilferty's approximation).
