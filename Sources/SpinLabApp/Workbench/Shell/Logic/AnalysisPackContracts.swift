@@ -3,6 +3,11 @@ protocol SearchQueryTextInjectable {
     var searchQueryText: String { get set }
 }
 
+/// Ingestion result carrying a device identifier used by the shared `autoPackLabel()` default.
+protocol DeviceScopedIngestionResult {
+    var device: String { get }
+}
+
 /// Common `autoPackLabel()` algorithm: sample/substrate, optionally suffixed with a device name.
 /// Pass `device: nil` (or an empty string) for workflows whose result carries no device name
 /// (AHE, RSM) to reproduce their sample-only fallback behavior exactly.

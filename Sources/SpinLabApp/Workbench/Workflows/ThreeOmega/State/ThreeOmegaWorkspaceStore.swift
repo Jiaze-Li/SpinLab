@@ -202,7 +202,6 @@ final class ThreeOmegaWorkspaceStore {
     var activePackID: AnalysisPack.ID?
 
     var packRTFilePath: String? { cachedRTFilePath }
-    var hasAnalysisResult: Bool { ingestionResult != nil }
 
     // MARK: - Workbench workspace projection
 

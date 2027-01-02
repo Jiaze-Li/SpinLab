@@ -85,4 +85,9 @@ extension WorkbenchTabRenderedPlotStore {
         guard tabs.updateTickCount(axis: axis, count: count) else { return }
         rerenderForStyleChange()
     }
+
+    func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
+        tabs.togglePointLabelVisibility(sampleID: sampleID, pointIndex: pointIndex)
+        rerenderForStyleChange()
+    }
 }

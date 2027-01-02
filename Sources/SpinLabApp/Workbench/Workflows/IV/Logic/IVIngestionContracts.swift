@@ -119,7 +119,7 @@ struct IVSweep: Codable, Hashable, Sendable, Identifiable {
 
 // MARK: - IV Ingestion Result
 
-struct IVIngestionResult: Codable, Hashable, Sendable {
+struct IVIngestionResult: Codable, Hashable, Sendable, DeviceScopedIngestionResult {
     var sweeps: [IVSweep] = []
     var device: String = ""
     var warnings: [String] = []

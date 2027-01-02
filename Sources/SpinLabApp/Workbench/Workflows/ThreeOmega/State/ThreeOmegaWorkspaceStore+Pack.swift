@@ -3,7 +3,7 @@ import SpinLabDomain
 
 /// Builds and restores the 3ω pack.
 @MainActor
-extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
+extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, IngestionResultBackedWorkspace, PackRestoreFailureReporting {
     typealias PackConfig = ThreeOmegaPackConfig
     typealias PackResult = ThreeOmegaPackResult
 
@@ -53,10 +53,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             ingestionResult: ingestionResult!.normalizedForPackSave(),
             scalingResult: scalingResult
         )
-    }
-
-    func autoPackLabel() -> String {
-        cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
     func cancelInflightWork() {

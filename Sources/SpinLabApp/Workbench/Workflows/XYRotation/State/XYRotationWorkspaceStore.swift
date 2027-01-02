@@ -21,7 +21,7 @@ final class XYRotationWorkspaceStore {
 
     // Internal setter is kept for boundary-test seeding; production mutation should stay inside analysis lifecycle paths.
     var ingestionResult: XYRotationIngestionResult?
-    private(set) var isAnalyzing: Bool = false
+    var isAnalyzing: Bool = false
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
@@ -55,9 +55,9 @@ final class XYRotationWorkspaceStore {
     // MARK: - Cached data for title template + persistence prep
 
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
-    @ObservationIgnored private(set) var cachedInputFiles: [String] = []
-    @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
-    @ObservationIgnored private var _titleTokens: [String: String] = [:]
+    @ObservationIgnored var cachedInputFiles: [String] = []
+    @ObservationIgnored var cachedSampleKeys: [String] = []
+    @ObservationIgnored var _titleTokens: [String: String] = [:]
 
     // MARK: - Library root
 
@@ -172,22 +172,6 @@ final class XYRotationWorkspaceStore {
         }
     }
 
-    func clearPlot() {
-        analysisTask?.cancel()
-        analysisTask = nil
-        ingestionResult = nil
-        currentRunTrace = nil
-        isAnalyzing = false
-        analysisMessage = nil
-        saveMessage = nil
-        _titleTokens = [:]
-        warningLog.clear()
-        activePackID = nil
-        cachedSampleKeys = []
-        cachedInputFiles = []
-        tabs.clearAll()
-    }
-
     // MARK: - Pack snapshots
 
     func buildPackConfig() -> XYRotationPackConfig {
@@ -220,10 +204,6 @@ final class XYRotationWorkspaceStore {
         XYRotationPackResult(
             ingestionResult: ingestionResult!
         )
-    }
-
-    func autoPackLabel() -> String {
-        cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
     /// Renders the combined vertical `R_xx` + optional `R_xy` tab, keeping each panel bound to its own tab state.
@@ -395,16 +375,9 @@ extension XYRotationWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 // MARK: - AnalysisPackProviding conformance
 
-extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
+extension XYRotationWorkspaceStore: AnalysisPackProviding, StandardIngestionPlotClearing, PackRestoreFailureReporting {
     typealias PackConfig = XYRotationPackConfig
     typealias PackResult = XYRotationPackResult
-
-    var hasAnalysisResult: Bool { ingestionResult != nil }
-
-    func cancelInflightWork() {
-        analysisTask?.cancel(); analysisTask = nil
-        isAnalyzing = false
-    }
 
     func restoreFromPack(config: XYRotationPackConfig, result: XYRotationPackResult,
                          pack: AnalysisPack,

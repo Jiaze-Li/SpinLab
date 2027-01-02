@@ -78,6 +78,20 @@ protocol PackRestoreFailureReporting {
     var packRestoreErrorMessage: String? { get set }
 }
 
+@MainActor
+protocol AnalysisTaskCancelling: AnyObject {
+    var analysisTask: Task<Void, Never>? { get set }
+    var isAnalyzing: Bool { get set }
+}
+
+extension AnalysisPackProviding where Self: AnalysisTaskCancelling {
+    func cancelInflightWork() {
+        analysisTask?.cancel()
+        analysisTask = nil
+        isAnalyzing = false
+    }
+}
+
 /// Search/selection context persisted identically by every workflow's `buildPackConfig()`.
 /// Centralizes the selected-ID sort so exactly one implementation exists.
 @MainActor
